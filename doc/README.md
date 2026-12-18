@@ -252,7 +252,7 @@ ANDROID_HOME=/opt/android-sdk \
 ### 6.3 本次产物
 
 - 构建成功，debug 签名验证通过（APK Signature Scheme v1 + v2）。
-- 包名：`io.legado.app.debug`；应用名：`legado·D`；版本名：`3.26.121812debug`。
+- 包名：`io.legado.app.debug`；应用名：`阅读·DUO`；版本名：`3.26.121812debug`。
 - APK 路径（构建机）：
   - `app/build/outputs/apk/app/debug/legado_app_3.26.121812.apk`
   - `/sdcard/Download/DSH-Go/legado-dual-debug-3.26.121812.apk`
@@ -369,7 +369,7 @@ H5 原型只作为交互参考保留；Android 端已按原型完成下屏整体
 ### 11.5 构建与验证
 
 - Kotlin 编译通过：`./gradlew :app:compileAppDebugKotlin --console=plain ...`。
-- debug APK 构建成功：`app/build/outputs/apk/app/debug/legado_app_3.26.121902.apk`（约 31MB；SHA-256 `4f2712e9416e423fdc6a42f35ffa51428cf6f4e9fe5be82979aa0f0f12a33ffb`；构建耗时 6 分 8 秒）。
+- debug APK 构建成功：`app/build/outputs/apk/app/debug/legado_app_3.26.121902.apk`（约 31MB；SHA-256 `9b15e51916c08614a062843f4a617e4bf626fdfd1d255a6497fce71dad7c53ac`；构建耗时 8 分 6 秒）。
 - 本轮交互调整：一级界面（书架/管理/设置、阅读下屏）留在下屏；二级/三级页面改为上屏覆盖层显示并由上屏接管手柄。A=确定，B=返回，X=更多菜单（替代长按），Y=书架多选/分组，Start 不再承担隐藏的页面操作。列表页新建/导入/恢复等操作进入 X 更多菜单。阅读下屏的字体/边距/信息/TTS/更多设置/定时/样式入口改为上屏原生页面。首页按 B 弹出退出确认（默认聚焦退出，A 退出，B 取消）。
 - 最新改动：一级标签增加“发现/订阅”；发现/订阅/管理/设置的全部管理页面回到下屏，只有阅读正文、书籍详情、订阅文章和统计预览留在上屏。发现列表在下屏，进入分类后下屏为 5 列×2 行书籍网格，上屏实时显示悬浮书籍预览与 A/X/B 提示。弹窗改为更小的居中毛玻璃卡片（模糊背景、小图标）；列表右上角按钮支持摇杆上下聚焦；发现书源 X 菜单恢复编辑/置顶/登录/搜索/刷新/删除。
 - 下屏创建安全修复：页面改为按需 inflate（WebView 等只在进入对应页面时加载），页面级异常显示在当前下屏页并可按 B 返回；下屏 Presentation 创建/显示失败会在上屏 Toast 显示具体异常（不再静默吞掉），Start 在下屏缺失时会重试创建下屏。

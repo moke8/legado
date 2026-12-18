@@ -361,7 +361,6 @@ class DualShelfPresentation(
     private var discoverSelectedUrl: String? = null
     private var discoverSources: List<BookSourcePart> = emptyList()
     private var discoverFocusIsKinds = false
-    private var discoverInitialExpanded = false
     private var discoverResetKindsSelection = false
 
     private var remoteBooks: List<RemoteBook> = emptyList()
@@ -2679,12 +2678,6 @@ class DualShelfPresentation(
             discoverSelectedUrl = parts.getOrNull(selectedIndex)?.bookSourceUrl
             discoverSourceAdapter.setSelected(selectedIndex)
             syncDiscoverSources()
-            if (parts.isNotEmpty() && !discoverInitialExpanded) {
-                discoverInitialExpanded = true
-                val first = parts[selectedIndex]
-                toggleDiscoverSource(first)
-                return@loadIo
-            }
             updateDiscoverPanel()
         }, {
             discoverSources = emptyList()
@@ -2841,6 +2834,41 @@ class DualShelfPresentation(
         part?.let(::openDiscoverSourceMenu)
     }
 
+    private fun selectDiscoverKind(index: Int) {
+        val count = discoverKindsAdapter.itemCount()
+        if (count == 0) return
+        val next = index.coerceIn(0, count - 1)
+        discoverKindsAdapter.setSelected(next)
+        revealDiscoverKind(next)
+    }
+
+    private fun revealDiscoverKind(index: Int) {
+        val page = discoverPageBinding
+        page.rvDiscoverKinds.post {
+            val rv = page.rvDiscoverKinds
+            val child = rv.findViewHolderForAdapterPosition(index)?.itemView ?: return@post
+            val rect = Rect()
+            rv.offsetDescendantRectToMyCoords(child, rect)
+            val rvLoc = IntArray(2)
+            val svLoc = IntArray(2)
+            rv.getLocationInWindow(rvLoc)
+            page.svDiscoverPage.getLocationInWindow(svLoc)
+            val top = rect.top + (rvLoc[1] - svLoc[1]) + page.svDiscoverPage.scrollY
+            val bottom = top + rect.height()
+            val margin = (12f * resources.displayMetrics.density).toInt()
+            val viewportTop = page.svDiscoverPage.scrollY
+            val viewportBottom = viewportTop + page.svDiscoverPage.height
+            val target = when {
+                top < viewportTop + margin -> top - margin
+                bottom > viewportBottom - margin -> bottom - page.svDiscoverPage.height + margin
+                else -> -1
+            }
+            if (target >= 0) {
+                page.svDiscoverPage.smoothScrollTo(0, target.coerceAtLeast(0))
+            }
+        }
+    }
+
     private fun handleDiscoverKey(code: Int, event: KeyEvent): Boolean {
         if (discoverFocusIsKinds) {
             val count = discoverKindsAdapter.itemCount()
@@ -2851,12 +2879,12 @@ class DualShelfPresentation(
             val current = discoverKindsAdapter.selectedPositionIndex()
             when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    discoverKindsAdapter.setSelected((current - 1).coerceAtLeast(0))
+                    selectDiscoverKind(current - 1)
                     return true
                 }
 
                 KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    discoverKindsAdapter.setSelected((current + 1).coerceAtMost(count - 1))
+                    selectDiscoverKind(current + 1)
                     return true
                 }
 
@@ -2864,14 +2892,14 @@ class DualShelfPresentation(
                     if (current < 3) {
                         discoverFocusIsKinds = false
                     } else {
-                        discoverKindsAdapter.setSelected(current - 3)
+                        selectDiscoverKind(current - 3)
                     }
                     return true
                 }
 
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
                     if (current + 3 < count) {
-                        discoverKindsAdapter.setSelected(current + 3)
+                        selectDiscoverKind(current + 3)
                     }
                     return true
                 }
@@ -2902,6 +2930,7 @@ class DualShelfPresentation(
             KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (discoverExpandedUrl != null && discoverExpandedKinds.isNotEmpty()) {
                     discoverFocusIsKinds = true
+                    selectDiscoverKind(discoverKindsAdapter.selectedPositionIndex())
                 }
                 return true
             }
@@ -3023,7 +3052,7 @@ class DualShelfPresentation(
 
     private fun setupExploreGrid() = explorePageBinding.run {
         rvExploreGrid.itemAnimator = null
-        rvExploreGrid.layoutManager = GridLayoutManager(context, 5)
+        rvExploreGrid.layoutManager = GridLayoutManager(context, gridSpanCount())
         rvExploreGrid.adapter = exploreAdapter
         btnExploreBack.setOnClickListener { goBack() }
     }
@@ -3036,6 +3065,7 @@ class DualShelfPresentation(
         rvDiscoverKinds.itemAnimator = null
         rvDiscoverKinds.layoutManager = GridLayoutManager(context, 3)
         rvDiscoverKinds.adapter = discoverKindsAdapter
+        rvDiscoverKinds.isNestedScrollingEnabled = false
         tvDiscoverTitle.text = context.getString(R.string.dual_hub_discover_title)
         tvDiscoverSubtitle.text = context.getString(R.string.dual_discover_subtitle)
         tvDiscoverKindsTitle.text = context.getString(R.string.dual_discover_kinds_title)
@@ -3064,6 +3094,7 @@ class DualShelfPresentation(
         loadIo({
             WebBook.exploreBookAwait(source, url, 1)
         }, { results ->
+            if (page != Page.EXPLORE_BOOKS) return@loadIo
             val list = results.take(10)
             exploreBooks = list
             exploreSelectedIndex = 0
@@ -3075,6 +3106,7 @@ class DualShelfPresentation(
                 if (list.isEmpty()) View.INVISIBLE else View.VISIBLE
             updateExplorePreview()
         }, {
+            if (page != Page.EXPLORE_BOOKS) return@loadIo
             exploreBooks = emptyList()
             exploreAdapter.submit(emptyList())
             explorePageBinding.tvExploreEmpty.text =
@@ -3085,6 +3117,7 @@ class DualShelfPresentation(
     }
 
     private fun updateExplorePreview() {
+        if (page != Page.EXPLORE_BOOKS) return
         val book = exploreBooks.getOrNull(exploreAdapter.selectedIndex())
         host.onShelfShowExploreBookPreview(book)
     }
@@ -3151,13 +3184,14 @@ class DualShelfPresentation(
         if (exploreBooks.isEmpty()) return true
         val count = exploreAdapter.itemCount()
         val current = exploreAdapter.selectedIndex()
-        val row = current / 5
-        val col = current % 5
+        val span = (explorePageBinding.rvExploreGrid.layoutManager as? GridLayoutManager)?.spanCount ?: 5
+        val row = current / span
+        val col = current % span
         val next = when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> if (col > 0) current - 1 else current
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (col < 4 && current + 1 < count) current + 1 else current
-            KeyEvent.KEYCODE_DPAD_UP -> if (row > 0) current - 5 else current
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (current + 5 < count) current + 5 else current
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (col < span - 1 && current + 1 < count) current + 1 else current
+            KeyEvent.KEYCODE_DPAD_UP -> if (row > 0) current - span else current
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (current + span < count) current + span else current
             else -> current
         }
         if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT ||

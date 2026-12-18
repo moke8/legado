@@ -104,12 +104,13 @@ class DualShelfAdapter(
             tvCheck.text = if (isChecked) "✓" else ""
             tvCheck.alpha = if (isChecked) 1f else 0.35f
             val density = root.resources.displayMetrics.density
+            coverWrap.background = null
+            DualCoverClip.apply(coverWrap, selected)
             coverWrap.foreground = if (selected) {
                 GradientBorderDrawable(4f * density, 14f * density)
             } else {
                 null
             }
-            coverWrap.background = null
             root.background = null
             root.isSelected = selected
             root.setOnClickListener { onBookClick(book) }

@@ -3,8 +3,10 @@ package io.legado.app.ui.widget.image
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.text.TextPaint
@@ -39,6 +41,7 @@ class CoverImageView @JvmOverloads constructor(
     private var viewWidth: Float = 0f
     private var viewHeight: Float = 0f
     private var defaultCover = true
+    private var generatedCover = false
     var bitmapPath: String? = null
         private set
     private var name: String? = null
@@ -58,6 +61,9 @@ class CoverImageView @JvmOverloads constructor(
         textPaint.isAntiAlias = true
         textPaint.textAlign = Paint.Align.CENTER
         textPaint
+    }
+    private val generatedPaint by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     }
 
     override fun setLayoutParams(params: ViewGroup.LayoutParams?) {
@@ -107,9 +113,35 @@ class CoverImageView @JvmOverloads constructor(
             canvas.clipPath(filletPath)
         }
         super.onDraw(canvas)
+        if (generatedCover) {
+            drawGeneratedCoverBackground(canvas)
+        }
         if (defaultCover && !isInEditMode) {
             drawNameAuthor(canvas)
         }
+    }
+
+    private fun drawGeneratedCoverBackground(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val hsv = FloatArray(3)
+        Color.colorToHSV(context.accentColor, hsv)
+        hsv[1] = (hsv[1] * 0.85f).coerceIn(0.30f, 0.90f)
+        hsv[2] = (hsv[2] * 0.65f).coerceIn(0.30f, 0.70f)
+        val endColor = Color.HSVToColor(hsv)
+        generatedPaint.shader = LinearGradient(
+            0f, 0f, w, h,
+            intArrayOf(Color.rgb(25, 25, 40), endColor),
+            floatArrayOf(0f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, generatedPaint)
+        generatedPaint.shader = null
+        generatedPaint.color = Color.argb(22, 255, 255, 255)
+        canvas.drawCircle(w * 0.84f, h * 0.18f, w * 0.38f, generatedPaint)
+        generatedPaint.color = Color.argb(16, 0, 0, 0)
+        canvas.drawCircle(w * 0.08f, h * 0.92f, w * 0.46f, generatedPaint)
     }
 
     private fun drawNameAuthor(canvas: Canvas) {
@@ -119,9 +151,13 @@ class CoverImageView @JvmOverloads constructor(
         name?.toStringArray()?.let { name ->
             namePaint.textSize = viewWidth / 6
             namePaint.strokeWidth = namePaint.textSize / 5
-            val darkText = BookCover.defaultCoverLight
+            val darkText = !generatedCover && BookCover.defaultCoverLight
             name.forEachIndexed { index, char ->
-                if (darkText) {
+                if (generatedCover) {
+                    namePaint.color = Color.WHITE
+                    namePaint.style = Paint.Style.FILL
+                    canvas.drawText(char, startX, startY, namePaint)
+                } else if (darkText) {
                     namePaint.color = Color.BLACK
                     namePaint.style = Paint.Style.FILL
                     canvas.drawText(char, startX, startY, namePaint)
@@ -148,9 +184,13 @@ class CoverImageView @JvmOverloads constructor(
             startX = width * 0.8f
             startY = viewHeight * 0.95f - author.size * authorPaint.textHeight
             startY = maxOf(startY, viewHeight * 0.3f)
-            val darkText = BookCover.defaultCoverLight
+            val darkText = !generatedCover && BookCover.defaultCoverLight
             author.forEach {
-                if (darkText) {
+                if (generatedCover) {
+                    authorPaint.color = Color.WHITE
+                    authorPaint.style = Paint.Style.FILL
+                    canvas.drawText(it, startX, startY, authorPaint)
+                } else if (darkText) {
                     authorPaint.color = Color.BLACK
                     authorPaint.style = Paint.Style.FILL
                     canvas.drawText(it, startX, startY, authorPaint)
@@ -215,6 +255,7 @@ class CoverImageView @JvmOverloads constructor(
         this.bitmapPath = path
         this.name = name?.replace(AppPattern.bdRegex, "")?.trim()
         this.author = author?.replace(AppPattern.bdRegex, "")?.trim()
+        generatedCover = path.isNullOrBlank() && !AppConfig.useDefaultCover
         defaultCover = true
         invalidate()
         if (AppConfig.useDefaultCover) {

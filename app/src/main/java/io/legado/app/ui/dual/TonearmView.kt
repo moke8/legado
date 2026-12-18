@@ -35,10 +35,10 @@ class TonearmView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         val px = w * 0.78f
-        val py = h * 0.10f
-        val ex = w * 0.30f
-        val ey = h * 0.84f
-        val pivotR = min(w * 0.20f, h * 0.20f)
+        val py = h * 0.14f
+        val ex = w * 0.32f
+        val ey = h * 0.78f
+        val pivotR = min(w * 0.17f, h * 0.17f)
         val armWidth = min(w * 0.055f, h * 0.055f)
 
         // 唱臂投影
@@ -66,7 +66,7 @@ class TonearmView @JvmOverloads constructor(
 
         // 唱头
         val angle = Math.toDegrees(atan2((ey - py).toDouble(), (ex - px).toDouble())).toFloat()
-        val headLength = min(w * 0.46f, sqrt((ex - px) * (ex - px) + (ey - py) * (ey - py)) * 0.30f)
+        val headLength = min(w * 0.38f, sqrt((ex - px) * (ex - px) + (ey - py) * (ey - py)) * 0.26f)
         val headWidth = headLength * 0.56f
         canvas.save()
         canvas.translate(ex, ey)

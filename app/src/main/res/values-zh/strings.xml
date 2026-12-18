@@ -1631,12 +1631,12 @@ Start
     <string name="dual_exit_confirm_title">退出应用？</string>
     <string name="dual_modal_hints">A 选择   B 关闭</string>
     <string name="dual_source_refreshed">发现缓存已刷新</string>
-    <string name="dual_explore_key_hints">Ⓐ 开始阅读   Ⓧ 加入书架   Ⓑ 返回</string>
+    <string name="dual_explore_key_hints">Ⓐ 开始阅读　　Ⓧ 加入书架　　Ⓑ 返回</string>
     <string name="dual_explore_choose_kind">选择发现分类</string>
     <string name="dual_book_info_status">在书架</string>
     <string name="dual_book_intro_empty">暂无简介</string>
     <string name="dual_explore_kind_sub">发现分类</string>
-    <string name="dual_home_key_hints">Ⓐ 继续阅读   Ⓧ 书籍详情</string>
+    <string name="dual_home_key_hints">Ⓐ 继续阅读　　Ⓧ 书籍详情</string>
     <string name="dual_open_url_failed">无法打开链接</string>
     <string name="dual_discover_subtitle">从书源里发现下一本好书</string>
     <string name="dual_discover_kinds_title">探索分类</string>

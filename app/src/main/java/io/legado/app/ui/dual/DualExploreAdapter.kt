@@ -2,12 +2,14 @@ package io.legado.app.ui.dual
 
 import android.annotation.SuppressLint
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
-import io.legado.app.databinding.ItemDualExploreBookBinding
+import io.legado.app.databinding.ItemDualShelfBookBinding
 
 /**
- * 下屏发现书籍 5 列网格。
+ * 发现页书籍列表：复用书架书籍卡片，保持与主页一致的封面、标题、作者和选中样式。
  */
 class DualExploreAdapter(
     private val onClick: (Int) -> Unit
@@ -39,7 +41,7 @@ class DualExploreAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         return ViewHolder(
-            ItemDualExploreBookBinding.inflate(
+            ItemDualShelfBookBinding.inflate(
                 LayoutInflater.from(parent.context), parent, false
             )
         )
@@ -51,22 +53,28 @@ class DualExploreAdapter(
 
     override fun getItemCount() = books.size
 
-    inner class ViewHolder(private val binding: ItemDualExploreBookBinding) :
+    inner class ViewHolder(private val binding: ItemDualShelfBookBinding) :
         androidx.recyclerview.widget.RecyclerView.ViewHolder(binding.root) {
 
         fun bind(book: SearchBook, position: Int) = binding.run {
-            ivExploreCover.load(book.coverUrl, book.name, book.author, false, book.origin)
-            tvExploreBookName.text = book.name
-            tvExploreBookAuthor.text = book.author
-            tvExploreBookAuthor.visibility = if (book.author.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
+            val selected = position == selectedIndex
+            tvName.text = book.name
+            tvSub.text = book.author
+            ivCover.load(book.coverUrl, book.name, book.author, false, book.origin)
+            pbCoverProgress.visibility = View.GONE
+            tvAction.visibility = View.GONE
+            ivEdit.visibility = View.GONE
+            tvCheck.visibility = View.GONE
             val density = root.resources.displayMetrics.density
-            exploreCoverWrap.foreground = if (position == selectedIndex) {
+            coverWrap.background = null
+            DualCoverClip.apply(coverWrap, selected)
+            coverWrap.foreground = if (selected) {
                 GradientBorderDrawable(4f * density, 14f * density)
             } else {
                 null
             }
-            exploreCoverWrap.background = null
             root.background = null
+            root.isSelected = selected
             root.setOnClickListener { onClick(position) }
         }
     }

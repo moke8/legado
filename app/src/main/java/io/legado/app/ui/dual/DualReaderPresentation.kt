@@ -349,11 +349,10 @@ class DualReaderPresentation(
             postEvent(EventBus.UP_CONFIG, arrayListOf(1, 2, 5))
             callback.onOpenBgTextConfig()
         }
-        val bg = context.bottomBackground
+        // 界面设置页与其他下屏阅读页保持同一种页面背景，不再使用底部背景色覆盖。
+        val bg = context.getColor(R.color.background)
         val isLight = ColorUtils.isColorLight(bg)
         val textColor = context.getPrimaryTextColor(isLight)
-        rootView.setBackgroundColor(bg)
-        styleBinding.root.setBackgroundColor(bg)
         styleBinding.btnStyleBack.setColorFilter(textColor)
         styleBinding.tvStyleTitle.setTextColor(textColor)
         tvPageAnim.setTextColor(textColor)
@@ -822,28 +821,28 @@ class DualReaderPresentation(
             loadMusicArtwork(binding.ivMusicBackground, artwork, true)
             updateMusicScrimColor(artwork)
         }
-        updateMusicLabel()
+        updateMusicText()
         updateMusicProgress()
     }
 
-    private fun updateMusicLabel() {
+    private fun updateMusicText() {
         val binding = musicCardBinding ?: return
         val track = musicTrack ?: return
         val artist = track.artist?.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.dual_music_unknown_artist)
-        val detail = if (musicDuration > 0) {
-            context.getString(R.string.dual_music_side_detail, formatMusicTime(musicDuration))
-        } else {
-            context.getString(R.string.dual_music_side)
+        if (binding.tvMusicTitle.text.toString() != track.title) {
+            binding.tvMusicTitle.text = track.title
         }
-        binding.vinylRecord.setLabel(track.title, artist, detail)
+        if (binding.tvMusicArtist.text.toString() != artist) {
+            binding.tvMusicArtist.text = artist
+        }
     }
 
     private fun updateMusicScrimColor(artwork: Any?) {
         val request = ++musicScrimRequest
         when (artwork) {
-            null -> applyMusicScrimColor(null)
-            is Bitmap -> applyMusicScrimColor(dominantColorFromBitmap(artwork))
+            null -> applyMusicArtwork(null)
+            is Bitmap -> applyMusicArtwork(artwork)
             else -> Glide.with(context)
                 .asBitmap()
                 .load(artwork)
@@ -853,16 +852,21 @@ class DualReaderPresentation(
                         transition: Transition<in Bitmap>?
                     ) {
                         if (request != musicScrimRequest) return
-                        applyMusicScrimColor(dominantColorFromBitmap(resource))
+                        applyMusicArtwork(resource)
                     }
 
                     override fun onLoadCleared(placeholder: Drawable?) = Unit
 
                     override fun onLoadFailed(errorDrawable: Drawable?) {
-                        if (request == musicScrimRequest) applyMusicScrimColor(null)
+                        if (request == musicScrimRequest) applyMusicArtwork(null)
                     }
                 })
         }
+    }
+
+    private fun applyMusicArtwork(bitmap: Bitmap?) {
+        musicCardBinding?.vinylRecord?.setCover(bitmap)
+        applyMusicScrimColor(bitmap?.let(::dominantColorFromBitmap))
     }
 
     private fun applyMusicScrimColor(dominant: Int?) {
@@ -962,7 +966,7 @@ class DualReaderPresentation(
 
     private fun updateMusicProgress() {
         val binding = musicCardBinding ?: return
-        updateMusicLabel()
+        updateMusicText()
         if (musicUiPlaying != musicPlaying) {
             binding.btnMusicPlayPause.setImageResource(
                 if (musicPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp

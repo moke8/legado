@@ -740,6 +740,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
 
     fun onShelfShowBookContext() {
         if (upperSecondaryActive) return
+        explorePreviewBook = null
+        topRequestId++
         topMode = TopMode.BOOK
         binding.flContext.visibility = View.GONE
         render()
@@ -756,6 +758,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
 
     fun onShelfShowReaderPreviewContext() {
         if (upperSecondaryActive) return
+        explorePreviewBook = null
         topMode = TopMode.PREVIEW
         showContextOverlay()
         val top = topBinding ?: return
@@ -798,6 +801,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
 
     fun onShelfShowDashboardContext() {
         if (upperSecondaryActive) return
+        explorePreviewBook = null
         topMode = TopMode.DASHBOARD
         showContextOverlay()
         val top = topBinding ?: return
@@ -809,6 +813,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
 
     fun onShelfShowModuleContext(module: String) {
         if (upperSecondaryActive) return
+        explorePreviewBook = null
         topMode = TopMode.MODULE
         topModule = module
         showContextOverlay()

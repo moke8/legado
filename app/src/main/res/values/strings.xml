@@ -1633,12 +1633,12 @@ Music: after granting notification access, media sessions from QQ Music and NetE
     <string name="dual_exit_confirm_title">Exit app?</string>
     <string name="dual_modal_hints">A Select   B Close</string>
     <string name="dual_source_refreshed">Explore cache refreshed</string>
-    <string name="dual_explore_key_hints">Ⓐ Read   Ⓧ Add to shelf   Ⓑ Back</string>
+    <string name="dual_explore_key_hints">Ⓐ Read　　Ⓧ Add to shelf　　Ⓑ Back</string>
     <string name="dual_explore_choose_kind">Choose explore category</string>
     <string name="dual_book_info_status">On bookshelf</string>
     <string name="dual_book_intro_empty">No description</string>
     <string name="dual_explore_kind_sub">Explore category</string>
-    <string name="dual_home_key_hints">Ⓐ Continue   Ⓧ Book details</string>
+    <string name="dual_home_key_hints">Ⓐ Continue　　Ⓧ Book details</string>
     <string name="dual_open_url_failed">Unable to open link</string>
     <string name="dual_discover_subtitle">Discover new books from your sources</string>
     <string name="dual_discover_kinds_title">Explore categories</string>
