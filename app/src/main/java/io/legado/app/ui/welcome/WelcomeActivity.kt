@@ -14,6 +14,7 @@ import io.legado.app.help.config.ThemeConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.ui.dual.DualScreenHelper
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.BitmapUtils
 import io.legado.app.utils.fullScreen
@@ -78,6 +79,13 @@ open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>() {
     }
 
     private fun startMainActivity() {
+        if (DualScreenHelper.findDisplays(this) != null) {
+            // 双屏掌机：上屏详情 + 下屏书架（由 DualHomeActivity 负责）
+            // “打开上次阅读”也交给 DualHome，在隐私协议确认后才执行
+            DualScreenHelper.startDualHome(this)
+            finish()
+            return
+        }
         startActivity<MainActivity>()
         if (getPrefBoolean(PreferKey.defaultToRead) && appDb.bookDao.lastReadBook != null) {
             startActivity<ReadBookActivity>()

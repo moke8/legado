@@ -93,6 +93,8 @@ import io.legado.app.ui.book.toc.TocActivityResult
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.dict.DictDialog
+import io.legado.app.ui.dual.DualReaderPresentation
+import io.legado.app.ui.dual.DualScreenHelper
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.replace.ReplaceRuleActivity
@@ -127,6 +129,7 @@ import io.legado.app.utils.sysScreenOffTime
 import io.legado.app.utils.throttle
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.visible
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.Job
@@ -255,9 +258,19 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var justInitData: Boolean = false
     private var syncDialog: AlertDialog? = null
 
+    // 双屏：阅读时下屏的章节/控制面板
+    private var dualReaderPresentation: DualReaderPresentation? = null
+    private var dualChaptersJob: Job? = null
+    private var dualChaptersBookUrl: String? = null
+    private var dualPanelResumed = false
+    private var dualTargetBookUrl: String? = null
+    private var dualChaptersExpected = -1
+    private var dualChaptersRequest = 0
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
+        dualTargetBookUrl = intent.getStringExtra("bookUrl")
         binding.cursorLeft.setColorFilter(accentColor)
         binding.cursorRight.setColorFilter(accentColor)
         binding.cursorLeft.setOnTouchListener(this)
@@ -292,6 +305,148 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
+    // ---- 双屏：阅读时下屏的章节 / 控制面板 ----
+
+    private fun showDualReaderPanel() {
+        if (!dualPanelResumed) return
+        val book = ReadBook.book ?: return
+        val targetBookUrl = dualTargetBookUrl
+        if (!targetBookUrl.isNullOrEmpty() && targetBookUrl != book.bookUrl) return
+        val display = DualScreenHelper.otherDisplay(this) ?: return
+        var presentation = dualReaderPresentation
+        if (presentation != null &&
+            (!presentation.isShowing || presentation.bookUrl != book.bookUrl)
+        ) {
+            dismissDualReaderPanel()
+            presentation = null
+        }
+        if (presentation == null) {
+            val created = try {
+                DualReaderPresentation(
+                    this,
+                    display,
+                    object : DualReaderPresentation.Callback {
+                        private fun canControl(): Boolean =
+                            !menuLayoutIsVisible && !isShowingSearchResult
+
+                        override fun onChapterSelected(index: Int) {
+                            if (canControl()) viewModel.openChapter(index)
+                        }
+
+                        override fun onTurnPage(next: Boolean) {
+                            if (canControl()) {
+                                handleKeyPage(
+                                    if (next) PageDirection.NEXT else PageDirection.PREV,
+                                    false
+                                )
+                            }
+                        }
+
+                        override fun onPrevChapter() {
+                            if (!canControl()) return
+                            val index = ReadBook.durChapterIndex
+                            if (index > 0) viewModel.openChapter(index - 1)
+                        }
+
+                        override fun onNextChapter() {
+                            if (!canControl()) return
+                            val index = ReadBook.durChapterIndex
+                            if (index < ReadBook.chapterSize - 1) viewModel.openChapter(index + 1)
+                        }
+
+                        override fun onBack() {
+                            onBackPressedDispatcher.onBackPressed()
+                        }
+
+                        override fun onShowMenu() {
+                            if (!isShowingSearchResult) showMenuBar()
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                AppLog.put("创建下屏阅读面板失败", e)
+                return
+            }
+            created.setOnDismissListener {
+                if (dualReaderPresentation === created) {
+                    dualReaderPresentation = null
+                    dualChaptersJob?.cancel()
+                    dualChaptersJob = null
+                    dualChaptersBookUrl = null
+                    dualChaptersExpected = -1
+                    dualChaptersRequest++
+                }
+            }
+            try {
+                created.show()
+            } catch (e: Exception) {
+                kotlin.runCatching { created.dismiss() }
+                AppLog.put("打开下屏阅读面板失败", e)
+                return
+            }
+            dualReaderPresentation = created
+            dualChaptersBookUrl = null
+            dualChaptersExpected = -1
+            presentation = created
+        }
+        val current = presentation ?: return
+        current.update(
+            book,
+            ReadBook.durChapterIndex,
+            ReadBook.curTextChapter?.title ?: book.durChapterTitle,
+            ReadBook.chapterSize
+        )
+        if (dualChaptersBookUrl != book.bookUrl ||
+            (dualChaptersJob?.isActive != true && dualChaptersExpected != ReadBook.chapterSize)
+        ) {
+            loadDualChapters(book, current)
+        }
+    }
+
+    private fun loadDualChapters(book: Book, presentation: DualReaderPresentation) {
+        dualChaptersJob?.cancel()
+        val request = ++dualChaptersRequest
+        dualChaptersBookUrl = book.bookUrl
+        dualChaptersExpected = ReadBook.chapterSize
+        dualChaptersJob = lifecycleScope.launch {
+            val chapters = withContext(IO) {
+                try {
+                    appDb.bookChapterDao.getChapterList(book.bookUrl)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.put("读取下屏目录失败", e)
+                    emptyList()
+                }
+            }
+            if (dualReaderPresentation === presentation &&
+                dualChaptersRequest == request &&
+                presentation.isShowing
+            ) {
+                presentation.submitChapters(chapters, ReadBook.durChapterIndex)
+            }
+        }
+    }
+
+    private fun dismissDualReaderPanel() {
+        dualChaptersRequest++
+        dualChaptersJob?.cancel()
+        dualChaptersJob = null
+        dualChaptersBookUrl = null
+        dualChaptersExpected = -1
+        val presentation = dualReaderPresentation ?: return
+        dualReaderPresentation = null
+        try {
+            presentation.dismiss()
+        } catch (e: Exception) {
+            AppLog.put("关闭下屏阅读面板失败", e)
+        }
+    }
+
+    private fun updateDualReaderPanel() {
+        if (dualPanelResumed) showDualReaderPanel()
+    }
+
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         viewModel.initReadBookConfig(intent)
@@ -304,6 +459,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        dualTargetBookUrl = intent.getStringExtra("bookUrl")
         viewModel.initData(intent)
     }
 
@@ -357,9 +513,13 @@ class ReadBookActivity : BaseReadBookActivity(),
                 ReadBook.syncProgress({ progress -> sureNewProgress(progress) })
             }
         }
+        dualPanelResumed = true
+        showDualReaderPanel()
     }
 
     override fun onPause() {
+        dualPanelResumed = false
+        dismissDualReaderPanel()
         super.onPause()
         autoPageStop()
         backupJob?.cancel()
@@ -636,9 +796,42 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     /**
+     * 双屏：上屏收到的方向键/A/L1/R1/Start 等交给下屏目录面板。
+     * 用户配置为翻页键的按键仍优先走原有翻页逻辑；菜单/搜索/选字时不转发。
+     */
+    private fun handleDualPanelKey(event: KeyEvent): Boolean {
+        if (!dualPanelResumed) return false
+        val panel = dualReaderPresentation ?: return false
+        if (!panel.isShowing) return false
+        if (menuLayoutIsVisible || isShowingSearchResult || binding.readView.isTextSelected) {
+            return false
+        }
+        val keyCode = event.keyCode
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_BUTTON_A,
+            KeyEvent.KEYCODE_BUTTON_B,
+            KeyEvent.KEYCODE_BUTTON_START,
+            KeyEvent.KEYCODE_BUTTON_L1,
+            KeyEvent.KEYCODE_BUTTON_R1,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                if (isPrevKey(keyCode) || isNextKey(keyCode)) return false
+                return panel.handleKey(event)
+            }
+        }
+        return false
+    }
+
+    /**
      * 按键拦截,显示菜单
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (handleDualPanelKey(event)) return true
         val keyCode = event.keyCode
         val action = event.action
         val isDown = action == 0
@@ -978,6 +1171,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         handler.post {
             upMenu()
             binding.readMenu.upBookView()
+            updateDualReaderPanel()
         }
     }
 
@@ -1012,6 +1206,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
             loadStates = false
             success?.invoke()
+            updateDualReaderPanel()
         }
     }
 
@@ -1025,6 +1220,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             upSeekBarProgress()
         }
         loadStates = false
+        updateDualReaderPanel()
     }
 
     override fun upPageAnim(upRecorder: Boolean) {
@@ -1054,6 +1250,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.readView.onPageChange()
         handler.post {
             upSeekBarProgress()
+            updateDualReaderPanel()
         }
         executor.execute {
             startBackupJob()
@@ -1613,6 +1810,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onDestroy() {
+        dismissDualReaderPanel()
         super.onDestroy()
         tts?.clearTts()
         textActionMenu.dismiss()

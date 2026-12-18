@@ -1231,4 +1231,34 @@
     <string name="auto_check_new_backup_t">自动检查新备份</string>
     <string name="auto_check_new_backup_s">打开软件时检查是否有新备份，有新备份时提示是否更新</string>
     <string name="sys_image_picker">系统图片选择器</string>
+
+    <!-- 双屏界面 -->
+    <string name="dual_empty_title">书架还是空的</string>
+    <string name="dual_empty_hint">按 Start 打开完整界面添加书籍</string>
+    <string name="dual_book_detail">书籍详情</string>
+    <string name="dual_full_ui">完整界面</string>
+    <string name="dual_read_time_format">累计阅读 %1$s</string>
+    <string name="dual_last_read_format">上次阅读 %1$s</string>
+    <string name="dual_not_started">还没开始阅读</string>
+    <string name="dual_reading_progress">阅读进度</string>
+    <string name="dual_last_chapter_format">上次读到 %1$s</string>
+    <string name="dual_chapter_progress">第 %1$d / %2$d 章</string>
+    <string name="dual_chapter_progress_percent">第 %1$d / %2$d 章 · %3$d%%</string>
+    <string name="dual_home_hints">A 继续阅读   X 书籍详情   Start 完整界面</string>
+    <string name="dual_shelf_title">书架</string>
+    <string name="dual_shelf_count">%1$d 本</string>
+    <string name="dual_shelf_hints">A 继续阅读   X 书籍详情   Start 完整界面   B 返回</string>
+    <string name="dual_reader_hints">A 跳章   ←→ 翻页   L1/R1 换章   B 返回   Start 菜单</string>
+    <string name="dual_chapters">目录</string>
+    <string name="dual_prev_chapter">上一章</string>
+    <string name="dual_next_chapter">下一章</string>
+    <string name="dual_prev_page">上一页</string>
+    <string name="dual_next_page">下一页</string>
+    <string name="dual_no_chapters">暂无目录</string>
+    <string name="dual_loading_chapters">正在加载目录…</string>
+    <string name="dual_duration_hours_minutes">%1$d 小时 %2$d 分钟</string>
+    <string name="dual_duration_hours">%1$d 小时</string>
+    <string name="dual_duration_minutes">%1$d 分钟</string>
+    <string name="dual_duration_seconds">%1$d 秒</string>
+    <string name="dual_duration_under_minute">不到 1 分钟</string>
 </resources>

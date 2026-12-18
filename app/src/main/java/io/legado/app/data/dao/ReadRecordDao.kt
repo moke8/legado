@@ -35,6 +35,9 @@ interface ReadRecordDao {
     @Query("select sum(readTime) from readRecord where bookName = :bookName")
     fun getReadTime(bookName: String): Long?
 
+    @Query("select max(lastRead) from readRecord where bookName = :bookName")
+    fun getLastReadTime(bookName: String): Long?
+
     @Query("select readTime from readRecord where deviceId = :androidId and bookName = :bookName")
     fun getReadTime(androidId: String, bookName: String): Long?
 

@@ -1233,4 +1233,34 @@
     <string name="auto_check_new_backup_t">自动检查新备份</string>
     <string name="auto_check_new_backup_s">打开软件时检查是否有新备份，有新备份时提示是否更新</string>
     <string name="sys_image_picker">系统图片选择器</string>
+
+    <!-- 双屏界面 -->
+    <string name="dual_empty_title">Your bookshelf is empty</string>
+    <string name="dual_empty_hint">Press Start to open the full UI and add books</string>
+    <string name="dual_book_detail">Details</string>
+    <string name="dual_full_ui">Full UI</string>
+    <string name="dual_read_time_format">Read time %1$s</string>
+    <string name="dual_last_read_format">Last read %1$s</string>
+    <string name="dual_not_started">Not started yet</string>
+    <string name="dual_reading_progress">Progress</string>
+    <string name="dual_last_chapter_format">Last chapter %1$s</string>
+    <string name="dual_chapter_progress">Chapter %1$d / %2$d</string>
+    <string name="dual_chapter_progress_percent">Chapter %1$d / %2$d · %3$d%%</string>
+    <string name="dual_home_hints">A Continue   X Details   Start Full UI</string>
+    <string name="dual_shelf_title">Bookshelf</string>
+    <string name="dual_shelf_count">%1$d books</string>
+    <string name="dual_shelf_hints">A Continue   X Details   Start Full UI   B Back</string>
+    <string name="dual_reader_hints">A Jump   ←→ Page   L1/R1 Chapter   B Back   Start Menu</string>
+    <string name="dual_chapters">Chapters</string>
+    <string name="dual_prev_chapter">Prev chapter</string>
+    <string name="dual_next_chapter">Next chapter</string>
+    <string name="dual_prev_page">Prev page</string>
+    <string name="dual_next_page">Next page</string>
+    <string name="dual_no_chapters">No chapters</string>
+    <string name="dual_loading_chapters">Loading chapters…</string>
+    <string name="dual_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="dual_duration_hours">%1$d h</string>
+    <string name="dual_duration_minutes">%1$d min</string>
+    <string name="dual_duration_seconds">%1$d s</string>
+    <string name="dual_duration_under_minute">Under 1 min</string>
 </resources>
