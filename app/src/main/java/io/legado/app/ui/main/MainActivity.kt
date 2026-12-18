@@ -2,6 +2,7 @@
 
 package io.legado.app.ui.main
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.MenuItem
@@ -86,6 +87,12 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         TabFragmentPageAdapter(supportFragmentManager)
     }
     private var onUpBooksBadgeView: BadgeView? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        upHomePage()
+    }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         upBottomMenu()
@@ -383,7 +390,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     private fun upHomePage() {
-        when (AppConfig.defaultHomePage) {
+        when (val dualPage = intent.getStringExtra("dualPage")) {
             "bookshelf" -> {}
             "explore" -> if (AppConfig.showDiscovery) {
                 binding.viewPagerMain.setCurrentItem(realPositions.indexOf(idExplore), false)
@@ -394,6 +401,18 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             }
 
             "my" -> binding.viewPagerMain.setCurrentItem(realPositions.indexOf(idMy), false)
+
+            else -> when (dualPage ?: AppConfig.defaultHomePage) {
+                "explore" -> if (AppConfig.showDiscovery) {
+                    binding.viewPagerMain.setCurrentItem(realPositions.indexOf(idExplore), false)
+                }
+
+                "rss" -> if (AppConfig.showRSS) {
+                    binding.viewPagerMain.setCurrentItem(realPositions.indexOf(idRss), false)
+                }
+
+                "my" -> binding.viewPagerMain.setCurrentItem(realPositions.indexOf(idMy), false)
+            }
         }
     }
 

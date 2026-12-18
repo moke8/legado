@@ -2,74 +2,174 @@ package io.legado.app.ui.dual
 
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
+import io.legado.app.data.entities.BookSourcePart
+import io.legado.app.data.entities.SearchBook
+import io.legado.app.data.entities.RssSource
+import io.legado.app.data.entities.RssArticle
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.ActivityDualHomeBinding
+import io.legado.app.databinding.ViewDualTopContextBinding
+import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.simulatedTotalChapterNum
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
+import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.help.config.ThemeConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.model.BookCover
-import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.read.ReadBookActivity
-import io.legado.app.ui.main.MainActivity
+import io.legado.app.ui.book.read.config.PaddingConfigDialog
+import io.legado.app.ui.book.read.config.TipConfigDialog
+import io.legado.app.ui.book.search.SearchActivity
+import io.legado.app.ui.book.search.SearchScope
+import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.ui.font.FontSelectDialog
 import io.legado.app.ui.main.MainViewModel
 import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.observeEvent
+import io.legado.app.utils.postEvent
+import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 双屏主页（上屏）：显示当前选中书籍的封面、阅读时间、阅读进度。
- * 下屏由 [DualShelfPresentation] 显示简洁网格书架。
- *
- * 上屏不承载原来的探索/订阅/我的页面；按 Start 或点“完整界面”可以打开原版主界面。
- * 双屏首页绕过了 MainActivity，所以这里要补上它的全局启动流程（见 [DualHomeStartup]）。
+ * 双屏主页（上屏）：书架/阅读时展示当前书籍详情，管理时展示阅读总览或模块概览，
+ * 设置时展示阅读界面实时预览。下屏由 [DualShelfPresentation] 承接全部交互。
  */
-class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
+class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDialog.CallBack {
 
     override val binding by viewBinding(ActivityDualHomeBinding::inflate)
     private val mainViewModel by viewModels<MainViewModel>()
 
+    private enum class TopMode { BOOK, EDIT, DASHBOARD, MODULE, PREVIEW, EXPLORE }
+
+    private data class DashboardData(
+        val bookCount: Int,
+        val groupCount: Int,
+        val totalRead: Long,
+        val weekRead: Long,
+        val streak: Int,
+        val dailyMinutes: IntArray,
+        val topName: String,
+        val topAuthor: String,
+        val topRead: Long,
+        val topBook: Book?
+    )
+
+    private data class ModuleTopData(
+        val title: String,
+        val desc: String,
+        val iconRes: Int,
+        val color: Int,
+        val stat1Label: String,
+        val stat1Value: String,
+        val stat2Label: String,
+        val stat2Value: String,
+        val stat3Label: String,
+        val stat3Value: String,
+        val preview: String
+    )
+
     private var books: List<Book> = emptyList()
+    private var groups: List<BookGroup> = emptyList()
     private var selectedUrl: String? = null
     private var shelf: DualShelfPresentation? = null
+    private val shelfHost by lazy { HomeShelfHost(this) }
+    private var upperSecondary: DualShelfPresentation? = null
+    private var upperSecondaryActive = false
     private var readTimeJob: Job? = null
     private var booksFlowStarted = false
+    private var groupsFlowStarted = false
+
+    private var topBinding: ViewDualTopContextBinding? = null
+    private var topMode = TopMode.BOOK
+    private var explorePreviewBook: SearchBook? = null
+    private var topModule: String? = null
+    private var topRequestId = 0
+    private var lastShelfError: String? = null
+    private var editDraftName = ""
+    private var editDraftAuthor = ""
+
+    private val importPicker = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (!uris.isNullOrEmpty()) {
+            if (upperSecondaryActive) {
+                upperSecondary?.onImportFilesPicked(uris)
+            } else {
+                shelf?.onImportFilesPicked(uris)
+            }
+        }
+    }
+
+    private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        hideSystemBars()
         val accent = ColorStateList.valueOf(accentColor)
         binding.pbProgress.progressTintList = accent
         binding.btnContinue.backgroundTintList = accent
-        binding.btnEmptyFull.backgroundTintList = accent
         binding.btnContinue.setOnClickListener {
             selectedBook()?.let { openBook(it) }
         }
         binding.btnInfo.setOnClickListener {
-            selectedBook()?.let { openBookInfo(it) }
+            shelf?.openBookEditFromHost()
         }
-        binding.btnFull.setOnClickListener { openFullUi() }
-        binding.btnEmptyFull.setOnClickListener { openFullUi() }
-
+        topBinding = ViewDualTopContextBinding.inflate(layoutInflater, binding.flContext, false)
+        binding.flContext.addView(topBinding!!.root)
+        observeEvent<ArrayList<Int>>(EventBus.UP_CONFIG) {
+            if (topMode == TopMode.PREVIEW) renderTopPreview()
+            shelf?.restorePageAfterConfigChanged()
+        }
         startAppStartup(savedInstanceState)
     }
 
@@ -81,6 +181,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
         lifecycleScope.launch {
             if (!DualHomeStartup.privacyPolicy(this@DualHomeActivity)) return@launch
             startBooksFlow()
+            startGroupsFlow()
             DualHomeStartup.upVersion(this@DualHomeActivity)
             DualHomeStartup.setLocalPassword(this@DualHomeActivity)
             DualHomeStartup.notifyAppCrash(this@DualHomeActivity)
@@ -93,7 +194,6 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
             }
             mainViewModel.postLoad()
 
-            // 原来 WelcomeActivity 会直接启动阅读页；双屏下等隐私等启动流程完成后再打开
             if (savedInstanceState == null && getPrefBoolean(PreferKey.defaultToRead)) {
                 appDb.bookDao.lastReadBook?.let { book ->
                     if (isDualShelfBook(book)) openBook(book)
@@ -111,8 +211,24 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
                 .collect { list ->
                     books = list.filter(::isDualShelfBook)
                     ensureSelection()
-                    shelf?.submitBooks(books, selectedUrl)
+                    shelf?.submitBooks(books, selectedUrl, groups)
                     render()
+                }
+        }
+    }
+
+    private fun startGroupsFlow() {
+        if (groupsFlowStarted) return
+        groupsFlowStarted = true
+        lifecycleScope.launch {
+            appDb.bookGroupDao.flowAll()
+                .catch { AppLog.put("双屏分组加载失败", it) }
+                .collect { list ->
+                    groups = list
+                    shelf?.submitBooks(books, selectedUrl, groups)
+                    if (topMode == TopMode.MODULE && topModule == "groups") {
+                        loadModuleContext("groups")
+                    }
                 }
         }
     }
@@ -126,46 +242,64 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
 
     override fun onResume() {
         super.onResume()
-        // 如果隐私协议是在“完整界面”里同意的，回到双屏主页后补启动书架加载
-        if (LocalConfig.privacyPolicyOk && !booksFlowStarted) {
-            startBooksFlow()
+        hideSystemBars()
+        if (LocalConfig.privacyPolicyOk) {
+            if (!booksFlowStarted) startBooksFlow()
+            if (!groupsFlowStarted) startGroupsFlow()
         }
         ensureSelection()
+        topMode = TopMode.BOOK
+        binding.flContext.visibility = View.GONE
         showShelf()
         render()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
     override fun onPause() {
+        closeUpperSecondary()
         dismissShelf()
         super.onPause()
     }
 
     override fun onDestroy() {
         readTimeJob?.cancel()
+        closeUpperSecondary()
         dismissShelf()
         super.onDestroy()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // 上屏获得焦点时，手柄也交给下屏书架处理。
+        if (upperSecondaryActive) {
+            return upperSecondary?.handleKey(event) ?: super.dispatchKeyEvent(event)
+        }
         val presentation = shelf
         if (presentation != null) {
             return presentation.handleKey(event) || super.dispatchKeyEvent(event)
         }
-        // 下屏不可用时也要能操作，避免困在双屏主页里。
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_BUTTON_A,
                 KeyEvent.KEYCODE_ENTER,
                 KeyEvent.KEYCODE_DPAD_CENTER,
                 KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                    val book = selectedBook()
-                    if (book != null) openBook(book) else openFullUi()
+                    selectedBook()?.let { openBook(it) }
                 }
 
-                KeyEvent.KEYCODE_BUTTON_X -> selectedBook()?.let { openBookInfo(it) }
+                KeyEvent.KEYCODE_BUTTON_X -> shelf?.openBookEditFromHost()
                 KeyEvent.KEYCODE_BUTTON_START,
-                KeyEvent.KEYCODE_MENU -> openFullUi()
+                KeyEvent.KEYCODE_MENU -> {
+                    // 下屏初始化失败时，Start 重试创建；失败原因已经以 Toast 提示。
+                    if (shelf == null) {
+                        showShelf()
+                    }
+                    if (shelf != null) {
+                        shelf?.handleKey(event)
+                    }
+                }
 
                 KeyEvent.KEYCODE_BUTTON_B,
                 KeyEvent.KEYCODE_BACK -> finish()
@@ -181,9 +315,6 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
         return books.firstOrNull { it.bookUrl == url }
     }
 
-    /**
-     * 双屏下屏只放文字书；音频/漫画仍可在“完整界面”里打开。
-     */
     private fun isDualShelfBook(book: Book): Boolean {
         if (book.isAudio) return false
         if (!book.isLocal && book.isImage && AppConfig.showMangaUi) return false
@@ -200,21 +331,209 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
         }
     }
 
+    fun isUpperSecondaryActive(): Boolean = upperSecondaryActive
+
+    fun handleUpperSecondaryKey(event: KeyEvent): Boolean {
+        if (!upperSecondaryActive) return false
+        return upperSecondary?.handleKey(event) ?: false
+    }
+
+    private fun ensureUpperSecondary(): DualShelfPresentation? {
+        upperSecondary?.let { return it }
+        @Suppress("DEPRECATION")
+        val display = windowManager.defaultDisplay
+        return try {
+            val created = DualShelfPresentation(shelfHost, display, embeddedUpper = true)
+            val root = created.takeEmbeddedRoot()
+            binding.flSecondary.addView(root)
+            upperSecondary = created
+            created
+        } catch (e: Exception) {
+            AppLog.put("创建上屏二级页面失败", e)
+            toastShelfError("${e.javaClass.simpleName}: ${e.localizedMessage ?: ""}")
+            null
+        }
+    }
+
+    private fun showUpperSecondary(secondary: DualShelfPresentation) {
+        upperSecondaryActive = true
+        binding.flSecondary.visibility = View.VISIBLE
+        binding.flSecondary.bringToFront()
+        setUpperBackdropBlur(true)
+        binding.tvUpperHints.visibility = View.GONE
+        secondary.bindUpperHost()
+    }
+
+    private fun setUpperBackdropBlur(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val targets = listOf(
+            binding.ivBackground, binding.vwScrim, binding.clContent,
+            binding.llEmpty, binding.flContext
+        )
+        if (enabled) {
+            val radius = 18f * resources.displayMetrics.density
+            targets.forEach {
+                it.setRenderEffect(
+                    RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+                )
+            }
+        } else {
+            targets.forEach { it.setRenderEffect(null) }
+        }
+    }
+
+    fun onShelfOpenExternalUrl(url: String) {
+        closeUpperSecondary()
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            toastOnUi(getString(R.string.dual_open_url_failed))
+        }
+    }
+
+    fun onShelfOpenBookInfo(book: Book) {
+        val secondary = ensureUpperSecondary() ?: return
+        secondary.submitBooks(books, selectedUrl, groups)
+        showUpperSecondary(secondary)
+        secondary.openEmbeddedBookInfo(book)
+    }
+
+    fun onShelfOpenRssArticle(source: RssSource, sortName: String, article: RssArticle) {
+        val secondary = ensureUpperSecondary() ?: return
+        secondary.submitBooks(books, selectedUrl, groups)
+        showUpperSecondary(secondary)
+        secondary.openEmbeddedRssArticle(source, sortName, article)
+    }
+
+    fun showUpperChooser(
+        title: String,
+        summary: String,
+        rows: List<DualRowAdapter.DualRowItem>,
+        onPick: (String) -> Unit
+    ) {
+        val hadContent = upperSecondaryActive
+        val secondary = ensureUpperSecondary() ?: return
+        showUpperSecondary(secondary)
+        secondary.showHostModalChooser(title, summary, rows, hadContent, onPick)
+    }
+
+    fun openUpperSecondary(pageKey: String) {
+        val secondary = ensureUpperSecondary() ?: return
+        secondary.submitBooks(books, selectedUrl, groups)
+        if (!secondary.openEmbeddedPage(pageKey)) return
+        showUpperSecondary(secondary)
+    }
+
+    fun onShelfOpenBookEdit(book: Book) {
+        val secondary = ensureUpperSecondary() ?: return
+        secondary.submitBooks(books, selectedUrl, groups)
+        secondary.openEmbeddedBookEdit(book)
+        showUpperSecondary(secondary)
+    }
+
+    fun onShelfRequestGroupPicker(ids: Set<String>) {
+        if (groups.none { it.groupId > 0 }) {
+            toastOnUi(R.string.dual_no_groups)
+            return
+        }
+        val secondary = ensureUpperSecondary() ?: return
+        secondary.submitBooks(books, selectedUrl, groups)
+        showUpperSecondary(secondary)
+        secondary.openEmbeddedGroupPicker(ids)
+    }
+
+    fun onShelfRequestRemoveSelected(ids: Set<String>) {
+        val secondary = ensureUpperSecondary() ?: return
+        secondary.submitBooks(books, selectedUrl, groups)
+        showUpperSecondary(secondary)
+        secondary.openEmbeddedRemoveConfirm(ids)
+    }
+
+    fun onShelfRequestBookMenu(book: Book) {
+        val secondary = ensureUpperSecondary() ?: return
+        secondary.submitBooks(books, selectedUrl, groups)
+        showUpperSecondary(secondary)
+        secondary.openEmbeddedBookMenu(book)
+    }
+
+    fun onShelfOpenSourceLogin(sourceUrl: String) {
+        closeUpperSecondary()
+        startActivity(
+            Intent(this, SourceLoginActivity::class.java).apply {
+                putExtra("type", "bookSource")
+                putExtra("key", sourceUrl)
+            }
+        )
+    }
+
+    fun onShelfOpenSourceSearch(source: BookSourcePart) {
+        closeUpperSecondary()
+        startActivity(
+            Intent(this, SearchActivity::class.java).apply {
+                putExtra("searchScope", SearchScope(source).toString())
+            }
+        )
+    }
+
+    fun onUpperBookMenuMulti() {
+        closeUpperSecondary()
+        shelf?.enterMultiMode()
+        shelf?.refreshTopContext()
+    }
+
+    fun onShelfRequestMultiMenu(ids: Set<String>, allSelected: Boolean) {
+        val secondary = ensureUpperSecondary() ?: return
+        secondary.submitBooks(books, selectedUrl, groups)
+        showUpperSecondary(secondary)
+        secondary.openEmbeddedMultiMenu(ids, allSelected)
+    }
+
+    fun onUpperMultiSelectAll() {
+        closeUpperSecondary()
+        shelf?.toggleSelectAllExternal()
+        shelf?.refreshTopContext()
+    }
+
+    fun onUpperGroupActionFinished() {
+        closeUpperSecondary()
+        shelf?.exitMultiMode()
+        shelf?.refreshTopContext()
+    }
+
+    fun onUpperSecondaryClosed() {
+        closeUpperSecondary()
+        shelf?.refreshTopContext()
+    }
+
+    private fun closeUpperSecondary() {
+        upperSecondaryActive = false
+        binding.flSecondary.visibility = View.GONE
+        setUpperBackdropBlur(false)
+        binding.tvUpperHints.visibility =
+            if (topMode == TopMode.EXPLORE) View.VISIBLE else View.GONE
+    }
+
     private fun showShelf() {
         val existing = shelf
         if (existing != null) {
             if (existing.isShowing) {
-                existing.submitBooks(books, selectedUrl)
+                existing.submitBooks(books, selectedUrl, groups)
                 return
             }
             shelf = null
         }
-        // 如果任务被移到下屏，书架要出现在另一块屏，避免盖住上屏内容
-        val other = DualScreenHelper.otherDisplay(this) ?: return
+        val other = DualScreenHelper.otherDisplay(this)
+        if (other == null) {
+            lastShelfError = "未找到副屏显示"
+            toastShelfError(lastShelfError)
+            return
+        }
         val created = try {
-            DualShelfPresentation(this, other)
+            DualShelfPresentation(shelfHost, other)
         } catch (e: Exception) {
             AppLog.put("创建下屏书架失败", e)
+            lastShelfError = "${e.javaClass.simpleName}: ${e.localizedMessage ?: ""}"
+            toastShelfError(lastShelfError)
             return
         }
         created.setOnDismissListener {
@@ -225,10 +544,21 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
         } catch (e: Exception) {
             kotlin.runCatching { created.dismiss() }
             AppLog.put("打开下屏书架失败", e)
+            lastShelfError = "${e.javaClass.simpleName}: ${e.localizedMessage ?: ""}"
+            toastShelfError(lastShelfError)
             return
         }
+        lastShelfError = null
         shelf = created
-        created.submitBooks(books, selectedUrl)
+        created.submitBooks(books, selectedUrl, groups)
+    }
+
+    private fun toastShelfError(detail: String?) {
+        val message = getString(
+            R.string.dual_shelf_create_failed,
+            detail ?: getString(R.string.dual_loading)
+        )
+        toastOnUi(message)
     }
 
     private fun dismissShelf() {
@@ -242,23 +572,56 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
     }
 
     private fun render() {
+        if (topMode == TopMode.EXPLORE) {
+            val preview = explorePreviewBook
+            if (preview != null) {
+                renderExploreBook(preview)
+            } else {
+                topMode = TopMode.BOOK
+                render()
+            }
+            return
+        }
+        if (topMode == TopMode.DASHBOARD ||
+            topMode == TopMode.MODULE ||
+            topMode == TopMode.PREVIEW
+        ) {
+            return
+        }
         val book = selectedBook()
         if (book == null) {
             readTimeJob?.cancel()
             binding.clContent.visibility = View.GONE
             binding.llEmpty.visibility = View.VISIBLE
             binding.ivBackground.setImageDrawable(null)
+            binding.tvUpperHints.visibility = View.GONE
             return
         }
+        binding.flContext.visibility = View.GONE
         binding.clContent.visibility = View.VISIBLE
         binding.llEmpty.visibility = View.GONE
+        renderBook(book)
+    }
 
-        binding.tvTitle.text = book.name
-        binding.tvAuthor.text = book.author
-        binding.tvAuthor.visibility = if (book.author.isBlank()) View.GONE else View.VISIBLE
+    private fun renderBook(book: Book) {
+        val editMode = topMode == TopMode.EDIT
+        val intro = book.intro.orEmpty()
+        binding.tvDescription.text = intro
+        binding.tvDescription.visibility = if (intro.isBlank()) View.GONE else View.VISIBLE
+        binding.tvReadTime.visibility = View.VISIBLE
+        binding.tvLastRead.visibility = View.VISIBLE
+        binding.tvProgressLabel.visibility = View.VISIBLE
+        binding.pbProgress.visibility = View.VISIBLE
+        binding.btnContinue.visibility = View.GONE
+        binding.btnInfo.visibility = View.GONE
+        binding.tvHints.visibility = View.GONE
+        binding.tvUpperHints.text = getString(R.string.dual_home_key_hints)
+        binding.tvUpperHints.visibility = if (editMode) View.GONE else View.VISIBLE
+        binding.tvTitle.text = if (editMode) editDraftName.ifBlank { book.name } else book.name
+        binding.tvAuthor.text = if (editMode) editDraftAuthor else book.author
+        binding.tvAuthor.visibility =
+            if (binding.tvAuthor.text.isNullOrBlank()) View.GONE else View.VISIBLE
 
-        // 新书的 durChapterTime 默认是加入书架的时间，不能据此判断“已开始阅读”。
-        // 用已有的阅读进度字段判断；真正的阅读记录在 loadReadStats 里再补充。
         val hasProgress =
             book.durChapterIndex > 0 || !book.durChapterTitle.isNullOrBlank()
         if (hasProgress) {
@@ -305,6 +668,50 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
         loadReadStats(book)
     }
 
+    fun onShelfShowExploreBookPreview(book: SearchBook?) {
+        if (upperSecondaryActive) return
+        if (book == null) {
+            explorePreviewBook = null
+            binding.tvUpperHints.visibility = View.GONE
+            if (topMode == TopMode.EXPLORE) {
+                topMode = TopMode.BOOK
+                render()
+            }
+            return
+        }
+        explorePreviewBook = book
+        topMode = TopMode.EXPLORE
+        binding.flContext.visibility = View.GONE
+        binding.tvUpperHints.visibility = View.VISIBLE
+        render()
+    }
+
+    private fun renderExploreBook(book: SearchBook) {
+        readTimeJob?.cancel()
+        binding.flContext.visibility = View.GONE
+        binding.clContent.visibility = View.VISIBLE
+        binding.llEmpty.visibility = View.GONE
+        binding.tvTitle.text = book.name
+        binding.tvAuthor.text = book.author
+        binding.tvAuthor.visibility = if (book.author.isBlank()) View.GONE else View.VISIBLE
+        val intro = book.intro.orEmpty()
+        binding.tvDescription.text = intro
+        binding.tvDescription.visibility = if (intro.isBlank()) View.GONE else View.VISIBLE
+        binding.tvReadTime.visibility = View.GONE
+        binding.tvLastRead.visibility = View.GONE
+        binding.tvProgressLabel.visibility = View.GONE
+        binding.pbProgress.visibility = View.GONE
+        binding.tvChapterProgress.visibility = View.GONE
+        binding.tvChapterTitle.visibility = View.GONE
+        binding.btnContinue.visibility = View.GONE
+        binding.btnInfo.visibility = View.GONE
+        binding.tvHints.visibility = View.GONE
+        binding.tvUpperHints.text = getString(R.string.dual_explore_key_hints)
+        binding.tvUpperHints.visibility = View.VISIBLE
+        binding.ivCover.load(book.coverUrl, book.name, book.author, false, book.origin)
+        BookCover.loadBlur(this, book.coverUrl, false, book.origin).into(binding.ivBackground)
+    }
+
     private fun loadReadStats(book: Book) {
         readTimeJob?.cancel()
         binding.tvReadTime.text = ""
@@ -329,6 +736,527 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
         }
     }
 
+    // ---- 上屏上下文：管理总览 / 模块概览 / 阅读预览 ----
+
+    fun onShelfShowBookContext() {
+        if (upperSecondaryActive) return
+        topMode = TopMode.BOOK
+        binding.flContext.visibility = View.GONE
+        render()
+    }
+
+    fun onShelfShowBookEdit(name: String, author: String) {
+        if (upperSecondaryActive) return
+        editDraftName = name
+        editDraftAuthor = author
+        topMode = TopMode.EDIT
+        binding.flContext.visibility = View.GONE
+        render()
+    }
+
+    fun onShelfShowReaderPreviewContext() {
+        if (upperSecondaryActive) return
+        topMode = TopMode.PREVIEW
+        showContextOverlay()
+        val top = topBinding ?: return
+        top.dashboardGroup.visibility = View.GONE
+        top.moduleGroup.visibility = View.GONE
+        top.previewGroup.visibility = View.VISIBLE
+        renderTopPreview()
+    }
+
+    fun onShelfRefreshReaderPreview() {
+        if (topMode == TopMode.PREVIEW) {
+            renderTopPreview()
+        }
+    }
+
+    private fun renderTopPreview() {
+        val top = topBinding ?: return
+        val config = ReadBookConfig.config
+        val dm = top.previewPaper.resources.displayMetrics
+        top.previewPaper.background = config.curBgDrawable(
+            dm.widthPixels.coerceAtLeast(900),
+            dm.heightPixels.coerceAtLeast(480)
+        )
+        val textColor = config.curTextColor()
+        val mutedColor = Color.argb(
+            160, Color.red(textColor), Color.green(textColor), Color.blue(textColor)
+        )
+        val book = selectedBook()
+        top.tvPreviewBook.text = book?.name ?: getString(R.string.dual_reader_ui_title)
+        top.tvPreviewChapter.text = book?.durChapterTitle.orEmpty()
+        top.tvPreviewBook.setTextColor(mutedColor)
+        top.tvPreviewChapter.setTextColor(mutedColor)
+        top.tvPreviewBody.setTextColor(textColor)
+        top.tvPreviewBody.textSize = ReadBookConfig.textSize.toFloat()
+        top.tvPreviewBody.letterSpacing = ReadBookConfig.letterSpacing
+        top.tvPreviewBody.setLineSpacing(ReadBookConfig.lineSpacingExtra.toFloat(), 1f)
+        top.tvPreviewBody.text = book?.intro?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.dual_preview_text)
+    }
+
+    fun onShelfShowDashboardContext() {
+        if (upperSecondaryActive) return
+        topMode = TopMode.DASHBOARD
+        showContextOverlay()
+        val top = topBinding ?: return
+        top.dashboardGroup.visibility = View.VISIBLE
+        top.moduleGroup.visibility = View.GONE
+        top.previewGroup.visibility = View.GONE
+        loadDashboard()
+    }
+
+    fun onShelfShowModuleContext(module: String) {
+        if (upperSecondaryActive) return
+        topMode = TopMode.MODULE
+        topModule = module
+        showContextOverlay()
+        val top = topBinding ?: return
+        top.dashboardGroup.visibility = View.GONE
+        top.moduleGroup.visibility = View.VISIBLE
+        top.previewGroup.visibility = View.GONE
+        loadModuleContext(module)
+    }
+
+    private fun showContextOverlay() {
+        binding.tvUpperHints.visibility = View.GONE
+        binding.flContext.visibility = View.VISIBLE
+        binding.clContent.visibility = View.GONE
+        binding.llEmpty.visibility = View.GONE
+    }
+
+    private fun loadDashboard() {
+        val requestId = ++topRequestId
+        lifecycleScope.launch {
+            val data = withContext(IO) { buildDashboardData() }
+            if (requestId != topRequestId || topMode != TopMode.DASHBOARD) return@launch
+            bindDashboard(data)
+        }
+    }
+
+    private fun buildDashboardData(): DashboardData {
+        val records = appDb.readRecordDao.allShow
+        val total = appDb.readRecordDao.allTime
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val todayStart = cal.timeInMillis
+        val dayMs = 24L * 60 * 60 * 1000
+        val minutes = IntArray(7)
+        var week = 0L
+        for (i in 0..6) {
+            val start = todayStart - (6 - i) * dayMs
+            val end = start + dayMs
+            val sum = records.filter { it.lastRead in start until end }
+                .sumOf { it.readTime }
+            week += sum
+            minutes[i] = (sum / 60000L).toInt().coerceAtLeast(0)
+        }
+        val daySet = HashSet<Long>()
+        records.forEach { record ->
+            if (record.lastRead > 0) {
+                val start = ((record.lastRead + 8 * 60 * 60 * 1000L) / dayMs) * dayMs -
+                    8 * 60 * 60 * 1000L
+                daySet.add(start)
+            }
+        }
+        var streak = 0
+        var cursor = todayStart
+        if (!daySet.contains(todayStart)) cursor -= dayMs
+        while (daySet.contains(cursor)) {
+            streak++
+            cursor -= dayMs
+        }
+        val topRecord = records.maxByOrNull { it.readTime }
+        val topBook = topRecord?.let { record ->
+            books.firstOrNull { it.name == record.bookName }
+        }
+        return DashboardData(
+            bookCount = books.size,
+            groupCount = groups.count { it.groupId > 0 },
+            totalRead = total,
+            weekRead = week,
+            streak = streak,
+            dailyMinutes = minutes,
+            topName = topRecord?.bookName.orEmpty(),
+            topAuthor = topBook?.author.orEmpty(),
+            topRead = topRecord?.readTime ?: 0L,
+            topBook = topBook
+        )
+    }
+
+    private fun bindDashboard(data: DashboardData) {
+        val top = topBinding ?: return
+        top.tvDashboardDate.text = SimpleDateFormat("M 月 d 日 · E", Locale.CHINA)
+            .format(Date())
+        top.tvDashboardBooks.text = getString(R.string.dual_shelf_count, data.bookCount)
+        top.tvDashboardGroups.text = getString(R.string.dual_group_count_format, data.groupCount)
+        top.tvDashboardTotal.text = formatDuration(data.totalRead)
+        top.tvDashboardWeek.text = formatDuration(data.weekRead)
+        top.tvDashboardWeekSub.text = getString(R.string.dual_dashboard_week_sub)
+        top.tvDashboardStreak.text =
+            getString(R.string.dual_dashboard_streak_value, data.streak)
+        bindDashboardBars(top.llDashboardBars, data.dailyMinutes)
+        if (data.topBook != null) {
+            val cover = data.topBook.getDisplayCover()
+            top.ivTopBookCover.load(
+                cover,
+                data.topBook.name,
+                data.topBook.author,
+                false,
+                data.topBook.origin
+            )
+        } else {
+            top.ivTopBookCover.setImageResource(R.drawable.image_cover_default)
+        }
+        top.tvTopBookTitle.text = data.topName.ifBlank { "—" }
+        top.tvTopBookAuthor.text = data.topAuthor
+        top.tvTopBookTime.text = formatDuration(data.topRead)
+        top.tvTopBookAuthor.visibility =
+            if (data.topAuthor.isBlank()) View.GONE else View.VISIBLE
+    }
+
+    private fun bindDashboardBars(container: LinearLayout, minutes: IntArray) {
+        container.removeAllViews()
+        val max = minutes.maxOrNull()?.coerceAtLeast(1) ?: 1
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val todayStart = cal.timeInMillis
+        val dayMs = 24L * 60 * 60 * 1000
+        val dayFormat = SimpleDateFormat("E", Locale.CHINA)
+        for (i in 0..6) {
+            val start = todayStart - (6 - i) * dayMs
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            }
+            val value = TextView(this).apply {
+                text = if (minutes[i] > 0) minutes[i].toString() else ""
+                textSize = 9f
+                setTextColor(Color.parseColor("#99FFFFFF"))
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+            }
+            column.addView(value)
+            val height = if (minutes[i] <= 0) {
+                dp(4)
+            } else {
+                (dp(8) + (dp(52) * minutes[i] / max)).coerceAtMost(dp(62))
+            }
+            val bar = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(18), height).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
+                setBackgroundColor(
+                    if (i == 6) Color.parseColor("#FFB58CFF")
+                    else Color.parseColor("#66FFFFFF")
+                )
+            }
+            column.addView(bar)
+            val label = TextView(this).apply {
+                text = dayFormat.format(Date(start)).replace("周", "")
+                textSize = 10f
+                setTextColor(Color.parseColor("#99FFFFFF"))
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+            }
+            column.addView(label)
+            container.addView(column)
+        }
+    }
+
+    private fun loadModuleContext(module: String) {
+        val requestId = ++topRequestId
+        lifecycleScope.launch {
+            val data = withContext(IO) { buildModuleData(module) }
+            if (requestId != topRequestId || topMode != TopMode.MODULE || topModule != module) return@launch
+            bindModuleData(data)
+        }
+    }
+
+    private suspend fun buildModuleData(module: String): ModuleTopData {
+        val title: String
+        val desc: String
+        val icon: Int
+        val color: Int
+        val s1l: String
+        val s1v: String
+        val s2l: String
+        val s2v: String
+        val s3l: String
+        val s3v: String
+        val preview: String
+        when (module) {
+            "groups" -> {
+                val userGroups = appDb.bookGroupDao.flowAll().first()
+                    .filter { it.groupId > 0 }.sortedBy { it.order }
+                title = getString(R.string.dual_groups_title)
+                desc = getString(R.string.dual_module_groups_desc)
+                icon = R.drawable.ic_groups
+                color = 0xFF5B5BFF.toInt()
+                s1l = getString(R.string.dual_group_count_label)
+                s1v = getString(R.string.dual_group_count_format, userGroups.size)
+                s2l = getString(R.string.dual_dashboard_books)
+                s2v = getString(R.string.dual_shelf_count, books.size)
+                s3l = getString(R.string.dual_manage_title)
+                s3v = "下屏切换"
+                preview = userGroups.joinToString("\n") { group ->
+                    "${group.groupName}  ·  ${books.count { (it.group and group.groupId) > 0 }} 本"
+                }.ifBlank { getString(R.string.dual_no_groups) }
+            }
+            "sources" -> {
+                val parts = appDb.bookSourceDao.allPart
+                title = getString(R.string.dual_hub_sources_title)
+                desc = getString(R.string.dual_module_sources_desc)
+                icon = R.drawable.ic_cfg_source
+                color = 0xFF0E8F9E.toInt()
+                s1l = getString(R.string.dual_source_total)
+                s1v = getString(R.string.dual_source_count_format, parts.count { it.enabled }, parts.size)
+                s2l = getString(R.string.dual_source_enabled)
+                s2v = parts.count { it.enabled }.toString()
+                s3l = getString(R.string.dual_source_disabled)
+                s3v = parts.count { !it.enabled }.toString()
+                preview = parts.take(6).joinToString("\n") { part ->
+                    "${if (part.enabled) "●" else "○"} ${part.bookSourceName}"
+                }.ifBlank { getString(R.string.dual_no_sources) }
+            }
+            "import" -> {
+                title = getString(R.string.dual_hub_import_title)
+                desc = getString(R.string.dual_module_import_desc)
+                icon = R.drawable.ic_download
+                color = 0xFFC77A1A.toInt()
+                s1l = getString(R.string.dual_local_books)
+                s1v = books.count { it.isLocal }.toString()
+                s2l = getString(R.string.dual_supported_formats)
+                s2v = "EPUB · TXT"
+                s3l = getString(R.string.dual_import_location)
+                s3v = "下屏书架"
+                preview = getString(R.string.dual_import_preview_hint)
+            }
+            "replace" -> {
+                val rules = appDb.replaceRuleDao.all
+                title = getString(R.string.dual_hub_replace_title)
+                desc = getString(R.string.dual_module_replace_desc)
+                icon = R.drawable.ic_cfg_replace
+                color = 0xFF1F9478.toInt()
+                s1l = getString(R.string.dual_replace_total)
+                s1v = rules.size.toString()
+                s2l = getString(R.string.dual_source_enabled)
+                s2v = rules.count { it.isEnabled }.toString()
+                s3l = getString(R.string.dual_scope)
+                s3v = "全部书籍"
+                preview = rules.take(6).joinToString("\n") { rule ->
+                    "${if (rule.isEnabled) "●" else "○"} ${rule.name}"
+                }.ifBlank { getString(R.string.dual_no_rules) }
+            }
+            "backup" -> {
+                val last = LocalConfig.lastBackup
+                title = getString(R.string.dual_hub_backup_title)
+                desc = getString(R.string.dual_module_backup_desc)
+                icon = R.drawable.ic_cfg_backup
+                color = 0xFF3F7EE8.toInt()
+                s1l = getString(R.string.dual_backup_webdav)
+                s1v = getString(
+                    if (AppWebDav.isOk) R.string.dual_backup_webdav_ok
+                    else R.string.dual_backup_webdav_none
+                )
+                s2l = getString(R.string.dual_backup_last)
+                s2v = if (last > 0) formatRelative(last) else getString(R.string.dual_backup_never)
+                s3l = getString(R.string.dual_backup_local)
+                s3v = "已启用"
+                preview = if (AppWebDav.isOk) {
+                    "WebDAV 已连接\n书架与进度\n书源与设置"
+                } else {
+                    "WebDAV 未配置\n本地备份可用"
+                }
+            }
+            "tts" -> {
+                title = getString(R.string.dual_manage_tts_title)
+                desc = getString(R.string.dual_module_tts_desc)
+                icon = R.drawable.ic_read_aloud
+                color = 0xFFC04F9F.toInt()
+                s1l = getString(R.string.dual_tts_current)
+                s1v = currentTtsVoice()
+                s2l = getString(R.string.dual_tts_speed)
+                s2v = formatSpeed(AppConfig.ttsSpeechRate)
+                s3l = getString(R.string.dual_tts_engine)
+                s3v = "系统 TTS"
+                preview = "▁ ▃ ▅ ▂ ▆ ▃ ▁\n" +
+                    (selectedBook()?.durChapterTitle ?: selectedBook()?.name.orEmpty())
+            }
+            "storage" -> {
+                val cache = dirSize(cacheDir)
+                val db = runCatching {
+                    File(appDb.openHelper.writableDatabase.path ?: "").length()
+                }.getOrDefault(0L)
+                val bookBytes = localBooksSize()
+                val total = cache + db + bookBytes
+                title = getString(R.string.dual_storage_title)
+                desc = getString(R.string.dual_module_storage_desc)
+                icon = R.drawable.ic_storage_black_24dp
+                color = 0xFF5C6274.toInt()
+                s1l = getString(R.string.dual_storage_cache)
+                s1v = formatBytes(cache)
+                s2l = getString(R.string.dual_storage_books)
+                s2v = formatBytes(bookBytes)
+                s3l = getString(R.string.dual_storage_database)
+                s3v = formatBytes(db)
+                preview = "已用空间 ${formatBytes(total)}\n缓存 ${formatBytes(cache)} · 书籍 ${formatBytes(bookBytes)} · 数据库 ${formatBytes(db)}"
+            }
+            "discover" -> {
+                val parts = appDb.bookSourceDao.flowExplore().first()
+                title = getString(R.string.dual_hub_discover_title)
+                desc = getString(R.string.dual_module_discover_desc)
+                icon = R.drawable.ic_bottom_explore
+                color = 0xFF3F7EE8.toInt()
+                s1l = getString(R.string.dual_explore_total)
+                s1v = parts.size.toString()
+                s2l = getString(R.string.dual_source_enabled)
+                s2v = parts.count { it.enabled }.toString()
+                s3l = getString(R.string.dual_manage_title)
+                s3v = "下屏进入"
+                preview = parts.take(6).joinToString("\n") { it.bookSourceName }
+                    .ifBlank { getString(R.string.dual_no_sources) }
+            }
+            "rss" -> {
+                val all = appDb.rssSourceDao.all
+                title = getString(R.string.dual_hub_rss_title)
+                desc = getString(R.string.dual_module_rss_desc)
+                icon = R.drawable.ic_bottom_rss_feed
+                color = 0xFFE07B39.toInt()
+                s1l = getString(R.string.dual_rss_enabled)
+                s1v = all.count { it.enabled }.toString()
+                s2l = getString(R.string.dual_source_total)
+                s2v = all.size.toString()
+                s3l = getString(R.string.dual_rss_articles)
+                s3v = "下屏阅读"
+                preview = all.filter { it.enabled }.take(6).joinToString("\n") { it.sourceName }
+                    .ifBlank { getString(R.string.dual_no_rss_sources) }
+            }
+            "rss_source" -> {
+                val all = appDb.rssSourceDao.all
+                title = getString(R.string.dual_hub_rss_source_title)
+                desc = getString(R.string.dual_module_rss_source_desc)
+                icon = R.drawable.ic_cfg_web
+                color = 0xFF0E8F9E.toInt()
+                s1l = getString(R.string.dual_source_total)
+                s1v = all.size.toString()
+                s2l = getString(R.string.dual_source_enabled)
+                s2v = all.count { it.enabled }.toString()
+                s3l = getString(R.string.dual_source_disabled)
+                s3v = all.count { !it.enabled }.toString()
+                preview = all.take(6).joinToString("\n") { source ->
+                    "${if (source.enabled) "●" else "○"} ${source.sourceName}"
+                }.ifBlank { getString(R.string.dual_no_rss_sources) }
+            }
+            "rule_sub" -> {
+                val subs = appDb.ruleSubDao.all
+                title = getString(R.string.dual_hub_rule_sub_title)
+                desc = getString(R.string.dual_module_rule_sub_desc)
+                icon = R.drawable.ic_web_outline
+                color = 0xFF7C5CFF.toInt()
+                s1l = getString(R.string.dual_rule_sub_count_label)
+                s1v = subs.size.toString()
+                s2l = getString(R.string.dual_rule_sub_auto)
+                s2v = subs.count { it.autoUpdate }.toString()
+                s3l = getString(R.string.dual_rule_sub_types)
+                s3v = "书源 · RSS · 替换"
+                preview = subs.take(6).joinToString("\n") { sub ->
+                    "${sub.name.ifBlank { sub.url }}"
+                }.ifBlank { getString(R.string.dual_no_rules) }
+            }
+            else -> {
+                title = getString(R.string.dual_hub_more_title)
+                desc = getString(R.string.dual_module_more_desc)
+                icon = R.drawable.ic_more
+                color = 0xFF5C6274.toInt()
+                s1l = getString(R.string.dual_more_rows_read_records)
+                s1v = appDb.readRecordDao.allShow.size.toString()
+                s2l = getString(R.string.dual_more_rows_bookmarks)
+                s2v = appDb.bookmarkDao.all.size.toString()
+                s3l = getString(R.string.dual_more_rows_dict_rules) + " / TXT"
+                s3v = "${appDb.dictRuleDao.all.size} / ${appDb.txtTocRuleDao.all.size}"
+                preview = getString(R.string.dual_more_preview_hint)
+            }
+        }
+        return ModuleTopData(
+            title, desc, icon, color,
+            s1l, s1v, s2l, s2v, s3l, s3v,
+            preview
+        )
+    }
+
+    private fun bindModuleData(data: ModuleTopData) {
+        val top = topBinding ?: return
+        top.ivModuleIcon.setImageResource(data.iconRes)
+        top.ivModuleIcon.setColorFilter(data.color)
+        top.tvModuleTitle.text = data.title
+        top.tvModuleDesc.text = data.desc
+        top.tvModuleStat1Label.text = data.stat1Label
+        top.tvModuleStat1Value.text = data.stat1Value
+        top.tvModuleStat2Label.text = data.stat2Label
+        top.tvModuleStat2Value.text = data.stat2Value
+        top.tvModuleStat3Label.text = data.stat3Label
+        top.tvModuleStat3Value.text = data.stat3Value
+        top.tvModulePreview.text = data.preview
+    }
+
+    // ---- 下屏回调 ----
+
+    private fun currentTtsVoice(): String {
+        val engine = AppConfig.ttsEngine
+        if (engine.isNullOrBlank()) return getString(R.string.dual_tts_system_default)
+        val id = engine.toLongOrNull()
+        if (id != null) {
+            val name = appDb.httpTTSDao.getName(id)
+            if (!name.isNullOrBlank()) return name
+        }
+        return getString(R.string.dual_tts_system_default)
+    }
+
+    private fun dirSize(dir: File?): Long {
+        if (dir == null || !dir.exists()) return 0L
+        return runCatching {
+            dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }.getOrDefault(0L)
+    }
+
+    private fun localBooksSize(): Long {
+        var total = 0L
+        books.filter { it.isLocal && it.bookUrl.startsWith("file://") }.forEach { book ->
+            runCatching {
+                val file = File(Uri.parse(book.bookUrl).path ?: return@runCatching)
+                if (file.exists()) total += file.length()
+            }
+        }
+        return total
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        if (bytes < 1024) return "$bytes B"
+        val kb = bytes / 1024.0
+        if (kb < 1024) return String.format(Locale.US, "%.0f KB", kb)
+        return String.format(Locale.US, "%.1f MB", kb / 1024.0)
+    }
+
+    private fun formatSpeed(value: Int): String =
+        String.format(Locale.US, "%.1fx", (value + 5) / 10f)
+
+    private fun formatRelative(millis: Long): String =
+        DateUtils.getRelativeTimeSpanString(
+            millis,
+            System.currentTimeMillis(),
+            DateUtils.MINUTE_IN_MILLIS,
+            DateUtils.FORMAT_ABBREV_RELATIVE
+        ).toString()
+
     private fun formatDuration(millis: Long): String {
         if (millis <= 0) return getString(R.string.dual_duration_seconds, 0)
         val totalSeconds = millis / 1000
@@ -345,33 +1273,15 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
         }
     }
 
-    private fun openBook(book: Book) {
-        selectedUrl = book.bookUrl
-        shelf?.select(book.bookUrl)
-        // 双屏书架已过滤为文字书；用普通 Intent，避免任务栈被 NEW_TASK 打乱
-        startActivity(
-            Intent(this, ReadBookActivity::class.java)
-                .putExtra("bookUrl", book.bookUrl)
-        )
-    }
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
-    private fun openBookInfo(book: Book) {
-        startActivity(
-            Intent(this, BookInfoActivity::class.java)
-                .putExtra("name", book.name)
-                .putExtra("author", book.author)
-        )
-    }
-
-    private fun openFullUi() {
-        startActivity(Intent(this, MainActivity::class.java))
-    }
-
-    // ---- 下屏书架回调 ----
+    // ---- 下屏回调 ----
 
     fun onShelfBookSelected(book: Book) {
-        if (selectedUrl == book.bookUrl) return
         selectedUrl = book.bookUrl
+        topMode = TopMode.BOOK
+        binding.flContext.visibility = View.GONE
         render()
     }
 
@@ -379,15 +1289,78 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>() {
         openBook(book)
     }
 
-    fun onShelfBookInfo(book: Book) {
-        openBookInfo(book)
+    fun onShelfBookUpdated(book: Book) {
+        books = books.map { if (it.bookUrl == book.bookUrl) book else it }
+        selectedUrl = book.bookUrl
+        topMode = TopMode.BOOK
+        binding.flContext.visibility = View.GONE
+        render()
+        shelf?.submitBooks(books, selectedUrl, groups)
     }
 
-    fun onShelfOpenFullUi() {
-        openFullUi()
+    fun onShelfPickImportFiles() {
+        importPicker.launch(arrayOf("*/*"))
+    }
+
+    fun onShelfApplyTheme(config: ThemeConfig.Config) {
+        dismissShelf()
+        ThemeConfig.applyConfig(this, config)
+        toastOnUi(R.string.dual_saved)
+        recreate()
+    }
+
+    fun onShelfRecreate() {
+        dismissShelf()
+        recreate()
+    }
+
+    fun onShelfOpenFontSelect() {
+        showDialogFragment<FontSelectDialog>()
+    }
+
+    fun onShelfShowPaddingConfig() {
+        showDialogFragment<PaddingConfigDialog>()
+    }
+
+    fun onShelfShowTipConfig() {
+        showDialogFragment<TipConfigDialog>()
     }
 
     fun onShelfBack() {
+        val secondary = ensureUpperSecondary()
+        if (secondary == null) {
+            finish()
+            return
+        }
+        secondary.submitBooks(books, selectedUrl, groups)
+        showUpperSecondary(secondary)
+        secondary.openEmbeddedExitConfirm()
+    }
+
+    fun onShelfExitConfirmed() {
         finish()
+    }
+
+    // ---- FontSelectDialog.CallBack ----
+
+    override val curFontPath: String
+        get() = ReadBookConfig.textFont
+
+    override fun selectFont(path: String) {
+        if (path != ReadBookConfig.textFont || path.isEmpty()) {
+            ReadBookConfig.textFont = path
+            postEvent(EventBus.UP_CONFIG, arrayListOf(2, 5))
+        }
+        shelf?.restorePageAfterConfigChanged()
+        if (topMode == TopMode.PREVIEW) renderTopPreview()
+    }
+
+    private fun openBook(book: Book) {
+        selectedUrl = book.bookUrl
+        shelf?.select(book.bookUrl)
+        startActivity(
+            Intent(this, ReadBookActivity::class.java)
+                .putExtra("bookUrl", book.bookUrl)
+        )
     }
 }

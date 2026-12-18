@@ -153,4 +153,30 @@
         <item name="android:textSize">14sp</item>
     </style>
 
+
+    <style name="DualAppearanceTool">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_dual_chip</item>
+        <item name="android:clickable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:padding">6dp</item>
+        <item name="android:textColor">@color/primaryText</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="DualAppearanceAnim">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/bg_dual_chip</item>
+        <item name="android:clickable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textColor">@color/primaryText</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
 </resources>
