@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 原生双屏交互原型</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(1200px 700px at 50% -10%,#1b2030 0%,#0a0c12 55%,#06070a 100%);
+  color:#e8e9ef;
+  font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit}
+button:focus{outline:none}
+.page-head{width:min(960px,94vw);margin:0 auto;padding:22px 4px 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 16px}
+.brand{font-size:16px;font-weight:700;letter-spacing:.02em;color:#fff}
+.brand span{font-weight:500;color:#b7aaff;font-size:13px;margin-left:4px}
+.page-head .sub{font-size:12px;color:#8d91a3}
+.page-head .legend{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#8d91a3;align-items:center}
+.page-head kbd{font-family:inherit;font-size:10px;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#c9cbdb;margin-right:3px}
+.stage{padding:0 0 50px}
+.device{
+  width:min(940px,94vw);margin:0 auto;
+  background:linear-gradient(160deg,#2a2e39 0%,#1a1c24 45%,#12141a 100%);
+  border-radius:34px;padding:20px;
+  box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.screen-wrap{position:relative;width:100%;border-radius:13px;overflow:hidden;background:#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.top-wrap{aspect-ratio:16/9}
+.bottom-wrap{aspect-ratio:4/3}
+.screen{position:absolute;top:0;left:0;width:960px;transform-origin:top left;overflow:hidden;background:#0c0e14}
+#topScreen{height:540px}
+#bottomScreen{height:720px}
+#topRoot{position:absolute;inset:0;width:960px;height:540px}
+#bottomRoot{position:absolute;inset:0;width:960px;height:720px}
+.hinge{height:22px;display:flex;align-items:center;justify-content:center;gap:6px;position:relative}
+.hinge::before{content:'';position:absolute;left:6%;right:6%;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent)}
+.hinge i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.18)}
+.toast{
+  position:absolute;left:50%;bottom:46px;transform:translate(-50%,12px);
+  background:rgba(16,18,26,.92);color:#fff;padding:10px 16px;border-radius:999px;
+  font-size:12.5px;font-weight:500;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;z-index:60;white-space:nowrap;
+  box-shadow:0 12px 30px rgba(0,0,0,.3);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.ico{width:18px;height:18px;flex:0 0 auto}
+
+/* ---------- top status bar ---------- */
+.status{position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:center;justify-content:flex-end;gap:7px;padding:0 26px;font-size:12px;font-weight:600;z-index:6;pointer-events:none}
+.status svg{width:15px;height:15px}
+.status .pct{font-size:11px;opacity:.9}
+.status.light{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.status.dark{color:#1b1d24}
+.battery{width:23px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;display:inline-block}
+.battery::after{content:'';position:absolute;right:-4px;top:2px;width:2px;height:5px;background:currentColor;border-radius:0 2px 2px 0}
+.battery i{position:absolute;left:1px;top:1px;bottom:1px;background:currentColor;border-radius:1px}
+
+/* ---------- cover art ---------- */
+.cover{
+  position:relative;overflow:hidden;width:100%;aspect-ratio:2/3;border-radius:10px;
+  padding:11% 10% 8%;display:flex;flex-direction:column;color:#fff;
+  background:linear-gradient(155deg,#333,#111);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+}
+.cover::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.055) 0 1px,transparent 1px 8px);pointer-events:none}
+.cover-mark{position:absolute;right:-30%;top:-16%;width:85%;aspect-ratio:1;border-radius:50%;border:1px solid rgba(255,255,255,.28);box-shadow:0 0 0 16px rgba(255,255,255,.05),0 0 0 34px rgba(255,255,255,.04);pointer-events:none}
+.cover-title{position:relative;z-index:1;font-family:"Noto Serif CJK SC","Songti SC","STSong","SimSun",serif;font-weight:800;font-size:17px;line-height:1.16;letter-spacing:.02em;word-break:break-word;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.cover-author{position:relative;z-index:1;margin-top:auto;font-size:8px;letter-spacing:.08em;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cover.big{padding:30px 24px 20px;border-radius:14px}
+.cover.big .cover-title{font-size:30px;line-height:1.16}
+.cover.big .cover-author{font-size:12px;letter-spacing:.1em}
+.cover.mod{padding:15px 12px 11px;border-radius:11px}
+.cover.mod .cover-title{font-size:17px}
+.cover.mod .cover-author{font-size:7px}
+.cover.best{width:96px;flex:0 0 auto;border-radius:10px;padding:12px 10px 8px}
+.cover.best .cover-title{font-size:14px}
+.cover.best .cover-author{font-size:6px}
+
+/* ---------- top: hero ---------- */
+.hero{position:relative;height:540px;overflow:hidden;color:#fff}
+.hero-bg{position:absolute;inset:-50px;filter:blur(36px) saturate(1.3);transform:scale(1.15)}
+.hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,7,12,.88) 0%,rgba(6,7,12,.66) 44%,rgba(6,7,12,.18) 72%,rgba(6,7,12,.6) 100%),linear-gradient(0deg,rgba(6,7,12,.62) 0%,transparent 42%)}
+.hero-content{position:relative;height:100%;display:flex;align-items:center;justify-content:space-between;gap:40px;padding:24px 52px 34px}
+.hero-left{max-width:540px;min-width:0}
+.eyebrow{display:flex;align-items:center;gap:8px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:14px;font-weight:600}
+.eyebrow .dot{background:#9b8cff;box-shadow:0 0 10px #9b8cff}
+.dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3);display:inline-block;flex:0 0 auto}
+.dot.on{background:#7dffb2;box-shadow:0 0 8px #7dffb2}
+.hero h1{font-size:42px;line-height:1.12;margin:0 0 12px;font-weight:700;letter-spacing:.01em;text-shadow:0 4px 30px rgba(0,0,0,.35)}
+.hero .meta{display:flex;align-items:center;gap:10px;font-size:14px;color:rgba(255,255,255,.78);margin-bottom:26px}
+.hero .meta i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.4)}
+.hero .stats{display:flex;gap:38px;margin-bottom:24px}
+.hero .stat label{display:block;font-size:11px;letter-spacing:.12em;color:rgba(255,255,255,.48);margin-bottom:6px}
+.hero .stat b{font-size:19px;font-weight:600}
+.progress-block{width:400px;max-width:100%}
+.progress-label{display:flex;justify-content:space-between;gap:14px;font-size:12px;color:rgba(255,255,255,.65);margin-bottom:8px}
+.progress-track{height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.progress-track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8b7bff,#ff7ab8)}
+.lastchapter{margin-top:9px;font-size:12px;color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-right{flex:0 0 auto;margin-right:12px}
+.hero-cover{width:212px;transform:rotate(2.5deg);border-radius:14px;box-shadow:0 36px 64px rgba(0,0,0,.55),0 0 60px rgba(255,255,255,.06)}
+.hero-cover .cover{width:100%;border-radius:14px}
+.hero-hints{position:absolute;left:52px;bottom:22px;display:flex;gap:22px;font-size:12px;color:rgba(255,255,255,.8);align-items:center}
+.hero-hints .glyph{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25)}
+.hero-empty{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:rgba(255,255,255,.7)}
+.hero-empty-icon svg{width:44px;height:44px}
+.hero-empty h1{font-size:26px;margin:0}
+.hero-empty p{font-size:13px;margin:0}
+.glyph{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#20232d;color:#fff;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;margin-right:4px}
+.glyph.mini{min-width:16px;height:16px;padding:0 4px;font-size:9px}
+
+/* ---------- top: reader ---------- */
+.reader-top{position:relative;height:540px;overflow:hidden;background:var(--rp-bg,#f3e8d2);color:var(--rp-ink,#3d3226);display:flex;flex-direction:column}
+.reader-page{flex:1;width:100%;max-width:900px;margin:0 auto;padding:46px 72px 28px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.rp-head{display:flex;justify-content:space-between;gap:20px;font-size:12px;color:var(--rp-muted,#8d7c66);letter-spacing:.06em;border-bottom:1px solid rgba(128,128,128,.2);padding-bottom:8px;margin-bottom:14px}
+.rp-head span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-head span:last-child{flex:0 0 auto}
+.rp-body{flex:1;overflow:hidden}
+.reader-page h2{font-size:1.2em;font-weight:700;margin:0 0 .6em;letter-spacing:.04em;line-height:1.4}
+.rp-body p{text-indent:var(--indent,2em);text-align:justify;margin:0 0 var(--para-gap,.7em);overflow-wrap:anywhere}
+.rp-foot{text-align:center;font-size:12px;color:var(--rp-muted,#8d7c66);margin-top:auto;padding-top:8px;flex:0 0 auto}
+.font-serif .rp-body,.font-serif .rp-head,.font-serif h2{font-family:"Noto Serif CJK SC","Songti SC","STSong","SimSun",serif}
+.font-kai .rp-body,.font-kai .rp-head,.font-kai h2{font-family:"KaiTi","STKaiti","Kaiti SC","BiauKai",serif}
+.reader-top.fw-light .rp-body,.reader-top.fw-light .rp-body p{font-weight:300}
+.reader-top.fw-normal .rp-body,.reader-top.fw-normal .rp-body p{font-weight:400}
+.reader-top.fw-bold .rp-body,.reader-top.fw-bold .rp-body p{font-weight:700}
+.preview-badge{position:absolute;right:22px;bottom:18px;background:rgba(20,22,32,.72);color:#fff;font-size:11px;padding:6px 10px;border-radius:999px;backdrop-filter:blur(6px);z-index:3}
+
+/* ---------- top: dashboard ---------- */
+.dash{position:relative;height:540px;overflow:hidden;color:#fff;background:radial-gradient(90% 100% at 88% 0%,#3b2d86 0%,transparent 55%),linear-gradient(140deg,#161b31 0%,#0c0f1e 55%,#1a1330 100%)}
+.dash-inner{position:relative;height:100%;padding:44px 52px 30px;display:flex;flex-direction:column;gap:16px}
+.dash-head{display:flex;justify-content:space-between;align-items:flex-start}
+.dash-head h1{font-size:36px;margin:4px 0 6px;line-height:1.1}
+.dash-head p{margin:0;font-size:13px;color:rgba(255,255,255,.6)}
+.dash-date{font-size:12px;color:rgba(255,255,255,.65);background:rgba(255,255,255,.08);padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.1);white-space:nowrap}
+.dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.dash-stat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:13px 16px;display:flex;flex-direction:column;gap:3px;backdrop-filter:blur(8px)}
+.dash-stat label{font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.55)}
+.dash-stat b{font-size:21px;font-weight:700;line-height:1.25;white-space:nowrap}
+.dash-stat b em{font-style:normal;font-size:12px;font-weight:500;color:rgba(255,255,255,.65);margin:0 2px}
+.dash-stat span{font-size:11px;color:rgba(255,255,255,.45)}
+.dash-bottom{flex:1;display:flex;gap:12px;min-height:0}
+.dash-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:14px 18px;display:flex;flex-direction:column;backdrop-filter:blur(8px);min-height:0}
+.chart-card{flex:1.5}
+.best-card{flex:1}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;gap:8px}
+.card-head strong{font-size:13.5px}
+.card-head span{font-size:11px;color:rgba(255,255,255,.45)}
+.bars{flex:1;display:flex;align-items:flex-end;gap:14px;padding:14px 4px 0;min-height:0}
+.barcol{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;min-height:0}
+.barcol .bar{width:100%;max-width:34px;border-radius:8px 8px 4px 4px;background:rgba(255,255,255,.18);position:relative;min-height:6px}
+.barcol.today .bar{background:linear-gradient(180deg,#8e7bff,#ff7ab8)}
+.barcol .bar span{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;color:rgba(255,255,255,.6)}
+.barcol .day{font-size:11px;color:rgba(255,255,255,.5)}
+.barcol.today .day{color:#fff}
+.best-main{flex:1;display:flex;align-items:center;gap:16px;min-height:0}
+.best-main h3{margin:0 0 4px;font-size:17px}
+.best-main p{margin:0 0 8px;font-size:12px;color:rgba(255,255,255,.55)}
+.best-main b{font-size:12px;color:#b9adff;font-weight:600}
+
+/* ---------- top: module ---------- */
+.module-top{position:relative;height:540px;overflow:hidden;color:#fff}
+.module-inner{position:relative;height:100%;display:flex;align-items:center;justify-content:space-between;gap:28px;padding:36px 50px}
+.module-left{max-width:460px;flex:1;min-width:0}
+.module-icon{width:58px;height:58px;border-radius:18px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;margin-bottom:20px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.module-icon svg{width:28px;height:28px}
+.module-left h1{font-size:36px;margin:0 0 12px;line-height:1.15}
+.module-left p{font-size:14px;line-height:1.8;color:rgba(255,255,255,.72);margin:0 0 22px;max-width:440px}
+.module-stats{display:flex;gap:26px;flex-wrap:wrap}
+.module-stats label{display:block;font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.5);margin-bottom:5px}
+.module-stats b{font-size:18px;font-weight:600}
+.module-right{flex:0 0 300px;display:flex;align-items:center;justify-content:center;position:relative}
+.mod-collage{width:100%;display:flex;align-items:center;justify-content:center;height:340px}
+.fan{width:122px;flex:0 0 auto;filter:drop-shadow(0 20px 34px rgba(0,0,0,.45))}
+.fan .cover{width:100%}
+.mod-empty{font-size:13px;color:rgba(255,255,255,.4)}
+.mod-list{width:100%;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px 16px;backdrop-filter:blur(8px)}
+.mod-list-row{display:flex;align-items:center;gap:9px;font-size:12.5px;color:rgba(255,255,255,.85)}
+.mod-list-row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mod-list-row .tag{font-size:10.5px;color:rgba(255,255,255,.45);flex:0 0 auto}
+.mod-tts{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:18px;text-align:center}
+.wave{height:70px;display:flex;align-items:center;justify-content:center;gap:5px}
+.wave i{width:4px;border-radius:3px;background:linear-gradient(180deg,#ffd0f0,var(--tint))}
+.mod-tts-text{margin-top:12px;font-size:12px;color:rgba(255,255,255,.65)}
+.mod-usage{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:18px}
+.u-top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:rgba(255,255,255,.6);margin-bottom:10px}
+.u-top b{font-size:20px;color:#fff}
+.u-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.1)}
+.u-bar i{height:100%}
+.u-legend{display:flex;gap:14px;margin-top:12px;font-size:11px;color:rgba(255,255,255,.6)}
+.u-legend i{width:8px;height:8px;border-radius:3px;display:inline-block;margin-right:4px}
+
+/* ---------- bottom shared ---------- */
+.bottom-view{height:720px;display:flex;flex-direction:column;background:linear-gradient(180deg,#f4f5fa 0%,#eceef6 100%);color:#15171f;overflow:hidden}
+.bnav{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;flex:0 0 auto}
+.tabs{display:flex;gap:6px;align-items:center}
+.tab{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:#5b5f70;font-weight:600;font-size:14px;cursor:pointer;transition:background .15s,color .15s}
+.tab:hover{background:rgba(255,255,255,.6)}
+.tab.active{background:#16171d;color:#fff;box-shadow:0 6px 16px rgba(20,22,32,.2)}
+.tab .ico{width:17px;height:17px}
+.nav-right{display:flex;align-items:center;gap:8px}
+.iconbtn{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.7);display:inline-flex;align-items:center;justify-content:center;color:#2a2d3a;cursor:pointer;flex:0 0 auto;transition:background .15s}
+.iconbtn:hover{background:#fff}
+.iconbtn svg{width:18px;height:18px}
+.iconbtn.sm{width:26px;height:26px;font-size:12px;background:rgba(0,0,0,.05)}
+.iconbtn.sm svg{width:14px;height:14px}
+.count{font-size:12px;color:#7a7d8a;white-space:nowrap}
+.chip{height:30px;padding:0 12px;border-radius:999px;border:0;background:rgba(255,255,255,.72);font-size:12.5px;font-weight:600;color:#5b5f70;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:background .15s}
+.chip:hover{background:#fff}
+.chip span{font-size:10.5px;font-weight:500;color:#9a9eae}
+.chip.active{background:#171922;color:#fff}
+.chip.active span{color:rgba(255,255,255,.65)}
+.groupbar{height:42px;display:flex;align-items:center;gap:8px;padding:0 22px;overflow-x:auto;overflow-y:hidden;flex:0 0 auto;scrollbar-width:none}
+.groupbar::-webkit-scrollbar{display:none}
+.searchrow{padding:0 22px 8px;flex:0 0 auto}
+.searchbox{height:38px;border-radius:12px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;box-shadow:0 4px 14px rgba(20,22,32,.06)}
+.searchbox > svg{width:16px;height:16px;color:#858999}
+.searchbox input{flex:1;border:0;outline:0;font-size:13px;background:transparent;font-family:inherit;color:#16181f;min-width:0}
+.grid-scroll{flex:1;overflow-y:auto;padding:10px 22px 4px;position:relative;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.18) transparent}
+.grid-scroll::-webkit-scrollbar,.toc::-webkit-scrollbar,.list::-webkit-scrollbar,.settings-body::-webkit-scrollbar,.edit-body::-webkit-scrollbar,.hub-grid::-webkit-scrollbar{width:6px}
+.grid-scroll::-webkit-scrollbar-thumb,.toc::-webkit-scrollbar-thumb,.list::-webkit-scrollbar-thumb,.settings-body::-webkit-scrollbar-thumb,.edit-body::-webkit-scrollbar-thumb,.hub-grid::-webkit-scrollbar-thumb{background:rgba(20,22,32,.16);border-radius:3px}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px 14px}
+.book{cursor:pointer;user-select:none;position:relative}
+.cover-wrap{position:relative;border-radius:13px}
+.book .cover{position:relative;z-index:1;width:100%}
+.book.sel .cover-wrap::before{content:'';position:absolute;inset:-5px;border-radius:18px;background:linear-gradient(135deg,#7c5cff,#ff6fb5,#ffb86b);z-index:0;box-shadow:0 10px 26px rgba(124,92,255,.35)}
+.cover-progress{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(0,0,0,.28);z-index:2;overflow:hidden;border-radius:0 0 10px 10px}
+.cover-progress i{display:block;height:100%;background:#fff;opacity:.85}
+.play-pill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:2;background:rgba(10,11,16,.82);color:#fff;font-size:10.5px;font-weight:600;padding:5px 9px;border-radius:999px;display:flex;align-items:center;gap:3px;white-space:nowrap;backdrop-filter:blur(4px);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.play-pill .glyph{background:#fff;color:#16171d;margin-right:2px}
+.edit-dot{position:absolute;right:7px;top:7px;z-index:3;width:24px;height:24px;border-radius:50%;border:0;background:rgba(10,11,16,.62);color:#fff;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);cursor:pointer;padding:0}
+.edit-dot svg{width:13px;height:13px}
+.check{position:absolute;right:8px;top:8px;z-index:3;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.9);border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.check svg{width:13px;height:13px;stroke-width:3}
+.book.checked .check{background:#5b5bdc}
+.book-title{margin-top:8px;font-size:13px;font-weight:600;line-height:1.3;height:34px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#171922}
+.book-sub{margin-top:2px;font-size:10.5px;color:#7c8090;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hints{height:34px;flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 22px 2px;font-size:11.5px;color:#6f7282;white-space:nowrap;overflow:hidden}
+.multibar{height:42px;display:flex;align-items:center;gap:10px;padding:0 22px;flex:0 0 auto}
+.multi-info{display:flex;flex-direction:column;line-height:1.15;margin-right:auto;min-width:0}
+.multi-info strong{font-size:13px}
+.multi-info span{font-size:10.5px;color:#7c8090}
+.pillbtn{height:30px;padding:0 12px;border-radius:999px;border:0;background:rgba(255,255,255,.85);color:#2c2f3c;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px;cursor:pointer;box-shadow:0 2px 8px rgba(20,22,32,.06);white-space:nowrap;flex:0 0 auto;transition:background .15s}
+.pillbtn:hover{background:#fff}
+.pillbtn svg{width:14px;height:14px}
+.pillbtn.danger{color:#c64545}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#7b7f8f;text-align:center;padding:20px}
+.empty strong{font-size:15px;color:#2c2f3c}
+.empty span{font-size:12px}
+.empty-ico svg{width:36px;height:36px}
+.empty.small{padding:40px 10px}
+.glyph{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#20232d;color:#fff;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;margin-right:4px}
+.glyph.mini{min-width:16px;height:16px;padding:0 4px;font-size:9px}
+
+/* ---------- bottom: sub pages ---------- */
+.subhead{height:60px;display:flex;align-items:center;gap:12px;padding:0 22px;flex:0 0 auto}
+.subhead h2{margin:0;font-size:19px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.subhead .spacer{flex:1}
+.list{flex:1;overflow-y:auto;padding:4px 22px 10px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.18) transparent}
+.row,.mrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:rgba(255,255,255,.8);border:0;border-radius:16px;text-align:left;cursor:pointer;color:inherit;box-shadow:0 4px 14px rgba(20,22,32,.04);transition:background .15s;flex:0 0 auto}
+.row:hover,.mrow:hover{background:#fff}
+.row.active,.mrow.active{box-shadow:0 0 0 2px #5b5bdc inset;background:#fff}
+.row:disabled{opacity:.5;cursor:default}
+.ricon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;background:#eef0ff;color:#5b5bdc}
+.ricon svg{width:20px;height:20px}
+.ricon.big{width:46px;height:46px}
+.mtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mtext strong{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtext span{font-size:11.5px;color:#7d8191;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row > svg,.mrow > svg:last-child{width:16px;height:16px;color:#a0a4b3;flex:0 0 auto}
+.switch{width:44px;height:26px;border-radius:999px;background:#c9ccd8;position:relative;border:0;cursor:pointer;flex:0 0 auto;padding:0;transition:background .18s}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch.on{background:#5b5bdc}
+.switch.on::after{transform:translateX(18px)}
+
+/* ---------- bottom: hub ---------- */
+.hub-grid{flex:1;overflow-y:auto;padding:6px 22px;display:grid;grid-template-columns:repeat(2,1fr);gap:12px;align-content:start;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.18) transparent}
+.hub-card{display:flex;align-items:center;gap:12px;padding:15px 16px;background:rgba(255,255,255,.78);border-radius:18px;border:0;text-align:left;cursor:pointer;color:inherit;box-shadow:0 6px 16px rgba(20,22,32,.05);transition:background .15s,transform .15s;min-width:0}
+.hub-card:hover{background:#fff;transform:translateY(-1px)}
+.hub-card.wide{grid-column:1/-1}
+.hub-card .ricon{width:44px;height:44px;border-radius:13px}
+.hub-card .mtext strong{font-size:15px}
+.hub-card .mtext span{font-size:11.5px}
+.hub-card > svg:last-child{width:16px;height:16px;color:#a0a4b3;flex:0 0 auto}
+.hub-bar{width:96px;height:5px;border-radius:3px;background:rgba(20,22,32,.08);overflow:hidden;flex:0 0 auto}
+.hub-bar i{display:block;height:100%;background:linear-gradient(90deg,#6b5bff,#ff7ab8);border-radius:3px}
+.hub-note{display:flex;align-items:center;gap:9px;padding:12px 14px;margin:0 22px 4px;border-radius:14px;background:rgba(255,255,255,.5);color:#7d8191;font-size:11.5px;flex:0 0 auto}
+.hub-note svg{width:15px;height:15px;flex:0 0 auto;color:#5b5bdc}
+
+/* ---------- bottom: reader ---------- */
+.reader-bottom{height:720px;display:flex;flex-direction:column;background:linear-gradient(180deg,#f4f5fa,#ebeef6);color:#15171f;overflow:hidden}
+.rhead{height:62px;display:flex;align-items:center;gap:12px;padding:0 22px;flex:0 0 auto}
+.rtitle{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rtitle strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtitle span{font-size:11.5px;color:#7d8191;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbar{padding:0 24px 12px;display:flex;align-items:center;gap:14px;flex:0 0 auto}
+.rinfo{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.rinfo b{font-size:12.5px}
+.rinfo span{font-size:11px;color:#7d8191}
+.rbar-track{flex:1;height:5px;border-radius:3px;background:rgba(20,22,32,.08);overflow:hidden}
+.rbar-track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#6f5cff,#ff6fb5)}
+.toc{flex:1;overflow-y:auto;padding:0 22px 8px;position:relative;display:flex;flex-direction:column;gap:4px;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.18) transparent}
+.toc-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;background:transparent;border-radius:12px;text-align:left;font-size:13px;color:#3c4050;cursor:pointer;flex:0 0 auto;transition:background .12s}
+.toc-row:hover{background:rgba(255,255,255,.55)}
+.toc-row .n{width:26px;font-size:11px;color:#9a9eae;flex:0 0 auto;font-variant-numeric:tabular-nums}
+.toc-row .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toc-row.cur{background:#fff;color:#16171f;font-weight:600;box-shadow:0 4px 14px rgba(20,22,32,.08)}
+.toc-row.cur .n{color:#5b5bdc}
+.toc-row.cursor:not(.cur){background:rgba(255,255,255,.5);box-shadow:0 0 0 1.5px rgba(91,91,220,.35) inset}
+.toc-row .now{font-size:10px;color:#5b5bdc;background:#eef0ff;padding:3px 7px;border-radius:999px;flex:0 0 auto}
+.rcontrols{height:66px;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 22px}
+.cbtn{flex:1;height:44px;border-radius:14px;border:0;background:rgba(255,255,255,.8);font-size:13px;font-weight:600;color:#2c2f3d;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;box-shadow:0 4px 14px rgba(20,22,32,.05);transition:background .15s}
+.cbtn:hover{background:#fff}
+.cbtn svg{width:15px;height:15px}
+.cbtn.primary{background:linear-gradient(135deg,#6b5bff,#8b5cf6);color:#fff;box-shadow:0 8px 20px rgba(107,91,255,.3)}
+.cbtn.primary:hover{filter:brightness(1.05);background:linear-gradient(135deg,#6b5bff,#8b5cf6)}
+
+/* ---------- bottom: reader home ---------- */
+.reader-home-view{height:720px;display:flex;flex-direction:column;background:linear-gradient(180deg,#f4f5fa,#eaedf5);color:#15171f;overflow:hidden}
+.page-pill{font-size:11px;color:#5b5f70;background:rgba(255,255,255,.75);padding:6px 10px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(20,22,32,.05);flex:0 0 auto}
+.reader-card{position:relative;flex:1;margin:0 22px 10px;border-radius:24px;overflow:hidden;color:#fff;min-height:0;box-shadow:0 16px 40px rgba(20,22,32,.18)}
+.rc-bg{position:absolute;inset:-40px;filter:blur(30px) saturate(1.3);transform:scale(1.1)}
+.rc-shade{position:absolute;inset:0;background:linear-gradient(100deg,rgba(6,7,12,.86) 0%,rgba(6,7,12,.62) 48%,rgba(6,7,12,.26) 100%),linear-gradient(0deg,rgba(6,7,12,.5),transparent 45%)}
+.rc-content{position:relative;height:100%;display:flex;align-items:center;gap:28px;padding:26px 30px}
+.rc-cover-wrap{flex:0 0 auto;width:164px;transform:rotate(-1.5deg);border-radius:12px;box-shadow:0 24px 44px rgba(0,0,0,.45)}
+.rc-cover-wrap .cover{width:100%;border-radius:12px}
+.rc-info{flex:1;min-width:0}
+.rc-info .eyebrow{margin-bottom:10px}
+.rc-info h2{font-size:31px;line-height:1.15;margin:0 0 8px;font-weight:700;letter-spacing:.01em;text-shadow:0 3px 20px rgba(0,0,0,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-meta{font-size:13px;color:rgba(255,255,255,.72);display:flex;align-items:center;gap:8px;margin-bottom:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-meta i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.4);flex:0 0 auto}
+.rc-stats{display:flex;gap:34px;margin-bottom:20px}
+.rc-stats label{display:block;font-size:11px;letter-spacing:.1em;color:rgba(255,255,255,.48);margin-bottom:5px}
+.rc-stats b{font-size:18px;font-weight:600}
+.rc-progress{max-width:420px}
+.rc-plabel{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:rgba(255,255,255,.65);margin-bottom:8px}
+.rc-track{height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.rc-track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8b7bff,#ff7ab8)}
+.rc-chapter{margin-top:9px;font-size:12px;color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rfunc{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 22px;flex:0 0 auto;height:88px}
+.fbtn{display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:18px;border:0;background:rgba(255,255,255,.82);cursor:pointer;text-align:left;color:inherit;box-shadow:0 6px 16px rgba(20,22,32,.05);transition:background .15s,transform .15s;min-width:0}
+.fbtn:hover{background:#fff;transform:translateY(-1px)}
+.fbtn .ficon{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.fbtn .ficon svg{width:21px;height:21px}
+.fbtn .ficon.toc-ic{background:#eef0ff;color:#5b5bdc}
+.fbtn .ficon.tts{background:#ffe8f4;color:#c04f9f}
+.fbtn .ficon.appearance{background:#fff1e0;color:#c77a1a}
+.fbtn .ficon.prefs{background:#eef0f5;color:#5c6274}
+.fbtn .ftxt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fbtn .ftxt strong{font-size:15px;font-weight:700}
+.fbtn .ftxt span{font-size:10.5px;color:#7c8090;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toc-page{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* ---------- bottom: reader TTS / preferences ---------- */
+.tts-now{display:flex;align-items:center;gap:14px}
+.tts-play{width:54px;height:54px;border-radius:50%;border:0;background:linear-gradient(135deg,#6b5bff,#8b5cf6);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;box-shadow:0 8px 20px rgba(107,91,255,.3);padding:0}
+.tts-play svg{width:22px;height:22px}
+.tts-play.playing{background:linear-gradient(135deg,#c04f9f,#ff6fb5);box-shadow:0 8px 20px rgba(192,79,159,.3)}
+.tts-wave{display:flex;align-items:center;gap:3px;height:42px;flex:0 0 auto;margin-left:auto}
+.tts-wave i{width:3px;border-radius:2px;background:linear-gradient(180deg,#ffd0f0,#c04f9f);flex:0 0 auto}
+.tts-wave.playing i{animation:ttsBar .8s ease-in-out infinite alternate}
+@keyframes ttsBar{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+.tts-timers{display:flex;align-items:center;gap:8px;flex:0 0 auto;padding:0 2px;flex-wrap:wrap}
+.tts-timers > span{font-size:12px;color:#7d8191;margin-right:2px;white-space:nowrap}
+.tchip{height:30px;padding:0 12px;border-radius:999px;border:0;background:rgba(255,255,255,.75);font-size:12px;font-weight:600;color:#5b5f70;cursor:pointer}
+.tchip.active{background:#171922;color:#fff}
+.row.static{cursor:default}
+.row.static:hover{background:rgba(255,255,255,.8)}
+
+/* ---------- bottom: reader settings ---------- */
+.settings-body{flex:1;overflow-y:auto;padding:0 24px 10px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.18) transparent}
+.style-toolbar{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;flex:0 0 auto}
+.tool-btn{height:48px;border:1.5px solid #1c1e26;border-radius:10px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:600;color:#16181f;cursor:pointer;padding:0 4px;font-family:inherit;min-width:0}
+.tool-btn:hover{background:#f8f8fc}
+.tool-btn em{font-style:normal;font-size:9.5px;font-weight:500;color:#7d8191;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tool-btn.on{background:#eef0ff;border-color:#5b5bdc;color:#2f2fb5}
+.cfg-list{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
+.cfg-row{display:grid;grid-template-columns:60px 28px 1fr 28px 46px;align-items:center;gap:8px;height:34px}
+.cfg-label{font-size:13px;font-weight:600;color:#414556;white-space:nowrap}
+.step-btn{width:26px;height:26px;border-radius:50%;border:1.5px solid #1c1e26;background:#fff;color:#1c1e26;font-size:16px;line-height:1;font-weight:500;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.step-btn:hover{background:#f2f3f8}
+.cfg-row input[type=range]{width:100%}
+.cfg-val{font-size:13px;color:#3c4050;text-align:right;font-variant-numeric:tabular-nums}
+.anim-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.anim-row button{height:36px;border:1.5px solid #1c1e26;border-radius:8px;background:#fff;font-size:12.5px;font-weight:600;color:#16181f;cursor:pointer;font-family:inherit}
+.anim-row button.active{background:#5b5bdc;border-color:#5b5bdc;color:#fff;box-shadow:0 6px 14px rgba(91,91,220,.25)}
+.preset-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:600;color:#414556;margin-bottom:10px}
+.preset-head em{font-style:normal;font-weight:500;color:#8a8e9d;font-size:11px}
+.preset-shared{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#414556;white-space:nowrap}
+.preset-row{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+.preset-row::-webkit-scrollbar{display:none}
+.preset{width:64px;height:64px;border-radius:50%;border:2px solid transparent;background:var(--sw-bg);color:var(--sw-ink);font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(20,22,32,.08);font-family:inherit}
+.preset.active{box-shadow:0 0 0 2px #fff,0 0 0 4px #5b5bdc,inset 0 0 0 1px rgba(20,22,32,.06)}
+.set-sec{flex:0 0 auto}
+.set-sec > label{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;font-weight:600;color:#414556;margin-bottom:8px}
+.set-sec > label b{color:#5b5bdc;font-weight:700}
+.swatch-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.swatch{position:relative;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.75);cursor:pointer;text-align:left;transition:border-color .15s}
+.swatch:hover{background:#fff}
+.swatch.active{border-color:#5b5bdc;box-shadow:0 6px 16px rgba(91,91,220,.16)}
+.sw-sample{display:flex;align-items:center;justify-content:center;height:56px;border-radius:9px;background:var(--sw-bg);color:var(--sw-ink);font-family:"Noto Serif CJK SC","Songti SC",serif;font-size:16px;font-weight:700}
+.sw-name{font-size:12px;font-weight:600;color:#3a3d4c;padding-left:2px}
+input[type=range]{width:100%;accent-color:#5b5bdc;margin:0;height:24px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.two-col > label{display:block}
+.seg{display:flex;background:rgba(255,255,255,.7);padding:4px;border-radius:12px;gap:4px}
+.seg button{flex:1;height:34px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:#616577;cursor:pointer}
+.seg button.active{background:#fff;color:#16171d;box-shadow:0 2px 8px rgba(20,22,32,.1)}
+.tip-row{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#7d8191;background:rgba(255,255,255,.6);padding:10px 12px;border-radius:12px;flex:0 0 auto}
+.tip-row svg{width:15px;height:15px;flex:0 0 auto}
+
+/* ---------- bottom: edit ---------- */
+.edit-body{flex:1;overflow-y:auto;padding:0 24px 8px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.18) transparent}
+.edit-top{display:flex;gap:16px;align-items:flex-start;flex:0 0 auto}
+.edit-thumb{width:76px;flex:0 0 auto}
+.edit-thumb .cover{padding:9px 7px 7px;border-radius:9px}
+.edit-thumb .cover-title{font-size:12px}
+.edit-thumb .cover-author{font-size:5px}
+.edit-fields{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+.field label{display:block;font-size:11px;font-weight:600;color:#7e8292;margin-bottom:4px}
+.field input,.field textarea{width:100%;border:0;outline:0;background:rgba(255,255,255,.85);border-radius:12px;padding:10px 12px;font-family:inherit;font-size:13.5px;color:#191b23;box-shadow:0 2px 10px rgba(20,22,32,.04)}
+.field input:focus,.field textarea:focus{box-shadow:0 0 0 2px rgba(91,91,220,.35)}
+.field textarea{resize:none;height:82px;line-height:1.6}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.edit-foot{height:62px;display:flex;gap:10px;padding:0 24px 6px;align-items:center;flex:0 0 auto}
+.bigbtn{height:42px;padding:0 18px;border-radius:13px;border:0;background:linear-gradient(135deg,#6b5bff,#8b5cf6);color:#fff;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:0 8px 20px rgba(107,91,255,.25);white-space:nowrap}
+.bigbtn:hover{filter:brightness(1.04)}
+.bigbtn svg{width:16px;height:16px}
+.bigbtn.ghost{background:rgba(255,255,255,.8);color:#3a3d4c;box-shadow:none}
+.bigbtn[disabled]{opacity:.45;box-shadow:none;cursor:default;filter:none}
+.edit-foot .bigbtn{flex:1}
+.panel{background:rgba(255,255,255,.8);border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(20,22,32,.04);display:flex;align-items:center;gap:12px;flex:0 0 auto}
+.panel .mtext{flex:1}
+.edit-progress{justify-content:space-between}
+.edit-progress label{display:block;font-size:11px;color:#7d8191;margin-bottom:4px}
+.edit-progress b{font-size:14px}
+.edit-progress .tagline{font-size:11px;color:#7d8191;white-space:nowrap}
+
+/* ---------- bottom: import / backup / tts / storage ---------- */
+.import-foot{padding:0 24px 8px;display:flex;gap:10px;flex:0 0 auto}
+.import-foot .bigbtn{flex:1}
+.fcheck{width:22px;height:22px;border-radius:7px;border:2px solid #cfd2de;display:flex;align-items:center;justify-content:center;color:#fff;flex:0 0 auto}
+.fcheck.on{background:#5b5bdc;border-color:#5b5bdc}
+.fcheck svg{width:13px;height:13px;stroke-width:3}
+.panel.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.panel.cols label{display:block;font-size:11px;color:#7d8191;margin-bottom:4px}
+.panel.cols b{font-size:14px}
+.ok-pill{font-size:11px;color:#1f9478;background:#e4f6ef;padding:4px 9px;border-radius:999px;font-weight:600;flex:0 0 auto}
+.backup-actions{display:flex;gap:10px;margin-top:2px;flex:0 0 auto}
+.backup-actions .bigbtn{flex:1}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid #c3c6d4;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+.row.active .radio{border-color:#5b5bdc}
+.row.active .radio::after{content:'';width:10px;height:10px;border-radius:50%;background:#5b5bdc}
+.tts-speed{display:block}
+.tts-speed-head{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:#414556;margin-bottom:6px}
+.tts-speed-head b{color:#5b5bdc}
+.tts-speed input{width:100%}
+.usage-card{display:block}
+.usage-card .st-top{color:#4a4e5e;font-size:12px;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.usage-card .st-top b{font-size:20px;color:#16171d}
+.st-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:rgba(20,22,32,.08)}
+.st-bar i{height:100%;display:block}
+.st-legend{display:flex;gap:14px;margin-top:10px;font-size:11px;color:#7d8191}
+.st-legend i{width:8px;height:8px;border-radius:3px;display:inline-block;margin-right:4px}
+
+/* ---------- overlays ---------- */
+.overlay{position:absolute;inset:0;background:rgba(12,14,22,.5);backdrop-filter:blur(4px);z-index:30;display:flex;align-items:center;justify-content:center}
+.sheet{width:420px;max-width:84%;max-height:86%;overflow-y:auto;background:#fff;border-radius:22px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.3);color:#15171f}
+.sheet h3{margin:0 0 14px;font-size:17px}
+.sheet-opts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.sheet-opts button{height:40px;border-radius:12px;border:0;background:#f1f2f7;font-weight:600;font-size:13px;cursor:pointer;color:#2c2f3c}
+.sheet-opts button.active{background:#e9eaff;box-shadow:0 0 0 1.5px #5b5bdc inset;color:#2f2fb5}
+.sheet-info-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 2px;border-bottom:1px solid #f0f1f5;font-size:13px;color:#3c4050}
+.sheet-info-row:last-of-type{border-bottom:0}
+.sheet-opts button:hover{background:#e9eaff}
+.sheet-cancel{margin-top:12px;width:100%;height:40px;border-radius:12px;border:0;background:transparent;color:#7c8090;font-size:13px;cursor:pointer}
+.key-table{width:100%;border-collapse:collapse;font-size:13px}
+.key-table td{padding:9px 6px;border-bottom:1px solid #f0f1f5;color:#3c4050}
+.key-table td:first-child{width:150px;color:#7d8191}
+.key-table tr:last-child td{border-bottom:0}
+.about-text{font-size:13px;line-height:1.8;color:#4a4e5e}
+.about-text b{color:#15171f}
+.about-text code{background:#f1f2f7;border-radius:5px;padding:1px 5px;font-size:12px}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="sub">原生双屏体验原型 · 上屏展示 / 下屏操作</div>
+  <div class="legend">
+    <span><kbd>方向键</kbd>选择</span>
+    <span><kbd>Enter</kbd>A</span>
+    <span><kbd>X</kbd>详情</span>
+    <span><kbd>Y</kbd>多选</span>
+    <span><kbd>Esc</kbd>B</span>
+  </div>
+</header>
+<main class="stage">
+  <div class="device">
+    <div class="screen-wrap top-wrap">
+      <div class="screen" id="topScreen"><div id="topRoot"></div></div>
+    </div>
+    <div class="hinge"><i></i><i></i><i></i></div>
+    <div class="screen-wrap bottom-wrap">
+      <div class="screen" id="bottomScreen">
+        <div id="bottomRoot"></div>
+        <div id="toast" class="toast"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+'use strict';
+
+/* ============================================================
+   图标
+   ============================================================ */
+const ICONS = {
+  book: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/>',
+  layers: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+  back: '<path d="m14.5 5-7 7 7 7"/>',
+  chevronRight: '<path d="m9.5 5 7 7-7 7"/>',
+  chevronLeft: '<path d="m14.5 5-7 7 7 7"/>',
+  folder: '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z"/>',
+  download: '<path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 20h16"/>',
+  filter: '<path d="M3.5 5h17l-6.5 7.5V18l-4 1.5v-7L3.5 5Z"/>',
+  cloud: '<path d="M7 18.5a4.5 4.5 0 0 1 .7-8.95A5.8 5.8 0 0 1 19.2 10.7 3.9 3.9 0 0 1 18.8 18.5H7Z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
+  database: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6.5c0 1.6 3.6 3 8 3s8-1.4 8-3V5.5"/><path d="M4 12v6.5c0 1.6 3.6 3 8 3s8-1.4 8-3V12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6.5 7 7.5 20h9l1-13"/>',
+  edit: '<path d="M4 20h4L19.5 8.5l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+  play: '<path d="M7 4.5v15l12.5-7.5L7 4.5Z"/>',
+  pause: '<rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/>',
+  list: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
+  bookmark: '<path d="M6 3.5h12V21l-6-4.2L6 21V3.5Z"/>',
+  wifi: '<path d="M2.5 8.5a15 15 0 0 1 19 0"/><path d="M5.5 12a10.5 10.5 0 0 1 13 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/>'
+};
+function icon(name, cls) {
+  return `<svg class="ico ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+}
+function glyph(t) { return `<span class="glyph">${t}</span>`; }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ============================================================
+   数据
+   ============================================================ */
+const BOOKS = [
+  { id:'guimi', title:'诡秘之主', author:'爱潜水的乌贼', group:'玄幻', c1:'#2a1a4f', c2:'#6a3bb8', c3:'#120b22', accent:'#c9a6ff', chapterIndex:138, totalChapters:328, readTimeMin:760, lastRead:'2 小时前', started:true, intro:'蒸汽与机械的浪潮中，谁能触及非凡？从枪炮与机械到神灵与隐秘，这是一个关于选择、代价与勇气的故事。' },
+  { id:'fanren', title:'凡人修仙传', author:'忘语', group:'玄幻', c1:'#0d3b3a', c2:'#2a8f7d', c3:'#071a1a', accent:'#9be8c9', chapterIndex:201, totalChapters:300, readTimeMin:1520, lastRead:'昨天', started:true, intro:'一个普通山村少年，偶然踏入修仙之路。资质平庸如他，靠着谨慎、隐忍和一点运气，在漫长的岁月里一步步走下去。' },
+  { id:'santi', title:'三体', author:'刘慈欣', group:'科幻', c1:'#0a2342', c2:'#1f6fa8', c3:'#050b16', accent:'#7fd6ff', chapterIndex:21, totalChapters:120, readTimeMin:320, lastRead:'3 天前', started:true, intro:'一场跨越四百年的对话，从一次意外开始，把人类的命运推向宇宙深处。' },
+  { id:'huozhe', title:'活着', author:'余华', group:'文学', c1:'#4a1c19', c2:'#b04a35', c3:'#1b0c0a', accent:'#ffd2a8', chapterIndex:0, totalChapters:60, readTimeMin:0, lastRead:'未开始', started:false, intro:'一个人和他命运之间的友情，这是最为感人的友情，因为他们互相感激，同时也互相仇恨。' },
+  { id:'mingchao', title:'明朝那些事儿', author:'当年明月', group:'历史', c1:'#4a2a0e', c2:'#b3742c', c3:'#1c1006', accent:'#ffd79a', chapterIndex:7, totalChapters:96, readTimeMin:85, lastRead:'5 天前', started:true, intro:'从朱元璋出生讲起，用通俗幽默的笔法讲述明朝三百年的兴衰。' },
+  { id:'xuezhong', title:'雪中悍刀行', author:'烽火戏诸侯', group:'玄幻', c1:'#1c3147', c2:'#5b8ab5', c3:'#0a121c', accent:'#cfe9ff', chapterIndex:44, totalChapters:240, readTimeMin:460, lastRead:'1 周前', started:true, intro:'江湖是一张珠帘，大人物小人物，是珠子，大故事小故事，是串线。情义二字，则是那些珠帘的线。' },
+  { id:'zhuixu', title:'赘婿', author:'愤怒的香蕉', group:'历史', c1:'#17352a', c2:'#4a8b5c', c3:'#0a1a12', accent:'#d9f2c7', chapterIndex:0, totalChapters:180, readTimeMin:0, lastRead:'未开始', started:false, intro:'一个现代商人穿越到古代，成为苏家赘婿，从家事、商战一路走到天下棋局。' },
+  { id:'shenkong', title:'深空彼岸', author:'辰东', group:'科幻', c1:'#141b4d', c2:'#3d4bb8', c3:'#080a1c', accent:'#a9b4ff', chapterIndex:12, totalChapters:200, readTimeMin:140, lastRead:'4 天前', started:true, intro:'星空彼岸，万古长夜。当旧时代落幕，新的探索才刚刚开始。' },
+  { id:'daogui', title:'道诡异仙', author:'狐尾的笔', group:'玄幻', c1:'#3b0f12', c2:'#9a2a2a', c3:'#150607', accent:'#ffb3a1', chapterIndex:66, totalChapters:220, readTimeMin:310, lastRead:'2 天前', started:true, intro:'两个世界的边界逐渐模糊，他一边在现实中挣扎，一边在诡异的道法中寻找归路。' },
+  { id:'nanjing', title:'我们生活在南京', author:'天瑞说符', group:'科幻', c1:'#3c2a56', c2:'#c66a8a', c3:'#171022', accent:'#ffe0ea', chapterIndex:0, totalChapters:80, readTimeMin:0, lastRead:'未开始', started:false, intro:'一个生活在 2019 年的少年，通过无线电联系上了一个生活在 2040 年的女孩。' },
+  { id:'baiye', title:'白夜行', author:'东野圭吾', group:'文学', c1:'#191a20', c2:'#4c5060', c3:'#06070a', accent:'#e8e2d4', chapterIndex:30, totalChapters:64, readTimeMin:220, lastRead:'1 周前', started:true, intro:'我的天空里没有太阳，总是黑夜，但并不暗，因为有东西代替了太阳。' },
+  { id:'xiaowangzi', title:'小王子', author:'圣埃克苏佩里', group:'文学', c1:'#0f2a4d', c2:'#2e6fb5', c3:'#071322', accent:'#ffe08a', chapterIndex:0, totalChapters:27, readTimeMin:0, lastRead:'未开始', started:false, intro:'真正重要的东西，用眼睛是看不见的。' },
+  { id:'renjian', title:'人间失格', author:'太宰治', group:'文学', c1:'#2c2e38', c2:'#6b6f82', c3:'#101116', accent:'#d8d2c4', chapterIndex:0, totalChapters:40, readTimeMin:0, lastRead:'未开始', started:false, intro:'生而为人，我很抱歉。' },
+  { id:'weicheng', title:'围城', author:'钱钟书', group:'文学', c1:'#3a3322', c2:'#8d7a4c', c3:'#1a160e', accent:'#f1e2b6', chapterIndex:0, totalChapters:45, readTimeMin:0, lastRead:'未开始', started:false, intro:'婚姻是一座围城，城外的人想进去，城里的人想出来。' },
+  { id:'yede', title:'夜的命名术', author:'会说话的肘子', group:'都市', c1:'#3a1b0a', c2:'#b85a1e', c3:'#160a04', accent:'#ffd1a1', chapterIndex:9, totalChapters:160, readTimeMin:60, lastRead:'昨天', started:true, intro:'夜晚是另一重世界的入口，而每一个选择都会留下回响。' },
+  { id:'xiangtu', title:'乡土中国', author:'费孝通', group:'未分组', c1:'#2c2f1a', c2:'#7a8245', c3:'#11130a', accent:'#e9efc4', chapterIndex:0, totalChapters:14, readTimeMin:0, lastRead:'未开始', started:false, intro:'从乡土本色出发，理解中国传统社会的结构与秩序。' }
+];
+BOOKS.forEach((b, i) => { b.seed = i * 3; });
+
+const CHAPTER_WORDS = ['绯红','情况','旧日低语','雾中来信','失控边缘','灰雾之上','命运的馈赠','夜行','深水区','回响','旅者','选择','黎明之前','边界','风暴眼','余烬','暗流','无名者','归途','相逢'];
+const CHAPTER_WORDS_T = ['緋紅','情況','舊日低語','霧中來信','失控邊緣','灰霧之上','命運的饋贈','夜行','深水區','回響','旅者','選擇','黎明之前','邊界','風暴眼','餘燼','暗流','無名者','歸途','相逢'];
+const VOICES = ['系统默认', '晓晓 · 女声', '云希 · 男声', '磁性男声'];
+const PARAS = [
+  '夜色像一张缓缓收拢的网，把远处的灯火与近处的雨声一并罩住。他站在窗前，看着玻璃上蜿蜒的水痕，忽然意识到，有些答案并不藏在路的尽头，而藏在每一次回头里。',
+  '风从巷口吹进来，带着潮湿的木头气味。桌上的灯焰轻轻晃了一下，墙上的影子跟着摇晃，仿佛有人隔着很远的岁月，朝这里望了一眼。',
+  '她把那封信折好，重新放回信封里。纸页的边缘已经起了毛，字迹却仍然清晰。很多年前写下的那句话，如今读来竟像是专门留给此刻的。',
+  '远处传来钟声，一下，两下，整整七下。街上的行人加快了脚步，谁也没有留意到，钟楼背后那片云正慢慢散开，露出一点不寻常的光。',
+  '他沿着石阶往下走，脚步声在空荡的楼道里回荡。每一级台阶都比记忆里更窄一些，扶手冰凉，像一条沉默的河流，把他带回故事开始的地方。',
+  '雨停的时候，天边裂开一道细长的亮光。有人在楼下喊了一声名字，声音很快被风吹散。他合上窗，关灯，把今天没有说完的话留给了明天。',
+  '院子里的老树又落了一层叶子，厚厚地铺在青石板上。棋盘还摆在原来的位置，黑白子凌乱，像是有一局棋永远停在了中盘，等着某个人回来。',
+  '她抬头看了一眼墙上的地图，那条被红笔圈出的路线在灯下显得格外醒目。从这里出发，要经过三座城、两条河，以及一段没有人愿意提起的旧事。'
+];
+const PARAS_T = [
+  '夜色像一張緩緩收攏的網，把遠處的燈火與近處的雨聲一並罩住。他站在窗前，看著玻璃上蜿蜒的水痕，忽然意識到，有些答案並不藏在路的盡頭，而藏在每一次回頭裏。',
+  '風從巷口吹進來，帶著潮濕的木頭氣味。桌上的燈焰輕輕晃了一下，牆上的影子跟著搖晃，仿佛有人隔著很遠的歲月，朝這裏望了一眼。',
+  '她把那封信折好，重新放回信封裏。紙頁的邊緣已經起了毛，字跡卻仍然清晰。很多年前寫下的那句話，如今讀來竟像是專門留給此刻的。',
+  '遠處傳來鐘聲，一下，兩下，整整七下。街上的行人加快了腳步，誰也沒有留意到，鐘樓背後那片雲正慢慢散開，露出一點不尋常的光。',
+  '他沿著石階往下走，腳步聲在空蕩的樓道裏回蕩。每一級台階都比記憶裏更窄一些，扶手冰涼，像一條沉默的河流，把他帶回故事開始的地方。',
+  '雨停的時候，天邊裂開一道細長的亮光。有人在樓下喊了一聲名字，聲音很快被風吹散。他合上窗，關燈，把今天沒有說完的話留給了明天。',
+  '院子裏的老樹又落了一層葉子，厚厚的鋪在青石板上。棋盤還擺在原來的位置，黑白子凌亂，像是有一局棋永遠停在了中盤，等著某個人回來。',
+  '她抬頭看了一眼牆上的地圖，那條被紅筆圈出的路線在燈下顯得格外醒目。從這裏出發，要經過三座城、兩條河，以及一段沒有人願意提起的舊事。'
+];
+const THEMES = [
+  { id:'wechat', name:'微信读书', bg:'#d8efd0', ink:'#1c1f1a', muted:'#7c8a75' },
+  { id:'preset1', name:'预设1', bg:'#faf9f5', ink:'#25262b', muted:'#888a94' },
+  { id:'preset2', name:'预设2', bg:'#f3e8d2', ink:'#3d3226', muted:'#8d7c66' },
+  { id:'preset3', name:'预设3', bg:'#dde8d8', ink:'#27352a', muted:'#6f8273' },
+  { id:'preset4', name:'预设4', bg:'#e6d7f2', ink:'#32263e', muted:'#857195' },
+  { id:'preset5', name:'预设5', bg:'#d7e8f4', ink:'#1f3140', muted:'#6f8798' },
+  { id:'night', name:'夜间', bg:'#15161b', ink:'#c8c8c2', muted:'#7f818c' }
+];
+const DEFAULT_CFG = {
+  theme:'preset2', fontSize:20, letterSpacing:0.5, lineSpacing:0.2, paraSpacing:1.1,
+  font:'serif', fontWeight:'normal', indent:2, marginX:32, marginY:18, traditional:false,
+  sharedLayout:false, showHeader:true, showChapterTitle:true, showFooter:true, showStatus:true, anim:'覆盖'
+};
+const MODULE_INFO = {
+  groups:  { icon:'folder',   title:'分组管理',   desc:'分组是双屏书架的骨架：下屏切换分组，上屏同步展示该组的藏书与阅读状态。', c1:'#3a2f90', c2:'#141235', tint:'#9a8bff', color:'#5b5bdc' },
+  sources: { icon:'bookmark', title:'书源管理',   desc:'书源直接决定搜书与更新是否可用。启用、停用和增删都在下屏完成，无需回到完整界面。', c1:'#0d4a5c', c2:'#081a24', tint:'#62d6d0', color:'#0e8f9e' },
+  import:  { icon:'download', title:'导入本地书籍', desc:'本地 EPUB / TXT 直接进入双屏书架，导入后立即出现在下屏网格。', c1:'#5c3a12', c2:'#1a1207', tint:'#ffb865', color:'#c77a1a' },
+  replace: { icon:'filter',   title:'替换净化',   desc:'清理正文广告、重复段落与多余空行。规则改动对所有书籍即时生效。', c1:'#12443f', c2:'#081b1a', tint:'#6be0b4', color:'#1f9478' },
+  backup:  { icon:'cloud',    title:'备份与恢复', desc:'把书架、阅读进度、书源与设置备份到 WebDAV，换机也能一键恢复。', c1:'#1c3f7a', c2:'#0a1530', tint:'#7fb2ff', color:'#3f7ee8' },
+  tts:     { icon:'mic',      title:'朗读与 TTS', desc:'在下屏选择语音与语速，上屏继续显示正在朗读的章节。', c1:'#56234d', c2:'#180a17', tint:'#ff8fd8', color:'#c04f9f' },
+  storage: { icon:'database', title:'存储与缓存', desc:'查看缓存、书籍文件与数据库占用，随时清理，为设备腾出空间。', c1:'#363a45', c2:'#12141a', tint:'#c8ccd8', color:'#5c6274' }
+};
+
+const state = {
+  view: 'shelf',
+  selectedId: 'guimi',
+  groupFilter: '全部',
+  query: '',
+  searchOpen: false,
+  multi: null,
+  overlay: null,
+  moduleGroup: null,
+  customGroups: [],
+  readerBookId: null,
+  pageIndex: 0,
+  tocCursor: null,
+  readerSettingsFrom: null,
+  readerPrefsFrom: null,
+  editDraft: null,
+  cfg: { ...DEFAULT_CFG },
+  readerPrefs: { autoRead: false, volumeTurn: false, keepAwake: true },
+  sources: [
+    { id:'qidian', name:'起点中文网', host:'qidian.com', enabled:true },
+    { id:'biquge', name:'笔趣阁', host:'biquge.example', enabled:true },
+    { id:'qimao', name:'七猫小说', host:'qimao.com', enabled:true },
+    { id:'fanqie', name:'番茄小说', host:'fanqienovel.com', enabled:false },
+    { id:'zongheng', name:'纵横中文网', host:'zongheng.com', enabled:false }
+  ],
+  rules: [
+    { id:'r1', name:'去除广告链接', desc:'过滤正文中的推广网址与二维码文本', enabled:true },
+    { id:'r2', name:'章节标题清理', desc:'去掉标题前后的书名与多余符号', enabled:true },
+    { id:'r3', name:'空行合并', desc:'连续多个空行合并为一个', enabled:true },
+    { id:'r4', name:'繁简转换', desc:'将正文统一转换为简体中文', enabled:false }
+  ],
+  files: [
+    { id:'f1', name:'球状闪电.epub', type:'EPUB', size:'1.2 MB', title:'球状闪电', chapters:52, checked:true },
+    { id:'f2', name:'乡土中国.txt', type:'TXT', size:'286 KB', title:'乡土中国', chapters:14, checked:true },
+    { id:'f3', name:'置身事内.epub', type:'EPUB', size:'2.1 MB', title:'置身事内', chapters:36, checked:false }
+  ],
+  backupTime: '今天 09:12',
+  tts: { voice:'系统默认', speed:1.0 },
+  ttsPlaying: false,
+  ttsTimer: '关闭',
+  cacheMB: 42
+};
+const PALETTES = [
+  { c1:'#1f3554', c2:'#4d7fb0', c3:'#0a1424', accent:'#a8d8ff' },
+  { c1:'#3d2a1c', c2:'#9a6b3f', c3:'#1a110a', accent:'#ffd2a1' },
+  { c1:'#2b1d45', c2:'#7a4fb5', c3:'#140d22', accent:'#d7b6ff' },
+  { c1:'#123b33', c2:'#3f8f78', c3:'#081a15', accent:'#a8f0d0' }
+];
+
+/* ============================================================
+   派生数据 / 工具
+   ============================================================ */
+const topRoot = document.getElementById('topRoot');
+const bottomRoot = document.getElementById('bottomRoot');
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1900);
+}
+function getBook(id) { return BOOKS.find(b => b.id === id) || null; }
+function allGroups() {
+  const order = ['玄幻','都市','科幻','文学','历史','未分组'];
+  const present = new Set(BOOKS.map(b => b.group));
+  const arr = order.filter(g => present.has(g));
+  present.forEach(g => { if (!arr.includes(g)) arr.push(g); });
+  state.customGroups.forEach(g => { if (!arr.includes(g)) arr.push(g); });
+  return arr;
+}
+function visibleBooks() {
+  const q = state.query.trim().toLowerCase();
+  return BOOKS.filter(b =>
+    (state.groupFilter === '全部' || b.group === state.groupFilter) &&
+    (!q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q))
+  );
+}
+function ensureSelection() {
+  const vis = visibleBooks();
+  if (vis.length && !vis.some(b => b.id === state.selectedId)) {
+    state.selectedId = vis[0].id;
+  }
+}
+function selectedBook() {
+  const vis = visibleBooks();
+  return vis.find(b => b.id === state.selectedId) || vis[0] || BOOKS[0];
+}
+function visibleShelfBook() {
+  const vis = visibleBooks();
+  return vis.find(b => b.id === state.selectedId) || vis[0] || null;
+}
+function readerBook() {
+  return getBook(state.readerBookId) || selectedBook();
+}
+function progressPct(b) {
+  if (!b.started) return 0;
+  return Math.min(100, Math.round(((b.chapterIndex + 1) / b.totalChapters) * 100));
+}
+function chapterTitle(b, i, traditional) {
+  const words = traditional ? CHAPTER_WORDS_T : CHAPTER_WORDS;
+  return `第 ${i + 1} 章 ${words[(b.seed + i) % words.length]}`;
+}
+function fmtDuration(min) {
+  if (!min) return '—';
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  if (h && m) return `${h} 小时 ${m} 分`;
+  if (h) return `${h} 小时`;
+  return `${m} 分钟`;
+}
+function fmtShort(min) {
+  if (!min) return '—';
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  if (h && m) return `${h}h ${m}m`;
+  if (h) return `${h}h`;
+  return `${m}m`;
+}
+function todayStr() {
+  const d = new Date();
+  const wd = ['日','一','二','三','四','五','六'][d.getDay()];
+  return `${d.getMonth() + 1} 月 ${d.getDate()} 日 · 周${wd}`;
+}
+function pageParagraphs(book, ch, page) {
+  const n = state.cfg.fontSize >= 23 ? 2 : 3;
+  const pool = state.cfg.traditional ? PARAS_T : PARAS;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push(pool[(book.seed + ch * 3 + page * 4 + i) % pool.length]);
+  }
+  return out;
+}
+function statusBar(mode) {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `<div class="status ${mode}"><span>${hh}:${mm}</span>${icon('wifi')}<span class="battery"><i style="width:46%"></i></span><span class="pct">46%</span></div>`;
+}
+function coverHTML(b, cls) {
+  const title = (b.title || '未命名');
+  return `<div class="cover ${cls || ''}" style="--c1:${b.c1};--c2:${b.c2};--c3:${b.c3};--ca:${b.accent};background:radial-gradient(120% 85% at 12% 0%, ${b.accent}66 0%, transparent 55%), radial-gradient(90% 70% at 100% 100%, rgba(0,0,0,.5), transparent 60%), linear-gradient(155deg, ${b.c1}, ${b.c2} 55%, ${b.c3});">
+    <div class="cover-mark"></div>
+    <div class="cover-title">${esc(title)}</div>
+    <div class="cover-author">${esc(b.author || '')}</div>
+  </div>`;
+}
+
+/* ============================================================
+   Top screen
+   ============================================================ */
+function heroTopHTML(b, opts) {
+  opts = opts || {};
+  const pct = progressPct(b);
+  const bg = `radial-gradient(90% 90% at 18% 8%, ${b.accent}66, transparent 60%), linear-gradient(140deg, ${b.c1}, ${b.c2} 52%, ${b.c3})`;
+  const lastChapter = chapterTitle(b, b.chapterIndex || 0);
+  const progressText = b.started
+    ? `第 ${b.chapterIndex + 1} / ${b.totalChapters} 章 · ${pct}%`
+    : `尚未开始 · 0%`;
+  return `<div class="hero">
+    <div class="hero-bg" style="background:${bg}"></div>
+    <div class="hero-shade"></div>
+    ${statusBar('light')}
+    <div class="hero-content">
+      <div class="hero-left">
+        <div class="eyebrow"><span class="dot"></span>${opts.badge ? esc(opts.badge) : '书架 · 当前选择'}</div>
+        <h1>${esc(b.title || '未命名')}</h1>
+        <div class="meta"><span>${esc(b.author || '未知作者')}</span><i></i><span>${esc(b.group || '未分组')}</span><i></i><span>${b.totalChapters || 0} 章</span></div>
+        <div class="stats">
+          <div class="stat"><label>累计阅读</label><b>${b.started ? fmtDuration(b.readTimeMin) : '—'}</b></div>
+          <div class="stat"><label>上次阅读</label><b>${b.started ? esc(b.lastRead) : '尚未开始'}</b></div>
+        </div>
+        <div class="progress-block">
+          <div class="progress-label"><span>阅读进度</span><span>${progressText}</span></div>
+          <div class="progress-track"><i style="width:${pct}%"></i></div>
+          <div class="lastchapter">${b.started ? `上次读到：${esc(lastChapter)}` : '还没有阅读记录，按 A 从第一章开始'}</div>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="hero-cover">${coverHTML(b, 'big')}</div>
+      </div>
+    </div>
+    ${opts.hideHints ? '' : `<div class="hero-hints"><span>${glyph('A')} ${b.started ? '继续阅读' : '开始阅读'}</span><span>${glyph('X')} 书籍详情</span><span>${glyph('Y')} 多选管理</span><span>${glyph('START')} 管理菜单</span></div>`}
+  </div>`;
+}
+function heroEmptyTopHTML() {
+  return `<div class="hero">
+    <div class="hero-bg" style="background:linear-gradient(140deg,#232a44,#0d0f18)"></div>
+    <div class="hero-shade"></div>
+    ${statusBar('light')}
+    <div class="hero-empty">
+      <div class="hero-empty-icon">${icon('book')}</div>
+      <h1>没有找到书籍</h1>
+      <p>调整下屏的分组或搜索条件，再来看看。</p>
+    </div>
+  </div>`;
+}
+function readerTopHTML(book, ch, page, opts) {
+  opts = opts || {};
+  const cfg = state.cfg;
+  const th = THEMES.find(t => t.id === cfg.theme) || THEMES[0];
+  const paras = pageParagraphs(book, ch, page).map(p => `<p>${p}</p>`).join('');
+  const title = chapterTitle(book, ch, cfg.traditional);
+  const fw = { light: 300, normal: 400, bold: 700 }[cfg.fontWeight] || 400;
+  const padT = 28 + cfg.marginY;
+  const padX = 40 + cfg.marginX;
+  const padB = 10 + cfg.marginY;
+  const lineHeight = (1.65 + cfg.lineSpacing).toFixed(2);
+  return `<div class="reader-top font-${cfg.font} fw-${cfg.fontWeight}" style="--rp-bg:${th.bg};--rp-ink:${th.ink};--rp-muted:${th.muted};font-size:${cfg.fontSize}px;letter-spacing:${cfg.letterSpacing}px;line-height:${lineHeight};font-weight:${fw};">
+    ${cfg.showStatus ? statusBar(th.id === 'night' ? 'light' : 'dark') : ''}
+    <div class="reader-page" style="padding:${padT}px ${padX}px ${padB}px;">
+      ${cfg.showHeader ? `<div class="rp-head"><span>${esc(book.title)}</span><span>${esc(title)}</span></div>` : ''}
+      ${cfg.showChapterTitle ? `<h2>${esc(title)}</h2>` : ''}
+      <div class="rp-body" style="--indent:${cfg.indent}em;--para-gap:${cfg.paraSpacing}em;">${paras}</div>
+      ${cfg.showFooter ? `<div class="rp-foot">${page + 1} / 2</div>` : ''}
+    </div>
+    ${opts.badge ? `<div class="preview-badge">${esc(opts.badge)}</div>` : ''}
+  </div>`;
+}
+function dashboardHTML() {
+  const totalMin = BOOKS.reduce((s, b) => s + (b.readTimeMin || 0), 0);
+  const week = [22, 36, 18, 41, 28, 52, 37];
+  const max = Math.max(...week);
+  const weekSum = week.reduce((a, b) => a + b, 0);
+  const days = ['一','二','三','四','五','六','日'];
+  const bars = week.map((m, i) => `<div class="barcol ${i === 6 ? 'today' : ''}"><div class="bar" style="height:${Math.round(m / max * 88)}%"><span>${m}</span></div><span class="day">${days[i]}</span></div>`).join('');
+  const best = [...BOOKS].sort((a, b) => (b.readTimeMin || 0) - (a.readTimeMin || 0))[0];
+  return `<div class="dash">
+    ${statusBar('light')}
+    <div class="dash-inner">
+      <div class="dash-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span>Reading Overview</div>
+          <h1>阅读总览</h1>
+          <p>把书架和阅读习惯，同步呈现在上屏。</p>
+        </div>
+        <div class="dash-date">${todayStr()}</div>
+      </div>
+      <div class="dash-stats">
+        <div class="dash-stat"><label>书架藏书</label><b>${BOOKS.length}<em>本</em></b><span>${allGroups().length} 个分组</span></div>
+        <div class="dash-stat"><label>累计阅读</label><b>${fmtDuration(totalMin)}</b><span>全部书籍合计</span></div>
+        <div class="dash-stat"><label>本周阅读</label><b>${fmtDuration(weekSum)}</b><span>比上周 +18%</span></div>
+        <div class="dash-stat"><label>连续阅读</label><b>6<em>天</em></b><span>保持下去</span></div>
+      </div>
+      <div class="dash-bottom">
+        <div class="dash-card chart-card">
+          <div class="card-head"><strong>最近 7 天</strong><span>每日阅读时长（分钟）</span></div>
+          <div class="bars">${bars}</div>
+        </div>
+        <div class="dash-card best-card">
+          <div class="card-head"><strong>最常读</strong><span>按累计时长</span></div>
+          <div class="best-main">
+            ${coverHTML(best, 'best')}
+            <div><h3>${esc(best.title)}</h3><p>${esc(best.author)}</p><b>${fmtDuration(best.readTimeMin)}</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function moduleTopHTML(id) {
+  const m = MODULE_INFO[id];
+  const bg = `radial-gradient(85% 100% at 90% 0%, ${m.tint}40, transparent 58%), linear-gradient(140deg, ${m.c1}, ${m.c2} 72%)`;
+  let stats = [], extra = '';
+  if (id === 'groups') {
+    const groups = allGroups();
+    const active = groups.includes(state.moduleGroup) ? state.moduleGroup : (groups[0] || '未分组');
+    const gb = BOOKS.filter(b => b.group === active);
+    stats = [['分组数量', `${groups.length} 个`], ['当前分组', active], ['组内藏书', `${gb.length} 本`]];
+    const slice = gb.slice(0, 4);
+    extra = `<div class="mod-collage">${slice.map((b, i) => {
+      const off = i - (slice.length - 1) / 2;
+      return `<div class="fan" style="transform:rotate(${off * 7}deg) translateY(${Math.abs(off) * 10}px);margin-left:${i === 0 ? 0 : -32}px;z-index:${i}">${coverHTML(b, 'mod')}</div>`;
+    }).join('') || `<div class="mod-empty">这个分组还没有书</div>`}</div>`;
+  } else if (id === 'sources') {
+    const en = state.sources.filter(s => s.enabled).length;
+    stats = [['书源总数', `${state.sources.length} 个`], ['已启用', `${en} 个`], ['同步状态', '刚刚同步']];
+    extra = `<div class="mod-list">${state.sources.map(s => `<div class="mod-list-row"><span class="dot ${s.enabled ? 'on' : ''}"></span><span class="name">${esc(s.name)}</span><span class="tag">${s.enabled ? '已启用' : '未启用'}</span></div>`).join('')}</div>`;
+  } else if (id === 'import') {
+    stats = [['本地文件', `${state.files.length} 个`], ['已勾选', `${state.files.filter(f => f.checked).length} 个`], ['支持格式', 'EPUB · TXT']];
+    extra = `<div class="mod-list">${state.files.map(f => `<div class="mod-list-row"><span class="dot ${f.checked ? 'on' : ''}"></span><span class="name">${esc(f.name)}</span><span class="tag">${f.size}</span></div>`).join('') || `<div class="mod-list-row"><span class="name">没有待导入的文件</span></div>`}</div>`;
+  } else if (id === 'replace') {
+    const en = state.rules.filter(r => r.enabled).length;
+    stats = [['净化规则', `${state.rules.length} 条`], ['已启用', `${en} 条`], ['生效范围', '全部书籍']];
+    extra = `<div class="mod-list">${state.rules.map(r => `<div class="mod-list-row"><span class="dot ${r.enabled ? 'on' : ''}"></span><span class="name">${esc(r.name)}</span></div>`).join('')}</div>`;
+  } else if (id === 'backup') {
+    stats = [['上次备份', state.backupTime], ['WebDAV', '已连接'], ['备份大小', '2.4 MB']];
+    extra = `<div class="mod-list">
+      <div class="mod-list-row"><span class="dot on"></span><span class="name">坚果云 WebDAV</span><span class="tag">已连接</span></div>
+      <div class="mod-list-row"><span class="dot on"></span><span class="name">书源与设置</span><span class="tag">已包含</span></div>
+      <div class="mod-list-row"><span class="dot on"></span><span class="name">书架与进度</span><span class="tag">已包含</span></div>
+    </div>`;
+  } else if (id === 'tts') {
+    stats = [['当前语音', state.tts.voice], ['语速', `${state.tts.speed.toFixed(1)}x`], ['引擎', '系统 TTS']];
+    const hs = [18, 30, 44, 26, 52, 36, 22, 40, 56, 30, 46, 24, 34, 48, 28, 20];
+    const sb = selectedBook();
+    extra = `<div class="mod-tts"><div class="wave">${hs.map(h => `<i style="height:${h}px"></i>`).join('')}</div><div class="mod-tts-text">“${esc(chapterTitle(sb, sb.chapterIndex || 0))}”</div></div>`;
+  } else if (id === 'storage') {
+    stats = [['缓存', `${state.cacheMB} MB`], ['书籍文件', '128 MB'], ['数据库', '6.2 MB']];
+    const total = state.cacheMB + 128 + 6.2;
+    extra = `<div class="mod-usage">
+      <div class="u-top"><span>已用空间</span><b>${total.toFixed(1)} MB</b></div>
+      <div class="u-bar"><i style="width:${(state.cacheMB / total * 100).toFixed(1)}%;background:#ff9f6b"></i><i style="width:${(128 / total * 100).toFixed(1)}%;background:#7f9cff"></i><i style="flex:1;background:#7dffb2"></i></div>
+      <div class="u-legend"><span><i style="background:#ff9f6b"></i>缓存</span><span><i style="background:#7f9cff"></i>书籍</span><span><i style="background:#7dffb2"></i>数据库</span></div>
+    </div>`;
+  }
+  return `<div class="module-top" style="background:${bg};--tint:${m.tint}">
+    ${statusBar('light')}
+    <div class="module-inner">
+      <div class="module-left">
+        <div class="module-icon">${icon(m.icon)}</div>
+        <div class="eyebrow"><span class="dot"></span>Dual-screen management</div>
+        <h1>${m.title}</h1>
+        <p>${m.desc}</p>
+        <div class="module-stats">${stats.map(s => `<div><label>${s[0]}</label><b>${esc(s[1])}</b></div>`).join('')}</div>
+      </div>
+      <div class="module-right">${extra}</div>
+    </div>
+  </div>`;
+}
+function renderTop() {
+  let html = '';
+  const ttsBadge = state.ttsPlaying ? `朗读中 · ${state.tts.voice} · ${state.tts.speed.toFixed(1)}x` : '';
+  if (state.view === 'reader') {
+    const b = readerBook();
+    html = readerTopHTML(b, b.chapterIndex || 0, state.pageIndex, state.ttsPlaying ? { badge: ttsBadge } : {});
+  } else if (state.view === 'toc' || state.view === 'readerTts') {
+    const b = readerBook();
+    html = readerTopHTML(b, b.chapterIndex || 0, state.pageIndex, state.ttsPlaying ? { badge: ttsBadge } : {});
+  } else if (state.view === 'readerSettings') {
+    const fromReader = state.readerSettingsFrom === 'reader';
+    const b = fromReader ? readerBook() : selectedBook();
+    html = readerTopHTML(b, b.chapterIndex || 0, fromReader ? state.pageIndex : 0, { badge: '实时预览 · 下屏调整立即生效' });
+  } else if (state.view === 'readerPrefs') {
+    const fromReader = state.readerPrefsFrom === 'reader';
+    const b = fromReader ? readerBook() : selectedBook();
+    html = readerTopHTML(b, b.chapterIndex || 0, fromReader ? state.pageIndex : 0, { badge: '实时预览 · 下屏调整立即生效' });
+  } else if (state.view === 'settings') {
+    const b = selectedBook();
+    html = readerTopHTML(b, b.chapterIndex || 0, 0, { badge: '阅读界面预览' });
+  } else if (state.view === 'edit') {
+    html = heroTopHTML(state.editDraft || selectedBook(), { badge: '编辑书籍 · 上屏实时预览', hideHints: true });
+  } else if (state.view === 'manage') {
+    html = dashboardHTML();
+  } else if (MODULE_INFO[state.view]) {
+    html = moduleTopHTML(state.view);
+  } else {
+    const b = visibleShelfBook();
+    html = b ? heroTopHTML(b) : heroEmptyTopHTML();
+  }
+  topRoot.innerHTML = html;
+}
+
+/* ============================================================
+   Bottom screen: shelf
+   ============================================================ */
+function glyph(t) { return `<span class="glyph">${t}</span>`; }
+function navHTML() {
+  const tab = (id, label, ico) => `<button class="tab ${state.view === id ? 'active' : ''}" data-action="tab" data-tab="${id}">${icon(ico)}<span>${label}</span></button>`;
+  const shelfTools = (state.view === 'shelf' && state.multi === null)
+    ? `<button class="iconbtn" data-action="toggle-search" aria-label="搜索">${icon('search')}</button><button class="iconbtn" data-action="enter-multi" aria-label="多选">${icon('check')}</button>`
+    : '';
+  return `<div class="bnav">
+    <div class="tabs">${tab('shelf', '书架', 'book')}${tab('manage', '管理', 'layers')}${tab('settings', '设置', 'sliders')}</div>
+    <div class="nav-right">${shelfTools}<span class="count">${BOOKS.length} 本</span></div>
+  </div>`;
+}
+function bookItemHTML(b, isSel) {
+  const pct = progressPct(b);
+  const multiOn = state.multi !== null;
+  const checked = multiOn && state.multi.has(b.id);
+  const showSel = isSel && !multiOn;
+  return `<div class="book ${showSel ? 'sel' : ''} ${checked ? 'checked' : ''}" data-action="book-click" data-id="${b.id}">
+    <div class="cover-wrap">
+      ${coverHTML(b)}
+      <div class="cover-progress"><i style="width:${pct}%"></i></div>
+      ${showSel ? `<span class="play-pill"><span class="glyph mini">A</span>${b.started ? '继续阅读' : '开始阅读'}</span>` : ''}
+      ${showSel ? `<button class="edit-dot" data-action="open-edit" data-id="${b.id}" aria-label="书籍详情">${icon('edit')}</button>` : ''}
+      ${multiOn ? `<span class="check">${checked ? icon('check') : ''}</span>` : ''}
+    </div>
+    <div class="book-title">${esc(b.title)}</div>
+    <div class="book-sub">${esc(b.author)}${b.started ? ` · ${pct}%` : ''}</div>
+  </div>`;
+}
+function gridInnerHTML(vis, sel) {
+  if (!vis.length) {
+    return `<div class="empty"><div class="empty-ico">${icon('book')}</div><strong>没有匹配的书籍</strong><span>换个关键词，或者切到其他分组试试</span><button class="pillbtn" data-action="clear-filter">清除筛选</button></div>`;
+  }
+  return `<div class="grid">${vis.map(b => bookItemHTML(b, sel && b.id === sel.id)).join('')}</div>`;
+}
+function shelfHints() {
+  return `<div class="hints"><span>方向键 选择</span><span>${glyph('A')} 阅读</span><span>${glyph('X')} 详情</span><span>${glyph('Y')} 多选</span><span>${glyph('START')} 管理</span></div>`;
+}
+function multiHints() {
+  return `<div class="hints"><span>${glyph('A')} 勾选</span><span>${glyph('Y')} 加入分组</span><span>${glyph('X')} 返回</span><span>${glyph('B')} 完成</span></div>`;
+}
+function shelfHTML() {
+  const vis = visibleBooks();
+  const sel = vis.find(b => b.id === state.selectedId) || vis[0] || null;
+  const groups = ['全部', ...allGroups()];
+  const chips = groups.map(g => {
+    const n = g === '全部' ? BOOKS.length : BOOKS.filter(b => b.group === g).length;
+    return `<button class="chip ${state.groupFilter === g ? 'active' : ''}" data-action="filter-group" data-group="${esc(g)}">${esc(g)}<span>${n}</span></button>`;
+  }).join('');
+  let bar;
+  if (state.multi !== null) {
+    const n = state.multi.size;
+    const allVis = vis.length && vis.every(b => state.multi.has(b.id));
+    bar = `<div class="multibar">
+      <button class="iconbtn" data-action="multi-exit" aria-label="退出多选">${icon('back')}</button>
+      <div class="multi-info"><strong>已选 ${n} 本</strong><span>${n ? '轻点其他书籍继续选择' : '点击书籍加入选择'}</span></div>
+      <button class="pillbtn" data-action="multi-select-all">${allVis ? '取消全选' : '全选'}</button>
+      <button class="pillbtn" data-action="open-overlay" data-overlay="groupPicker">${icon('folder')}加入分组</button>
+      <button class="pillbtn danger" data-action="multi-delete">${icon('trash')}移除</button>
+    </div>`;
+  } else {
+    bar = `<div class="groupbar">${chips}</div>`;
+  }
+  const searchRow = state.searchOpen
+    ? `<div class="searchrow"><div class="searchbox">${icon('search')}<input id="searchInput" placeholder="搜索书名、作者…" value="${esc(state.query)}" autocomplete="off"><button class="iconbtn sm" data-action="toggle-search" aria-label="关闭搜索">✕</button></div></div>`
+    : '';
+  return `<div class="bottom-view">
+    ${navHTML()}
+    ${searchRow}
+    ${bar}
+    <div class="grid-scroll" id="gridArea">${gridInnerHTML(vis, sel)}</div>
+    ${state.multi !== null ? multiHints() : shelfHints()}
+  </div>`;
+}
+
+/* ============================================================
+   Bottom screen: reader
+   ============================================================ */
+function readerHomeHTML() {
+  const book = readerBook();
+  const idx = book.chapterIndex || 0;
+  const total = book.totalChapters;
+  const pct = Math.min(100, Math.round(((idx * 2 + state.pageIndex + 1) / (total * 2)) * 100));
+  const bg = `radial-gradient(90% 90% at 18% 8%, ${book.accent}66, transparent 60%), linear-gradient(140deg, ${book.c1}, ${book.c2} 52%, ${book.c3})`;
+  const th = THEMES.find(t => t.id === state.cfg.theme) || THEMES[0];
+  return `<div class="reader-home-view">
+    <div class="rhead">
+      <button class="iconbtn" data-action="back" aria-label="返回">${icon('back')}</button>
+      <div class="rtitle"><strong>正在阅读</strong><span>${esc(book.title)} · ${esc(chapterTitle(book, idx, state.cfg.traditional))}</span></div>
+      <span class="page-pill">第 ${idx + 1} / ${total} 章 · ${state.pageIndex + 1}/2 页</span>
+    </div>
+    <div class="reader-card">
+      <div class="rc-bg" style="background:${bg}"></div>
+      <div class="rc-shade"></div>
+      <div class="rc-content">
+        <div class="rc-cover-wrap">${coverHTML(book)}</div>
+        <div class="rc-info">
+          <div class="eyebrow"><span class="dot"></span>正在阅读${state.ttsPlaying ? ' · 朗读中' : ''}</div>
+          <h2>${esc(book.title)}</h2>
+          <div class="rc-meta"><span>${esc(book.author)}</span><i></i><span>${esc(book.group)}</span><i></i><span>${total} 章</span></div>
+          <div class="rc-stats">
+            <div><label>累计阅读</label><b>${book.started ? fmtDuration(book.readTimeMin) : '—'}</b></div>
+            <div><label>上次阅读</label><b>${book.started ? esc(book.lastRead) : '尚未开始'}</b></div>
+          </div>
+          <div class="rc-progress">
+            <div class="rc-plabel"><span>阅读进度</span><span>第 ${idx + 1} / ${total} 章 · ${pct}%</span></div>
+            <div class="rc-track"><i style="width:${pct}%"></i></div>
+            <div class="rc-chapter">${esc(chapterTitle(book, idx, state.cfg.traditional))}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rfunc">
+      <button class="fbtn" data-action="open-toc">
+        <span class="ficon toc-ic">${icon('list')}</span>
+        <span class="ftxt"><strong>目录</strong><span>共 ${total} 章 · 第 ${idx + 1} 章</span></span>
+      </button>
+      <button class="fbtn" data-action="open-reader-tts">
+        <span class="ficon tts">${icon('mic')}</span>
+        <span class="ftxt"><strong>朗读</strong><span>${state.ttsPlaying ? '朗读中' : esc(state.tts.voice)} · ${state.tts.speed.toFixed(1)}x</span></span>
+      </button>
+      <button class="fbtn" data-action="open-reader-settings">
+        <span class="ficon appearance">${icon('book')}</span>
+        <span class="ftxt"><strong>界面</strong><span>${th.name} · ${state.cfg.fontSize}px</span></span>
+      </button>
+      <button class="fbtn" data-action="open-reader-prefs">
+        <span class="ficon prefs">${icon('sliders')}</span>
+        <span class="ftxt"><strong>设置</strong><span>翻页 · ${esc(state.cfg.anim)}</span></span>
+      </button>
+    </div>
+    <div class="hints"><span>←→ 翻页</span><span>↑↓ 换章</span><span>${glyph('A')} 目录</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function tocBottomHTML() {
+  const book = readerBook();
+  const idx = book.chapterIndex || 0;
+  const total = book.totalChapters;
+  const cursorIdx = Math.max(0, Math.min(total - 1, state.tocCursor == null ? idx : state.tocCursor));
+  const pct = Math.min(100, Math.round(((idx * 2 + state.pageIndex + 1) / (total * 2)) * 100));
+  let rows = '';
+  for (let i = 0; i < total; i++) {
+    const cur = i === idx;
+    const cursor = i === cursorIdx;
+    rows += `<button class="toc-row ${cur ? 'cur' : ''} ${cursor ? 'cursor' : ''}" data-action="jump-chapter" data-idx="${i}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="t">${esc(chapterTitle(book, i, state.cfg.traditional))}</span>${cur ? '<span class="now">阅读中</span>' : ''}</button>`;
+  }
+  return `<div class="bottom-view">
+    ${subheadHTML('目录', `<span class="count">第 ${idx + 1} / ${total} 章</span>`)}
+    <div class="rbar">
+      <div class="rinfo"><b>第 ${idx + 1} / ${total} 章</b><span>${pct}%</span></div>
+      <div class="rbar-track"><i style="width:${pct}%"></i></div>
+    </div>
+    <div class="toc" id="toc">${rows}</div>
+    <div class="hints"><span>方向键 ↑↓ 选择</span><span>${glyph('A')} 跳转</span><span>${glyph('B')} 返回阅读</span></div>
+  </div>`;
+}
+function readerTtsBottomHTML() {
+  const book = readerBook();
+  const idx = book.chapterIndex || 0;
+  const playing = state.ttsPlaying;
+  const hs = [12, 22, 30, 18, 34, 24, 14, 28, 36, 20, 30, 16];
+  const wave = hs.map((h, i) => `<i style="height:${h}px;animation-delay:${(i * 0.07).toFixed(2)}s"></i>`).join('');
+  const timers = ['关闭', '15 分钟', '30 分钟', '60 分钟'];
+  return `<div class="bottom-view">
+    ${subheadHTML('朗读', `<span class="count">${esc(state.tts.voice)} · ${state.tts.speed.toFixed(1)}x</span>`)}
+    <div class="list">
+      <div class="panel tts-now">
+        <button class="tts-play ${playing ? 'playing' : ''}" data-action="toggle-tts" aria-label="播放或暂停">${icon(playing ? 'pause' : 'play')}</button>
+        <div class="mtext"><strong>${playing ? '正在朗读' : '朗读已暂停'}</strong><span>${esc(book.title)} · ${esc(chapterTitle(book, idx, state.cfg.traditional))}</span></div>
+        <div class="tts-wave ${playing ? 'playing' : ''}">${wave}</div>
+      </div>
+      ${VOICES.map(v => `<button class="row ${state.tts.voice === v ? 'active' : ''}" data-action="set-voice" data-voice="${esc(v)}">
+        <span class="radio"></span>
+        <span class="mtext"><strong>${esc(v)}</strong><span>${v === '系统默认' ? '跟随系统 TTS 引擎' : '在线语音示例'}</span></span>
+      </button>`).join('')}
+      <div class="panel tts-speed">
+        <div class="tts-speed-head"><label>语速</label><b id="ttsSpeedVal">${state.tts.speed.toFixed(1)}x</b></div>
+        <input type="range" min="0.5" max="2" step="0.1" value="${state.tts.speed}" data-tts-speed>
+      </div>
+      <div class="tts-timers"><span>定时关闭</span>${timers.map(t => `<button class="tchip ${state.ttsTimer === t ? 'active' : ''}" data-action="set-tts-timer" data-val="${esc(t)}">${t}</button>`).join('')}</div>
+    </div>
+    <div class="hints"><span>${glyph('A')} 播放 / 暂停</span><span>${glyph('B')} 返回阅读</span></div>
+  </div>`;
+}
+function readerPrefsHTML() {
+  const prefs = state.readerPrefs;
+  const prefRow = (key, title, sub, ico) => `<div class="row static">
+      <span class="ricon">${icon(ico)}</span>
+      <span class="mtext"><strong>${title}</strong><span>${sub}</span></span>
+      <button class="switch ${prefs[key] ? 'on' : ''}" data-action="toggle-pref" data-key="${key}" aria-label="切换"></button>
+    </div>`;
+  return `<div class="bottom-view">
+    ${subheadHTML('设置', `<button class="pillbtn" data-action="reset-reader-prefs">恢复默认</button>`)}
+    <div class="settings-body">
+      <div class="set-sec"><label>阅读操作</label>
+        <div class="pref-list" style="display:flex;flex-direction:column;gap:10px">
+          ${prefRow('autoRead', '自动阅读', '按设定速度自动翻页', 'play')}
+          ${prefRow('volumeTurn', '音量键翻页', '用音量键切换上一页 / 下一页', 'sliders')}
+          ${prefRow('keepAwake', '屏幕常亮', '阅读时保持上屏不熄灭', 'sun')}
+        </div>
+      </div>
+      <div class="tip-row">${icon('info')}<span>这些选项只影响阅读操作；主题、字体、翻页动画等界面配置请到「界面」中调整。</span></div>
+    </div>
+  </div>`;
+}
+function centerToc() {
+  const toc = document.getElementById('toc');
+  if (!toc) return;
+  const row = toc.querySelector('.toc-row.cursor') || toc.querySelector('.toc-row.cur');
+  if (row) {
+    toc.scrollTop = Math.max(0, row.offsetTop - toc.clientHeight / 2 + row.offsetHeight / 2);
+  }
+}
+
+/* ============================================================
+   Bottom screen: sub pages
+   ============================================================ */
+function subheadHTML(title, right) {
+  return `<div class="subhead"><button class="iconbtn" data-action="back" aria-label="返回">${icon('back')}</button><h2>${esc(title)}</h2><div class="spacer"></div>${right || ''}</div>`;
+}
+function manageHTML() {
+  const n = (ARR) => ARR;
+  const storageTotal = state.cacheMB + 128 + 6.2;
+  const card = (id, title, sub, iconStyle) => {
+    const m = MODULE_INFO[id];
+    return `<button class="hub-card" data-action="open-module" data-id="${id}">
+      <span class="ricon" style="background:${m.color}1f;color:${m.color}">${icon(m.icon)}</span>
+      <span class="mtext"><strong>${title}</strong><span>${sub}</span></span>
+      ${icon('chevronRight')}
+    </button>`;
+  };
+  const enabledSources = state.sources.filter(s => s.enabled).length;
+  const enabledRules = state.rules.filter(r => r.enabled).length;
+  const cards = [
+    card('groups', '分组管理', `${allGroups().length} 个分组 · 下屏切换`),
+    card('sources', '书源管理', `${enabledSources} / ${state.sources.length} 个书源已启用`),
+    card('import', '导入本地书籍', `${state.files.length} 个文件待导入`),
+    card('replace', '替换净化', `${enabledRules} / ${state.rules.length} 条规则启用`),
+    card('backup', '备份与恢复', `上次备份 ${state.backupTime}`),
+    card('tts', '朗读与 TTS', `${state.tts.voice} · ${state.tts.speed.toFixed(1)}x`),
+    `<button class="hub-card wide" data-action="open-module" data-id="storage">
+      <span class="ricon" style="background:${MODULE_INFO.storage.color}1f;color:${MODULE_INFO.storage.color}">${icon('database')}</span>
+      <span class="mtext"><strong>存储与缓存</strong><span>缓存 ${state.cacheMB} MB · 共占用 ${storageTotal.toFixed(1)} MB</span></span>
+      <span class="hub-bar"><i style="width:${Math.min(100, storageTotal / 300 * 100).toFixed(0)}%"></i></span>
+      ${icon('chevronRight')}
+    </button>`
+  ];
+  return `<div class="bottom-view">
+    ${navHTML()}
+    <div class="hub-grid">${cards.join('')}</div>
+    <div class="hub-note">${icon('info')}<span>分组、书源、导入、净化、备份、朗读与存储都已在下屏完成，上屏负责反馈与预览。</span></div>
+    <div class="hints"><span>${glyph('A')} 进入</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function groupsBottomHTML() {
+  const groups = allGroups();
+  const active = groups.includes(state.moduleGroup) ? state.moduleGroup : (groups[0] || '未分组');
+  const rows = groups.map(g => {
+    const n = BOOKS.filter(b => b.group === g).length;
+    return `<button class="mrow ${g === active ? 'active' : ''}" data-action="pick-module-group" data-group="${esc(g)}">
+      <span class="ricon soft" style="background:#eef0ff;color:#5b5bdc">${icon('folder')}</span>
+      <span class="mtext"><strong>${esc(g)}</strong><span>${n} 本</span></span>
+      ${icon('chevronRight')}
+    </button>`;
+  }).join('');
+  return `<div class="bottom-view">
+    ${subheadHTML('分组管理', `<button class="pillbtn" data-action="add-group">${icon('plus')}新建分组</button>`)}
+    <div class="list">${rows}</div>
+    <div class="hints"><span>${glyph('A')} 选择分组</span><span>${glyph('Y')} 新建</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function sourcesBottomHTML() {
+  return `<div class="bottom-view">
+    ${subheadHTML('书源管理', `<button class="pillbtn" data-action="add-source">${icon('plus')}添加书源</button>`)}
+    <div class="list">${state.sources.map(s => `<div class="row">
+      <span class="ricon" style="background:#e6f6f8;color:#0e8f9e">${icon('bookmark')}</span>
+      <span class="mtext"><strong>${esc(s.name)}</strong><span>${esc(s.host)}</span></span>
+      <button class="switch ${s.enabled ? 'on' : ''}" data-action="toggle-source" data-id="${s.id}" aria-label="切换"></button>
+    </div>`).join('')}</div>
+    <div class="hints"><span>${glyph('A')} 启用 / 停用</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function importBottomHTML() {
+  const n = state.files.filter(f => f.checked).length;
+  const allChecked = state.files.length > 0 && n === state.files.length;
+  const rows = state.files.map(f => `<button class="row" data-action="toggle-file" data-id="${f.id}">
+    <span class="fcheck ${f.checked ? 'on' : ''}">${f.checked ? icon('check') : ''}</span>
+    <span class="ricon" style="background:#fff1e0;color:#c77a1a">${icon('book')}</span>
+    <span class="mtext"><strong>${esc(f.name)}</strong><span>${f.type} · ${f.size}</span></span>
+  </button>`).join('') || `<div class="empty small"><strong>没有待导入的文件</strong><span>把 EPUB / TXT 放到设备后重新扫描</span></div>`;
+  return `<div class="bottom-view">
+    ${subheadHTML('导入本地书籍', state.files.length ? `<button class="pillbtn" data-action="import-all-toggle">${allChecked ? '取消全选' : '全选'}</button>` : '')}
+    <div class="list">${rows}</div>
+    <div class="import-foot"><button class="bigbtn" data-action="import-files" ${n ? '' : 'disabled'}>${icon('download')} 导入所选（${n}）</button></div>
+    <div class="hints"><span>${glyph('A')} 勾选</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function replaceBottomHTML() {
+  return `<div class="bottom-view">
+    ${subheadHTML('替换净化', `<button class="pillbtn" data-action="add-rule">${icon('plus')}新建规则</button>`)}
+    <div class="list">${state.rules.map(r => `<div class="row">
+      <span class="ricon" style="background:#e2f6ee;color:#1f9478">${icon('filter')}</span>
+      <span class="mtext"><strong>${esc(r.name)}</strong><span>${esc(r.desc)}</span></span>
+      <button class="switch ${r.enabled ? 'on' : ''}" data-action="toggle-rule" data-id="${r.id}" aria-label="切换"></button>
+    </div>`).join('')}</div>
+    <div class="hints"><span>${glyph('A')} 启用 / 停用</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function backupBottomHTML() {
+  return `<div class="bottom-view">
+    ${subheadHTML('备份与恢复')}
+    <div class="list">
+      <div class="panel">
+        <span class="ricon big" style="background:#e8f0ff;color:#3f7ee8">${icon('cloud')}</span>
+        <span class="mtext"><strong>坚果云 WebDAV</strong><span>已连接 · /legado/backup</span></span>
+        <span class="ok-pill">正常</span>
+      </div>
+      <div class="panel cols">
+        <div><label>上次备份</label><b>${esc(state.backupTime)}</b></div>
+        <div><label>备份大小</label><b>2.4 MB</b></div>
+      </div>
+      <div class="backup-actions">
+        <button class="bigbtn" data-action="backup-now">${icon('cloud')} 立即备份</button>
+        <button class="bigbtn ghost" data-action="restore-backup">${icon('download')} 从备份恢复</button>
+      </div>
+    </div>
+    <div class="hints"><span>${glyph('A')} 执行</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function ttsBottomHTML() {
+  return `<div class="bottom-view">
+    ${subheadHTML('朗读与 TTS')}
+    <div class="list">
+      ${VOICES.map(v => `<button class="row ${state.tts.voice === v ? 'active' : ''}" data-action="set-voice" data-voice="${esc(v)}">
+        <span class="radio"></span>
+        <span class="mtext"><strong>${esc(v)}</strong><span>${v === '系统默认' ? '跟随系统 TTS 引擎' : '在线语音示例'}</span></span>
+      </button>`).join('')}
+      <div class="panel tts-speed">
+        <div class="tts-speed-head"><label>语速</label><b id="ttsSpeedVal">${state.tts.speed.toFixed(1)}x</b></div>
+        <input type="range" min="0.5" max="2" step="0.1" value="${state.tts.speed}" data-tts-speed>
+      </div>
+      <button class="bigbtn" data-action="tts-test">${icon('play')} 试听当前章节</button>
+    </div>
+    <div class="hints"><span>${glyph('A')} 选择</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function storageBottomHTML() {
+  const total = state.cacheMB + 128 + 6.2;
+  const rows = [
+    ['缓存', state.cacheMB.toFixed(0), 'MB', '#ff9f6b'],
+    ['书籍文件', '128', 'MB', '#7f9cff'],
+    ['数据库', '6.2', 'MB', '#7dffb2']
+  ];
+  return `<div class="bottom-view">
+    ${subheadHTML('存储与缓存')}
+    <div class="list">
+      <div class="panel usage-card">
+        <div class="st-top"><span>已用空间</span><b>${total.toFixed(1)} MB</b></div>
+        <div class="st-bar">
+          <i style="width:${(state.cacheMB / total * 100).toFixed(1)}%;background:#ff9f6b"></i>
+          <i style="width:${(128 / total * 100).toFixed(1)}%;background:#7f9cff"></i>
+          <i style="flex:1;background:#7dffb2"></i>
+        </div>
+        <div class="st-legend"><span><i style="background:#ff9f6b"></i>缓存</span><span><i style="background:#7f9cff"></i>书籍</span><span><i style="background:#7dffb2"></i>数据库</span></div>
+      </div>
+      ${rows.map(r => `<div class="row" style="cursor:default">
+        <span class="ricon" style="background:${r[3]}22;color:#3a3d4c">${icon(r[0] === '缓存' ? 'trash' : (r[0] === '数据库' ? 'database' : 'book'))}</span>
+        <span class="mtext"><strong>${r[0]}</strong><span>${r[1]} ${r[2]}</span></span>
+      </div>`).join('')}
+      <button class="bigbtn" data-action="clear-cache">${icon('trash')} 清理缓存（${state.cacheMB} MB）</button>
+    </div>
+    <div class="hints"><span>${glyph('A')} 清理</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+
+/* ============================================================
+   Bottom screen: settings / readerSettings / edit
+   ============================================================ */
+function settingsBottomHTML() {
+  const cfg = state.cfg;
+  const th = THEMES.find(t => t.id === cfg.theme) || THEMES[0];
+  const rows = [
+    { action:'open-reader-settings', icon:'book', title:'阅读界面', sub:`${th.name} · ${cfg.fontSize}px · ${cfg.anim}` },
+    { action:'open-reader-prefs', icon:'sliders', title:'阅读偏好', sub:`自动阅读${state.readerPrefs.autoRead ? '开' : '关'} · 屏幕常亮${state.readerPrefs.keepAwake ? '开' : '关'}` },
+    { action:'open-overlay', overlay:'keymap', icon:'bookmark', title:'按键与手柄', sub:'A / B / X / Y · L1 R1 · Start' },
+    { action:'open-overlay', overlay:'about', icon:'info', title:'关于双屏版', sub:'Legado 双屏交互原型 v0.2' }
+  ];
+  return `<div class="bottom-view">
+    ${navHTML()}
+    <div class="list">${rows.map(r => `<button class="row" data-action="${r.action}" ${r.overlay ? `data-overlay="${r.overlay}"` : ''}>
+      <span class="ricon soft">${icon(r.icon)}</span>
+      <span class="mtext"><strong>${r.title}</strong><span>${esc(r.sub)}</span></span>
+      ${icon('chevronRight')}
+    </button>`).join('')}</div>
+    <div class="hints"><span>${glyph('A')} 进入</span><span>${glyph('B')} 返回</span></div>
+  </div>`;
+}
+function cfgValText(key, v) {
+  if (key === 'fontSize' || key === 'indent' || key === 'marginX' || key === 'marginY') return String(Math.round(v));
+  return Number(v).toFixed(1);
+}
+function readerSettingsHTML() {
+  const cfg = state.cfg;
+  const weights = { light: '细', normal: '中', bold: '粗' };
+  const fonts = { serif: '宋体', sans: '黑体', kai: '楷体' };
+  const row = (key, label, min, max, step) => `<div class="cfg-row">
+    <span class="cfg-label">${label}</span>
+    <button class="step-btn" data-action="step-cfg" data-key="${key}" data-delta="${-step}">−</button>
+    <input type="range" min="${min}" max="${max}" step="${step}" value="${cfg[key]}" data-config="${key}">
+    <button class="step-btn" data-action="step-cfg" data-key="${key}" data-delta="${step}">+</button>
+    <span class="cfg-val" id="${key}Val">${cfgValText(key, cfg[key])}</span>
+  </div>`;
+  const presets = THEMES.map(t => `<button class="preset ${cfg.theme === t.id ? 'active' : ''}" data-action="set-theme" data-val="${t.id}" style="--sw-bg:${t.bg};--sw-ink:${t.ink}"><span>${t.name}</span></button>`).join('');
+  const anims = ['覆盖', '滑动', '仿真', '滚动', '无动画'];
+  const infoCount = [cfg.showStatus, cfg.showHeader, cfg.showChapterTitle, cfg.showFooter].filter(Boolean).length;
+  return `<div class="bottom-view">
+    ${subheadHTML(state.readerSettingsFrom === 'reader' ? '界面' : '阅读设置', `<button class="pillbtn" data-action="reset-reader-settings">恢复默认</button>`)}
+    <div class="settings-body">
+      <div class="style-toolbar">
+        <button class="tool-btn" data-action="open-overlay" data-overlay="fontWeightPicker"><span>中/粗/细</span><em>${weights[cfg.fontWeight] || '中'}</em></button>
+        <button class="tool-btn" data-action="open-overlay" data-overlay="fontPicker"><span>字体</span><em>${fonts[cfg.font] || '宋体'}</em></button>
+        <button class="tool-btn" data-action="open-overlay" data-overlay="indentPicker"><span>缩进</span><em>${cfg.indent} 字</em></button>
+        <button class="tool-btn ${cfg.traditional ? 'on' : ''}" data-action="toggle-traditional"><span>简/繁</span><em>${cfg.traditional ? '繁體' : '简体'}</em></button>
+        <button class="tool-btn" data-action="open-overlay" data-overlay="marginPanel"><span>边距</span><em>${cfg.marginX}/${cfg.marginY}</em></button>
+        <button class="tool-btn" data-action="open-overlay" data-overlay="infoPanel"><span>信息</span><em>${infoCount === 4 ? '全部显示' : infoCount + '/4 显示'}</em></button>
+      </div>
+      <div class="cfg-list">
+        ${row('fontSize', '字号', 14, 34, 1)}
+        ${row('letterSpacing', '字距', 0, 2, 0.1)}
+        ${row('lineSpacing', '行距', 0, 1, 0.1)}
+        ${row('paraSpacing', '段距', 0, 2, 0.1)}
+      </div>
+      <div class="set-sec"><label>翻页动画</label><div class="anim-row">${anims.map(v => `<button class="${cfg.anim === v ? 'active' : ''}" data-action="set-cfg" data-key="anim" data-val="${v}">${v}</button>`).join('')}</div></div>
+      <div class="set-sec">
+        <div class="preset-head"><span>文字颜色和背景 <em>（长按自定义）</em></span><div class="preset-shared">共用布局<button class="switch ${cfg.sharedLayout ? 'on' : ''}" data-action="toggle-cfg" data-key="sharedLayout" aria-label="共用布局"></button></div></div>
+        <div class="preset-row">${presets}</div>
+      </div>
+      <div class="tip-row">${icon('info')}<span>所有修改都在上屏实时预览，返回阅读后立即生效。</span></div>
+    </div>
+  </div>`;
+}
+function editBottomHTML() {
+  const d = state.editDraft || selectedBook();
+  const groups = allGroups();
+  const chips = groups.map(g => `<button class="chip ${d.group === g ? 'active' : ''}" data-action="edit-group" data-group="${esc(g)}">${esc(g)}</button>`).join('');
+  return `<div class="bottom-view">
+    ${subheadHTML('书籍详情')}
+    <div class="edit-body">
+      <div class="edit-top">
+        <div class="edit-thumb">${coverHTML(d)}</div>
+        <div class="edit-fields">
+          <div class="field"><label>书名</label><input data-edit="title" value="${esc(d.title)}" maxlength="60"></div>
+          <div class="field"><label>作者</label><input data-edit="author" value="${esc(d.author)}" maxlength="40"></div>
+        </div>
+      </div>
+      <div class="field"><label>分组</label><div class="chips">${chips}</div></div>
+      <div class="field"><label>简介</label><textarea data-edit="intro" maxlength="300">${esc(d.intro || '')}</textarea></div>
+      <div class="panel edit-progress">
+        <div><label>阅读进度</label><b>${d.started ? `第 ${d.chapterIndex + 1} / ${d.totalChapters} 章 · ${progressPct(d)}%` : '尚未开始'}</b></div>
+        <span class="tagline">${d.started ? `上次阅读 ${esc(d.lastRead)}` : '打开阅读后自动记录'}</span>
+      </div>
+    </div>
+    <div class="edit-foot">
+      <button class="bigbtn ghost" data-action="cancel-edit">取消</button>
+      <button class="bigbtn" data-action="save-edit">${icon('check')} 保存</button>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   Overlays / render
+   ============================================================ */
+function overlayHTML() {
+  if (!state.overlay) return '';
+  if (state.overlay === 'groupPicker') {
+    const groups = allGroups();
+    return `<div class="overlay" data-action="close-overlay"><div class="sheet">
+      <h3>移动到分组</h3>
+      <div class="sheet-opts">${groups.map(g => `<button data-action="pick-group" data-group="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+      <button class="sheet-cancel" data-action="close-overlay-btn">取消</button>
+    </div></div>`;
+  }
+  const cfg = state.cfg;
+  if (state.overlay === 'fontWeightPicker') {
+    const opts = [['light', '细'], ['normal', '中'], ['bold', '粗']];
+    return `<div class="overlay" data-action="close-overlay"><div class="sheet">
+      <h3>字重</h3>
+      <div class="sheet-opts">${opts.map(o => `<button class="${cfg.fontWeight === o[0] ? 'active' : ''}" data-action="set-cfg" data-key="fontWeight" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>
+      <button class="sheet-cancel" data-action="close-overlay-btn">完成</button>
+    </div></div>`;
+  }
+  if (state.overlay === 'fontPicker') {
+    const opts = [['serif', '宋体（衬线）'], ['sans', '黑体（无衬线）'], ['kai', '楷体']];
+    return `<div class="overlay" data-action="close-overlay"><div class="sheet">
+      <h3>字体</h3>
+      <div class="sheet-opts">${opts.map(o => `<button class="${cfg.font === o[0] ? 'active' : ''}" data-action="set-cfg" data-key="font" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>
+      <button class="sheet-cancel" data-action="close-overlay-btn">完成</button>
+    </div></div>`;
+  }
+  if (state.overlay === 'indentPicker') {
+    const opts = [[0, '无缩进'], [1, '1 字'], [2, '2 字'], [4, '4 字']];
+    return `<div class="overlay" data-action="close-overlay"><div class="sheet">
+      <h3>首行缩进</h3>
+      <div class="sheet-opts">${opts.map(o => `<button class="${Number(cfg.indent) === o[0] ? 'active' : ''}" data-action="set-cfg" data-key="indent" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>
+      <button class="sheet-cancel" data-action="close-overlay-btn">完成</button>
+    </div></div>`;
+  }
+  if (state.overlay === 'marginPanel') {
+    return `<div class="overlay" data-action="close-overlay"><div class="sheet">
+      <h3>边距</h3>
+      <div class="cfg-row">
+        <span class="cfg-label">左右边距</span>
+        <button class="step-btn" data-action="step-cfg" data-key="marginX" data-delta="-2">−</button>
+        <input type="range" min="8" max="64" step="2" value="${cfg.marginX}" data-config="marginX">
+        <button class="step-btn" data-action="step-cfg" data-key="marginX" data-delta="2">+</button>
+        <span class="cfg-val" id="marginXVal">${cfgValText('marginX', cfg.marginX)}</span>
+      </div>
+      <div class="cfg-row">
+        <span class="cfg-label">上下边距</span>
+        <button class="step-btn" data-action="step-cfg" data-key="marginY" data-delta="-2">−</button>
+        <input type="range" min="4" max="32" step="2" value="${cfg.marginY}" data-config="marginY">
+        <button class="step-btn" data-action="step-cfg" data-key="marginY" data-delta="2">+</button>
+        <span class="cfg-val" id="marginYVal">${cfgValText('marginY', cfg.marginY)}</span>
+      </div>
+      <button class="sheet-cancel" data-action="close-overlay-btn">完成</button>
+    </div></div>`;
+  }
+  if (state.overlay === 'infoPanel') {
+    const row = (key, label) => `<div class="sheet-info-row"><span>${label}</span><button class="switch ${cfg[key] ? 'on' : ''}" data-action="toggle-cfg" data-key="${key}" aria-label="${label}"></button></div>`;
+    return `<div class="overlay" data-action="close-overlay"><div class="sheet">
+      <h3>信息显示</h3>
+      ${row('showStatus', '状态栏（时间、电量）')}
+      ${row('showHeader', '页眉（书名、章节）')}
+      ${row('showChapterTitle', '章节标题')}
+      ${row('showFooter', '页脚（页码）')}
+      <button class="sheet-cancel" data-action="close-overlay-btn">完成</button>
+    </div></div>`;
+  }
+  if (state.overlay === 'keymap') {
+    return `<div class="overlay" data-action="close-overlay"><div class="sheet">
+      <h3>按键与手柄</h3>
+      <table class="key-table">
+        <tr><td>方向键</td><td>下屏选择 / 翻页 / 换章</td></tr>
+        <tr><td>${glyph('A')} / Enter</td><td>确认、继续阅读、打开目录 / 跳转章节、播放朗读</td></tr>
+        <tr><td>${glyph('B')} / Esc</td><td>返回、退出多选</td></tr>
+        <tr><td>${glyph('X')}</td><td>书籍详情 / 编辑</td></tr>
+        <tr><td>${glyph('Y')}</td><td>进入多选，再按打开分组选择</td></tr>
+        <tr><td>${glyph('L1')} / ${glyph('R1')}</td><td>上一章 / 下一章</td></tr>
+        <tr><td>${glyph('START')}</td><td>当前页面的管理入口</td></tr>
+      </table>
+      <button class="sheet-cancel" data-action="close-overlay-btn">关闭</button>
+    </div></div>`;
+  }
+  if (state.overlay === 'about') {
+    return `<div class="overlay" data-action="close-overlay"><div class="sheet">
+      <h3>关于双屏版</h3>
+      <div class="about-text">
+        <p><b>Legado 双屏版 · 原生双屏交互原型</b></p>
+        <p>上屏负责展示当前选中书籍与阅读内容，下屏负责选择、阅读控制与完整管理，不再需要切回旧版完整界面。</p>
+        <p>本页面是 H5 高保真交互原型，用于确认真机实现前的交互与视觉方向。数据均为演示数据。</p>
+        <p>键位映射：<code>Enter</code> = A，<code>Esc</code> = B，<code>X</code> / <code>Y</code> 对应手柄同名键。</p>
+      </div>
+      <button class="sheet-cancel" data-action="close-overlay-btn">关闭</button>
+    </div></div>`;
+  }
+  return '';
+}
+function renderBottom() {
+  let html = '';
+  switch (state.view) {
+    case 'shelf': html = shelfHTML(); break;
+    case 'reader': html = readerHomeHTML(); break;
+    case 'toc': html = tocBottomHTML(); break;
+    case 'readerTts': html = readerTtsBottomHTML(); break;
+    case 'readerPrefs': html = readerPrefsHTML(); break;
+    case 'manage': html = manageHTML(); break;
+    case 'settings': html = settingsBottomHTML(); break;
+    case 'readerSettings': html = readerSettingsHTML(); break;
+    case 'edit': html = editBottomHTML(); break;
+    case 'groups': html = groupsBottomHTML(); break;
+    case 'sources': html = sourcesBottomHTML(); break;
+    case 'import': html = importBottomHTML(); break;
+    case 'replace': html = replaceBottomHTML(); break;
+    case 'backup': html = backupBottomHTML(); break;
+    case 'tts': html = ttsBottomHTML(); break;
+    case 'storage': html = storageBottomHTML(); break;
+    default: html = shelfHTML();
+  }
+  bottomRoot.innerHTML = html + overlayHTML();
+  if (state.view === 'toc') {
+    requestAnimationFrame(centerToc);
+  }
+}
+function render() {
+  renderTop();
+  renderBottom();
+}
+
+/* ============================================================
+   行为
+   ============================================================ */
+function openReader(id) {
+  const b = getBook(id);
+  if (!b) return;
+  state.view = 'reader';
+  state.readerBookId = id;
+  state.pageIndex = 0;
+  state.tocCursor = b.chapterIndex || 0;
+  state.ttsPlaying = false;
+  state.overlay = null;
+  state.multi = null;
+  if (!b.started) b.started = true;
+  b.lastRead = '刚刚';
+  render();
+}
+function openToc() {
+  const b = readerBook();
+  state.tocCursor = b.chapterIndex || 0;
+  state.view = 'toc';
+  state.overlay = null;
+  render();
+}
+function openEdit(id) {
+  const b = getBook(id || state.selectedId);
+  if (!b) return;
+  state.selectedId = id || state.selectedId;
+  state.editDraft = { ...b };
+  state.view = 'edit';
+  state.overlay = null;
+  state.multi = null;
+  render();
+}
+function goPage(dir) {
+  const b = readerBook();
+  const ch = b.chapterIndex || 0;
+  const total = b.totalChapters;
+  if (dir > 0) {
+    if (state.pageIndex < 1) {
+      state.pageIndex = 1;
+    } else if (ch < total - 1) {
+      b.chapterIndex = ch + 1;
+      state.pageIndex = 0;
+      state.tocCursor = b.chapterIndex;
+    } else {
+      showToast('已经是最后一章');
+      return;
+    }
+  } else {
+    if (state.pageIndex > 0) {
+      state.pageIndex = 0;
+    } else if (ch > 0) {
+      b.chapterIndex = ch - 1;
+      state.pageIndex = 1;
+      state.tocCursor = b.chapterIndex;
+    } else {
+      showToast('已经是第一章');
+      return;
+    }
+  }
+  b.lastRead = '刚刚';
+  render();
+}
+function goChapter(dir) {
+  const b = readerBook();
+  const total = b.totalChapters;
+  const next = (b.chapterIndex || 0) + dir;
+  if (next < 0) { showToast('已经是第一章'); return; }
+  if (next >= total) { showToast('已经是最后一章'); return; }
+  b.chapterIndex = next;
+  state.pageIndex = 0;
+  state.tocCursor = next;
+  b.lastRead = '刚刚';
+  render();
+}
+function jumpToChapter(idx) {
+  const b = readerBook();
+  if (isNaN(idx) || idx < 0 || idx >= b.totalChapters) return;
+  b.chapterIndex = idx;
+  state.pageIndex = 0;
+  state.tocCursor = idx;
+  state.view = 'reader';
+  state.overlay = null;
+  b.lastRead = '刚刚';
+  render();
+}
+function goBack() {
+  if (state.overlay) { state.overlay = null; render(); return; }
+  if (state.multi !== null) { state.multi = null; render(); return; }
+  switch (state.view) {
+    case 'shelf':
+      showToast('已经在书架首页');
+      return;
+    case 'reader':
+      state.ttsPlaying = false;
+      state.view = 'shelf';
+      state.readerBookId = null;
+      render();
+      return;
+    case 'toc':
+      state.view = 'reader';
+      render();
+      return;
+    case 'readerTts':
+      state.view = 'reader';
+      render();
+      return;
+    case 'readerSettings':
+      state.view = state.readerSettingsFrom === 'reader' ? 'reader' : 'settings';
+      state.readerSettingsFrom = null;
+      render();
+      return;
+    case 'readerPrefs':
+      state.view = state.readerPrefsFrom === 'reader' ? 'reader' : 'settings';
+      state.readerPrefsFrom = null;
+      render();
+      return;
+    case 'edit':
+      state.editDraft = null;
+      state.view = 'shelf';
+      ensureSelection();
+      render();
+      return;
+    case 'manage':
+    case 'settings':
+      state.view = 'shelf';
+      render();
+      return;
+    default:
+      if (MODULE_INFO[state.view]) {
+        state.view = 'manage';
+        render();
+        return;
+      }
+      state.view = 'shelf';
+      render();
+  }
+}
+function refreshShelfGrid() {
+  const area = document.getElementById('gridArea');
+  if (!area) return;
+  ensureSelection();
+  const vis = visibleBooks();
+  const sel = vis.find(b => b.id === state.selectedId) || vis[0] || null;
+  area.innerHTML = gridInnerHTML(vis, sel);
+  renderTop();
+}
+function doImport() {
+  const chosen = state.files.filter(f => f.checked);
+  if (!chosen.length) return;
+  let firstId = null;
+  chosen.forEach((f, idx) => {
+    const p = PALETTES[(BOOKS.length + idx) % PALETTES.length];
+    const id = 'imported-' + Date.now() + '-' + idx;
+    BOOKS.push({
+      id, title: f.title, author: '未知作者', group: '未分组', c1: p.c1, c2: p.c2, c3: p.c3, accent: p.accent,
+      chapterIndex: 0, totalChapters: f.chapters || 30, readTimeMin: 0, lastRead: '未开始', started: false,
+      intro: '本地导入的书籍（原型演示）。', seed: (BOOKS.length + idx) * 3
+    });
+    if (!firstId) firstId = id;
+  });
+  state.files = state.files.filter(f => !f.checked);
+  state.selectedId = firstId;
+  state.groupFilter = '全部';
+  state.query = '';
+  state.searchOpen = false;
+  state.view = 'shelf';
+  ensureSelection();
+  render();
+  showToast(`已导入 ${chosen.length} 本并加入书架`);
+}
+function handleClick(e) {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const action = el.dataset.action;
+  const id = el.dataset.id;
+  if (action === 'close-overlay') {
+    if (e.target.closest('.sheet')) return;
+    state.overlay = null;
+    render();
+    return;
+  }
+  if (action === 'close-overlay-btn') {
+    state.overlay = null;
+    render();
+    return;
+  }
+  switch (action) {
+    case 'tab': {
+      const view = el.dataset.tab;
+      state.view = view;
+      state.overlay = null;
+      state.multi = null;
+      state.searchOpen = false;
+      state.query = '';
+      if (view === 'shelf') ensureSelection();
+      render();
+      break;
+    }
+    case 'filter-group': {
+      state.groupFilter = el.dataset.group;
+      state.multi = null;
+      state.searchOpen = false;
+      state.query = '';
+      ensureSelection();
+      render();
+      break;
+    }
+    case 'toggle-search': {
+      state.searchOpen = !state.searchOpen;
+      state.query = '';
+      ensureSelection();
+      render();
+      if (state.searchOpen) {
+        const inp = document.getElementById('searchInput');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      }
+      break;
+    }
+    case 'clear-filter': {
+      state.query = '';
+      state.groupFilter = '全部';
+      state.searchOpen = false;
+      ensureSelection();
+      render();
+      break;
+    }
+    case 'book-click': {
+      if (state.view !== 'shelf') break;
+      if (state.multi !== null) {
+        if (state.multi.has(id)) state.multi.delete(id);
+        else state.multi.add(id);
+        render();
+      } else if (state.selectedId === id) {
+        openReader(id);
+      } else {
+        state.selectedId = id;
+        render();
+      }
+      break;
+    }
+    case 'open-edit':
+      openEdit(id);
+      break;
+    case 'enter-multi':
+      state.multi = new Set();
+      state.overlay = null;
+      render();
+      break;
+    case 'multi-exit':
+      state.multi = null;
+      state.overlay = null;
+      render();
+      break;
+    case 'multi-select-all': {
+      if (state.multi === null) break;
+      const vis = visibleBooks();
+      const all = vis.length && vis.every(b => state.multi.has(b.id));
+      if (all) state.multi.clear();
+      else vis.forEach(b => state.multi.add(b.id));
+      render();
+      break;
+    }
+    case 'multi-delete': {
+      if (!state.multi || !state.multi.size) { showToast('先选择要移除的书籍'); break; }
+      if (state.multi.size >= BOOKS.length) { showToast('至少保留一本书'); break; }
+      const n = state.multi.size;
+      state.multi.forEach(bid => {
+        const i = BOOKS.findIndex(b => b.id === bid);
+        if (i >= 0) BOOKS.splice(i, 1);
+      });
+      state.multi = null;
+      ensureSelection();
+      render();
+      showToast(`已从书架移除 ${n} 本`);
+      break;
+    }
+    case 'pick-group': {
+      if (!state.multi) break;
+      const group = el.dataset.group;
+      state.multi.forEach(bid => { const b = getBook(bid); if (b) b.group = group; });
+      state.multi = null;
+      state.overlay = null;
+      ensureSelection();
+      render();
+      showToast(`已移动到「${group}」`);
+      break;
+    }
+    case 'open-overlay':
+      state.overlay = el.dataset.overlay;
+      render();
+      break;
+    case 'open-reader-settings':
+      state.readerSettingsFrom = state.view === 'reader' ? 'reader' : 'settings';
+      state.view = 'readerSettings';
+      state.overlay = null;
+      render();
+      break;
+    case 'open-toc':
+      openToc();
+      break;
+    case 'open-reader-tts':
+      state.view = 'readerTts';
+      state.overlay = null;
+      render();
+      break;
+    case 'open-reader-prefs':
+      state.readerPrefsFrom = state.view === 'reader' ? 'reader' : 'settings';
+      state.view = 'readerPrefs';
+      state.overlay = null;
+      render();
+      break;
+    case 'toggle-tts':
+      state.ttsPlaying = !state.ttsPlaying;
+      render();
+      showToast(state.ttsPlaying ? '开始朗读当前章节' : '已暂停朗读');
+      break;
+    case 'set-tts-timer':
+      state.ttsTimer = el.dataset.val;
+      render();
+      showToast(state.ttsTimer === '关闭' ? '已关闭定时朗读' : `定时关闭：${state.ttsTimer}`);
+      break;
+    case 'toggle-pref': {
+      const key = el.dataset.key;
+      if (!(key in state.readerPrefs)) break;
+      state.readerPrefs[key] = !state.readerPrefs[key];
+      render();
+      break;
+    }
+    case 'reset-reader-prefs':
+      state.readerPrefs = { autoRead: false, volumeTurn: false, keepAwake: true };
+      render();
+      showToast('已恢复默认阅读偏好');
+      break;
+    case 'toggle-traditional':
+      state.cfg.traditional = !state.cfg.traditional;
+      render();
+      break;
+    case 'toggle-cfg': {
+      const key = el.dataset.key;
+      if (!(key in state.cfg)) break;
+      state.cfg[key] = !state.cfg[key];
+      render();
+      break;
+    }
+    case 'step-cfg': {
+      const key = el.dataset.key;
+      const delta = parseFloat(el.dataset.delta);
+      const ranges = {
+        fontSize: [14, 34, 1], letterSpacing: [0, 2, 0.1], lineSpacing: [0, 1, 0.1],
+        paraSpacing: [0, 2, 0.1], marginX: [8, 64, 2], marginY: [4, 32, 2]
+      };
+      const r = ranges[key];
+      if (!r || isNaN(delta)) break;
+      const next = Math.min(r[1], Math.max(r[0], Number(state.cfg[key]) + delta));
+      state.cfg[key] = (key === 'fontSize' || key === 'marginX' || key === 'marginY')
+        ? Math.round(next) : Math.round(next * 10) / 10;
+      render();
+      break;
+    }
+    case 'reset-reader-settings':
+      state.cfg = { ...DEFAULT_CFG };
+      render();
+      showToast('已恢复默认阅读设置');
+      break;
+    case 'set-theme':
+      state.cfg.theme = el.dataset.val;
+      render();
+      break;
+    case 'set-cfg': {
+      const key = el.dataset.key;
+      let val = el.dataset.val;
+      if (key === 'indent') val = Number(val);
+      state.cfg[key] = val;
+      render();
+      break;
+    }
+    case 'jump-chapter': {
+      const idx = parseInt(el.dataset.idx, 10);
+      if (isNaN(idx)) break;
+      jumpToChapter(idx);
+      break;
+    }
+    case 'page-prev': goPage(-1); break;
+    case 'page-next': goPage(1); break;
+    case 'chapter-prev': goChapter(-1); break;
+    case 'chapter-next': goChapter(1); break;
+    case 'back': goBack(); break;
+    case 'open-module': {
+      const mid = el.dataset.id;
+      if (!MODULE_INFO[mid]) break;
+      state.view = mid;
+      state.overlay = null;
+      if (mid === 'groups' && !state.moduleGroup) state.moduleGroup = allGroups()[0] || '未分组';
+      render();
+      break;
+    }
+    case 'pick-module-group':
+      state.moduleGroup = el.dataset.group;
+      render();
+      break;
+    case 'add-group': {
+      let name = '新分组';
+      let n = 2;
+      while (allGroups().includes(name)) { name = '新分组' + n; n++; }
+      state.customGroups.push(name);
+      state.moduleGroup = name;
+      render();
+      showToast(`已新建分组「${name}」`);
+      break;
+    }
+    case 'toggle-source': {
+      const s = state.sources.find(x => x.id === id);
+      if (s) s.enabled = !s.enabled;
+      render();
+      break;
+    }
+    case 'add-source':
+      showToast('原型演示：书源导入放到后续版本');
+      break;
+    case 'toggle-rule': {
+      const r = state.rules.find(x => x.id === id);
+      if (r) r.enabled = !r.enabled;
+      render();
+      break;
+    }
+    case 'add-rule':
+      showToast('原型演示：新建规则放到后续版本');
+      break;
+    case 'toggle-file': {
+      const f = state.files.find(x => x.id === id);
+      if (f) f.checked = !f.checked;
+      render();
+      break;
+    }
+    case 'import-all-toggle': {
+      const all = state.files.length && state.files.every(f => f.checked);
+      state.files.forEach(f => { f.checked = !all; });
+      render();
+      break;
+    }
+    case 'import-files':
+      doImport();
+      break;
+    case 'backup-now':
+      state.backupTime = '刚刚';
+      render();
+      showToast('已备份到坚果云 WebDAV');
+      break;
+    case 'restore-backup':
+      showToast('已从备份恢复（原型演示）');
+      break;
+    case 'clear-cache':
+      if (state.cacheMB === 0) { showToast('缓存已经很干净了'); break; }
+      state.cacheMB = 0;
+      render();
+      showToast('缓存已清理');
+      break;
+    case 'set-voice':
+      state.tts.voice = el.dataset.voice;
+      render();
+      break;
+    case 'tts-test': {
+      const b = selectedBook();
+      showToast(`正在朗读：${chapterTitle(b, b.chapterIndex || 0, state.cfg.traditional)}`);
+      break;
+    }
+    case 'edit-group':
+      if (state.editDraft) {
+        state.editDraft.group = el.dataset.group;
+        render();
+      }
+      break;
+    case 'save-edit': {
+      if (!state.editDraft) break;
+      const b = getBook(state.editDraft.id);
+      if (!b) break;
+      b.title = (state.editDraft.title || '').trim() || '未命名';
+      b.author = (state.editDraft.author || '').trim() || '未知作者';
+      b.group = state.editDraft.group || '未分组';
+      b.intro = state.editDraft.intro || '';
+      state.editDraft = null;
+      state.view = 'shelf';
+      state.searchOpen = false;
+      state.query = '';
+      state.groupFilter = '全部';
+      ensureSelection();
+      render();
+      showToast('书籍信息已保存');
+      break;
+    }
+    case 'cancel-edit':
+      state.editDraft = null;
+      state.view = 'shelf';
+      render();
+      break;
+    default:
+      break;
+  }
+}
+function handleInput(e) {
+  const t = e.target;
+  if (!t || !t.matches) return;
+  if (t.id === 'searchInput') {
+    state.query = t.value;
+    refreshShelfGrid();
+    return;
+  }
+  if (t.matches('[data-config]')) {
+    const key = t.dataset.config;
+    const val = parseFloat(t.value);
+    state.cfg[key] = val;
+    const label = document.getElementById(key + 'Val');
+    if (label) label.textContent = cfgValText(key, val);
+    renderTop();
+    return;
+  }
+  if (t.matches('[data-tts-speed]')) {
+    state.tts.speed = parseFloat(t.value);
+    const el = document.getElementById('ttsSpeedVal');
+    if (el) el.textContent = state.tts.speed.toFixed(1) + 'x';
+    renderTop();
+    return;
+  }
+  if (t.matches('[data-edit]')) {
+    if (!state.editDraft) return;
+    state.editDraft[t.dataset.edit] = t.value;
+    renderTop();
+    return;
+  }
+}
+function handleKey(e) {
+  const t = e.target;
+  const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
+  if (typing) {
+    if (e.key === 'Escape') t.blur();
+    return;
+  }
+  if (state.overlay) {
+    if (e.key === 'Escape' || e.key === 'Backspace') {
+      e.preventDefault();
+      state.overlay = null;
+      render();
+    }
+    return;
+  }
+  const key = e.key;
+  if (key === 'Escape' || key === 'Backspace') {
+    e.preventDefault();
+    goBack();
+    return;
+  }
+  const k = key.toLowerCase();
+  if (k === 'x' && state.view === 'shelf') {
+    e.preventDefault();
+    if (state.multi !== null) { state.multi = null; render(); }
+    else openEdit(state.selectedId);
+    return;
+  }
+  if (k === 'y' && state.view === 'shelf') {
+    e.preventDefault();
+    if (state.multi === null) {
+      state.multi = new Set();
+    } else {
+      state.overlay = 'groupPicker';
+    }
+    render();
+    return;
+  }
+  if (key === 'Enter') {
+    e.preventDefault();
+    if (state.view === 'shelf') {
+      if (state.multi !== null) {
+        const vis = visibleBooks();
+        const sel = vis.find(b => b.id === state.selectedId) || vis[0];
+        if (sel) {
+          if (state.multi.has(sel.id)) state.multi.delete(sel.id); else state.multi.add(sel.id);
+          render();
+        }
+      } else {
+        const b = visibleShelfBook();
+        if (b) openReader(b.id);
+      }
+    } else if (state.view === 'reader') {
+      openToc();
+    } else if (state.view === 'toc') {
+      const b = readerBook();
+      jumpToChapter(state.tocCursor == null ? b.chapterIndex : state.tocCursor);
+    } else if (state.view === 'readerTts') {
+      state.ttsPlaying = !state.ttsPlaying;
+      render();
+      showToast(state.ttsPlaying ? '开始朗读当前章节' : '已暂停朗读');
+    }
+    return;
+  }
+  if (state.view === 'shelf' && state.multi === null) {
+    const dirs = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+    if (dirs.includes(key)) {
+      const vis = visibleBooks();
+      if (!vis.length) return;
+      e.preventDefault();
+      let idx = vis.findIndex(b => b.id === state.selectedId);
+      if (idx < 0) idx = 0;
+      if (key === 'ArrowRight') idx++;
+      else if (key === 'ArrowLeft') idx--;
+      else if (key === 'ArrowDown') idx += 6;
+      else idx -= 6;
+      if (idx < 0 || idx >= vis.length) return;
+      state.selectedId = vis[idx].id;
+      render();
+      const area = document.getElementById('gridArea');
+      if (area) {
+        const el = area.querySelector('.book.sel');
+        if (el) {
+          const top = el.offsetTop;
+          const bottom = top + el.offsetHeight;
+          if (top < area.scrollTop) area.scrollTop = top - 12;
+          else if (bottom > area.scrollTop + area.clientHeight) area.scrollTop = bottom - area.clientHeight + 12;
+        }
+      }
+    }
+    return;
+  }
+  if (state.view === 'reader') {
+    if (key === 'ArrowLeft') { e.preventDefault(); goPage(-1); }
+    else if (key === 'ArrowRight') { e.preventDefault(); goPage(1); }
+    else if (key === 'ArrowUp') { e.preventDefault(); goChapter(-1); }
+    else if (key === 'ArrowDown') { e.preventDefault(); goChapter(1); }
+    return;
+  }
+  if (state.view === 'toc') {
+    if (key === 'ArrowUp' || key === 'ArrowDown') {
+      e.preventDefault();
+      const b = readerBook();
+      const cur = state.tocCursor == null ? (b.chapterIndex || 0) : state.tocCursor;
+      const next = key === 'ArrowUp' ? cur - 1 : cur + 1;
+      if (next < 0 || next >= b.totalChapters) return;
+      state.tocCursor = next;
+      render();
+    }
+  }
+}
+
+/* ============================================================
+   启动 / 缩放
+   ============================================================ */
+bottomRoot.addEventListener('click', handleClick);
+bottomRoot.addEventListener('input', handleInput);
+window.addEventListener('keydown', handleKey);
+
+function fitScreens() {
+  document.querySelectorAll('.screen-wrap').forEach(wrap => {
+    const s = wrap.clientWidth / 960;
+    const screen = wrap.querySelector('.screen');
+    if (screen) screen.style.transform = `scale(${s})`;
+  });
+}
+window.addEventListener('resize', fitScreens);
+
+ensureSelection();
+render();
+fitScreens();
+requestAnimationFrame(fitScreens);
+</script>
+</body>
+</html>
