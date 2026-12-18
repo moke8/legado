@@ -8,8 +8,10 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -30,6 +32,7 @@ import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.model.CacheBook
 import io.legado.app.model.ReadBook
+import io.legado.app.ui.dual.DualScreenHelper
 import io.legado.app.ui.book.read.config.BgTextConfigDialog
 import io.legado.app.ui.book.read.config.ClickActionConfigDialog
 import io.legado.app.ui.book.read.config.PaddingConfigDialog
@@ -84,6 +87,9 @@ abstract class BaseReadBookActivity :
         setOrientation()
         upLayoutInDisplayCutoutMode()
         super.onCreate(savedInstanceState)
+        if (DualScreenHelper.isSupportedDevice()) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+        }
         binding.navigationBar.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.updateLayoutParams {
@@ -163,21 +169,26 @@ abstract class BaseReadBookActivity :
         toolBarHide: Boolean = true,
         useBgMeanColor: Boolean = false
     ) {
+        val forceImmersive = DualScreenHelper.isSupportedDevice()
+        val hideNavigation = forceImmersive || (toolBarHide && ReadBookConfig.hideNavigationBar)
+        val hideStatus = forceImmersive || (toolBarHide && ReadBookConfig.hideStatusBar)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.insetsController?.run {
-                if (toolBarHide && ReadBookConfig.hideNavigationBar) {
+                if (hideNavigation) {
                     hide(WindowInsets.Type.navigationBars())
                 } else {
                     show(WindowInsets.Type.navigationBars())
                 }
-                if (toolBarHide && ReadBookConfig.hideStatusBar) {
+                if (hideStatus) {
                     hide(WindowInsets.Type.statusBars())
                 } else {
                     show(WindowInsets.Type.statusBars())
                 }
+                systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
         }
-        upSystemUiVisibilityO(isInMultiWindow, toolBarHide)
+        upSystemUiVisibilityO(isInMultiWindow, toolBarHide, forceImmersive)
         if (toolBarHide) {
             setLightStatusBar(ReadBookConfig.durConfig.curStatusIconDark())
         } else {
@@ -197,7 +208,8 @@ abstract class BaseReadBookActivity :
     @Suppress("DEPRECATION")
     private fun upSystemUiVisibilityO(
         isInMultiWindow: Boolean,
-        toolBarHide: Boolean = true
+        toolBarHide: Boolean = true,
+        forceImmersive: Boolean = false
     ) {
         var flag = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 or View.SYSTEM_UI_FLAG_IMMERSIVE
@@ -205,13 +217,13 @@ abstract class BaseReadBookActivity :
         if (!isInMultiWindow) {
             flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         }
-        if (ReadBookConfig.hideNavigationBar) {
+        if (ReadBookConfig.hideNavigationBar || forceImmersive) {
             flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            if (toolBarHide) {
+            if (toolBarHide || forceImmersive) {
                 flag = flag or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             }
         }
-        if (ReadBookConfig.hideStatusBar && toolBarHide) {
+        if ((ReadBookConfig.hideStatusBar && toolBarHide) || forceImmersive) {
             flag = flag or View.SYSTEM_UI_FLAG_FULLSCREEN
         }
         window.decorView.systemUiVisibility = flag

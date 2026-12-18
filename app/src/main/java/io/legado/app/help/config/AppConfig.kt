@@ -153,7 +153,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefBoolean(PreferKey.transparentStatusBar, true)
 
     val immNavigationBar: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.immNavigationBar, true)
+        get() = true
 
     val screenOrientation: String?
         get() = appCtx.getPrefString(PreferKey.screenOrientation)

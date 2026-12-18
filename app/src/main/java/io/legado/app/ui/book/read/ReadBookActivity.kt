@@ -1,10 +1,13 @@
 package io.legado.app.ui.book.read
 
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -67,6 +70,7 @@ import io.legado.app.model.localBook.MobiFile
 import io.legado.app.receiver.NetworkChangedListener
 import io.legado.app.receiver.TimeBatteryReceiver
 import io.legado.app.service.BaseReadAloudService
+import io.legado.app.service.DualMusicNotificationListenerService
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
@@ -76,10 +80,13 @@ import io.legado.app.ui.book.read.config.AutoReadDialog
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_COLOR
 import io.legado.app.ui.book.read.config.MoreConfigDialog
+import io.legado.app.ui.book.read.config.ReadAloudConfigDialog
 import io.legado.app.ui.book.read.config.ReadAloudDialog
 import io.legado.app.ui.book.read.config.ReadStyleDialog
+import io.legado.app.ui.book.read.config.TipConfigDialog
 import io.legado.app.ui.book.read.config.TipConfigDialog.Companion.TIP_COLOR
 import io.legado.app.ui.book.read.config.TipConfigDialog.Companion.TIP_DIVIDER_COLOR
+import io.legado.app.ui.font.FontSelectDialog
 import io.legado.app.ui.book.read.page.ContentTextView
 import io.legado.app.ui.book.read.page.ReadView
 import io.legado.app.ui.book.read.page.entities.PageDirection
@@ -94,6 +101,7 @@ import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.dict.DictDialog
 import io.legado.app.ui.dual.DualReaderPresentation
+import io.legado.app.ui.dual.DualShelfPresentation
 import io.legado.app.ui.dual.DualScreenHelper
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
@@ -154,6 +162,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     ChangeChapterSourceDialog.CallBack,
     ReadBook.CallBack,
     AutoReadDialog.CallBack,
+    FontSelectDialog.CallBack,
     TxtTocRuleDialog.CallBack,
     ColorPickerDialogListener,
     LayoutProgressListener {
@@ -260,12 +269,17 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     // 双屏：阅读时下屏的章节/控制面板
     private var dualReaderPresentation: DualReaderPresentation? = null
+    private var dualConfigShelf: DualShelfPresentation? = null
+    private var dualConfigActive = false
+    private val dualConfigHost by lazy { ReaderShelfHost(this) }
     private var dualChaptersJob: Job? = null
     private var dualChaptersBookUrl: String? = null
     private var dualPanelResumed = false
     private var dualTargetBookUrl: String? = null
     private var dualChaptersExpected = -1
     private var dualChaptersRequest = 0
+    private var dualReadTimeJob: Job? = null
+    private var dualReadTimeBookUrl: String? = null
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
@@ -358,8 +372,97 @@ class ReadBookActivity : BaseReadBookActivity(),
                             onBackPressedDispatcher.onBackPressed()
                         }
 
+                        override fun isUpperConfigActive(): Boolean = dualConfigActive
+
+                        override fun handleUpperConfigKey(event: KeyEvent): Boolean =
+                            handleDualConfigKey(event)
+
+                        override fun onOpenTtsTimer() {
+                            openDualTtsTimer()
+                        }
+
+                        override fun onOpenStyleMenu() {
+                            openDualReaderStyleMenu()
+                        }
+
                         override fun onShowMenu() {
                             if (!isShowingSearchResult) showMenuBar()
+                        }
+
+                        override fun onToggleReadAloud() {
+                            if (canControl()) this@ReadBookActivity.onClickReadAloud()
+                        }
+
+                        override fun onPrevSentence() {
+                            ReadAloud.prevParagraph(this@ReadBookActivity)
+                        }
+
+                        override fun onNextSentence() {
+                            ReadAloud.nextParagraph(this@ReadBookActivity)
+                        }
+
+                        override fun onStopReadAloud() {
+                            ReadAloud.stop(this@ReadBookActivity)
+                        }
+
+                        override fun onSetReadAloudTimer(minute: Int) {
+                            ReadAloud.setTimer(this@ReadBookActivity, minute)
+                        }
+
+                        override fun onReadAloudSpeedChanged() {
+                            ReadAloud.upTtsSpeechRate(this@ReadBookActivity)
+                        }
+
+                        override fun onOpenReadAloudConfig() {
+                            openDualConfig("tts")
+                        }
+
+                        override fun onOpenFontSelect() {
+                            openDualConfig("font_select")
+                        }
+
+                        override fun onOpenPaddingConfig() {
+                            openDualConfig("padding")
+                        }
+
+                        override fun onOpenBgTextConfig() {
+                            openDualConfig("appearance")
+                        }
+
+                        override fun onOpenTipConfig() {
+                            openDualConfig("tip")
+                        }
+
+                        override fun onOpenMoreSettings() {
+                            openDualConfig("reader_more")
+                        }
+
+                        override fun onPageAnimChanged() {
+                            this@ReadBookActivity.upPageAnim()
+                            ReadBook.loadContent(false)
+                        }
+
+                        override fun onAutoPageToggle() {
+                            if (this@ReadBookActivity.isDualAutoPage()) {
+                                this@ReadBookActivity.autoPageStop()
+                            } else {
+                                this@ReadBookActivity.autoPage()
+                            }
+                        }
+
+                        override fun isAutoPageEnabled(): Boolean =
+                            this@ReadBookActivity.isDualAutoPage()
+
+                        override fun onRequestReadTime() {
+                            val currentBook = ReadBook.book ?: return
+                            val panel = this@ReadBookActivity.dualReaderPresentation ?: return
+                            if (panel.bookUrl != currentBook.bookUrl) return
+                            this@ReadBookActivity.dualReadTimeBookUrl = currentBook.bookUrl
+                            this@ReadBookActivity.loadDualReadTime(currentBook, panel)
+                        }
+
+                        override fun onOpenNotificationAccess() {
+                            this@ReadBookActivity.openDualNotificationAccess()
                         }
                     }
                 )
@@ -396,10 +499,33 @@ class ReadBookActivity : BaseReadBookActivity(),
             ReadBook.curTextChapter?.title ?: book.durChapterTitle,
             ReadBook.chapterSize
         )
+        if (dualReadTimeBookUrl != book.bookUrl) {
+            dualReadTimeBookUrl = book.bookUrl
+            loadDualReadTime(book, current)
+        }
         if (dualChaptersBookUrl != book.bookUrl ||
             (dualChaptersJob?.isActive != true && dualChaptersExpected != ReadBook.chapterSize)
         ) {
             loadDualChapters(book, current)
+        }
+    }
+
+    private fun loadDualReadTime(book: Book, presentation: DualReaderPresentation) {
+        dualReadTimeJob?.cancel()
+        dualReadTimeJob = lifecycleScope.launch {
+            val time = withContext(IO) {
+                try {
+                    appDb.readRecordDao.getReadTime(book.name) ?: 0L
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.put("读取下屏阅读时长失败", e)
+                    0L
+                }
+            }
+            if (dualReaderPresentation === presentation && presentation.isShowing) {
+                presentation.updateReadTime(time)
+            }
         }
     }
 
@@ -434,6 +560,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         dualChaptersJob = null
         dualChaptersBookUrl = null
         dualChaptersExpected = -1
+        dualReadTimeJob?.cancel()
+        dualReadTimeJob = null
+        dualReadTimeBookUrl = null
         val presentation = dualReaderPresentation ?: return
         dualReaderPresentation = null
         try {
@@ -515,9 +644,11 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         dualPanelResumed = true
         showDualReaderPanel()
+        dualReaderPresentation?.upMusicState()
     }
 
     override fun onPause() {
+        closeDualConfig()
         dualPanelResumed = false
         dismissDualReaderPanel()
         super.onPause()
@@ -799,6 +930,89 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 双屏：上屏收到的方向键/A/L1/R1/Start 等交给下屏目录面板。
      * 用户配置为翻页键的按键仍优先走原有翻页逻辑；菜单/搜索/选字时不转发。
      */
+    fun isDualConfigActive(): Boolean = dualConfigActive
+
+    fun handleDualConfigKey(event: KeyEvent): Boolean {
+        if (!dualConfigActive) return false
+        return dualConfigShelf?.handleKey(event) ?: false
+    }
+
+    fun closeDualConfig() {
+        dualConfigActive = false
+        binding.flSecondary.visibility = View.GONE
+    }
+
+    private fun ensureDualConfigShelf(): DualShelfPresentation? {
+        dualConfigShelf?.let { return it }
+        @Suppress("DEPRECATION")
+        val display = windowManager.defaultDisplay
+        return try {
+            val created = DualShelfPresentation(dualConfigHost, display, embeddedUpper = true)
+            val root = created.takeEmbeddedRoot()
+            binding.flSecondary.addView(root)
+            dualConfigShelf = created
+            created
+        } catch (e: Exception) {
+            AppLog.put("创建阅读上屏配置页失败", e)
+            toastOnUi("${e.javaClass.simpleName}: ${e.localizedMessage ?: ""}")
+            null
+        }
+    }
+
+    private fun openDualConfig(pageKey: String) {
+        val config = ensureDualConfigShelf() ?: return
+        if (!config.openEmbeddedPage(pageKey)) return
+        dualConfigActive = true
+        binding.flSecondary.visibility = View.VISIBLE
+        binding.flSecondary.bringToFront()
+    }
+
+    private fun openDualChoice(title: String, labels: List<String>, onPick: (Int) -> Unit) {
+        val config = ensureDualConfigShelf() ?: return
+        config.openEmbeddedChoice(title, labels = labels) { index ->
+            closeDualConfig()
+            onPick(index)
+        }
+        dualConfigActive = true
+        binding.flSecondary.visibility = View.VISIBLE
+        binding.flSecondary.bringToFront()
+    }
+
+    private fun openDualTtsTimer() {
+        val times = intArrayOf(0, 5, 10, 15, 30, 60, 90, 180)
+        val labels = times.map { getString(R.string.timer_m, it) }
+        openDualChoice(getString(R.string.set_timer), labels) { index ->
+            val minute = times.getOrNull(index) ?: return@openDualChoice
+            ReadAloud.setTimer(this, minute)
+            dualReaderPresentation?.upTtsState()
+        }
+    }
+
+    private fun openDualReaderStyleMenu() {
+        openDualChoice(
+            getString(R.string.dual_reader_style_title),
+            listOf(getString(R.string.edit), getString(R.string.dual_reset_default))
+        ) { index ->
+            when (index) {
+                0 -> openDualConfig("appearance")
+                1 -> resetDualReaderStyle()
+            }
+        }
+    }
+
+    private fun resetDualReaderStyle() {
+        val index = ReadBookConfig.styleSelect
+        val old = ReadBookConfig.configList.getOrNull(index)
+        if (index in ReadBookConfig.configList.indices) {
+            ReadBookConfig.configList[index] = ReadBookConfig.Config(
+                name = old?.name.orEmpty()
+            )
+        }
+        ReadBookConfig.save()
+        postEvent(EventBus.UP_CONFIG, arrayListOf(1, 2, 5, 8))
+        dualReaderPresentation?.upStyleState()
+    }
+
     private fun handleDualPanelKey(event: KeyEvent): Boolean {
         if (!dualPanelResumed) return false
         val panel = dualReaderPresentation ?: return false
@@ -827,10 +1041,46 @@ class ReadBookActivity : BaseReadBookActivity(),
         return false
     }
 
+    fun isDualAutoPage(): Boolean = binding.readView.isAutoPage
+
+    private fun openDualNotificationAccess() {
+        val component = ComponentName(this, DualMusicNotificationListenerService::class.java)
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(
+                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    component.flattenToString()
+                )
+        } else {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        }
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            AppLog.put("打开通知使用权设置失败", e)
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (e2: Exception) {
+                AppLog.put("打开通知使用权设置失败", e2)
+            }
+        }
+    }
+
+    override val curFontPath: String
+        get() = ReadBookConfig.textFont
+
+    override fun selectFont(path: String) {
+        if (path != ReadBookConfig.textFont || path.isEmpty()) {
+            ReadBookConfig.textFont = path
+            postEvent(EventBus.UP_CONFIG, arrayListOf(2, 5))
+        }
+    }
+
     /**
      * 按键拦截,显示菜单
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (dualConfigActive) return handleDualConfigKey(event)
         if (handleDualPanelKey(event)) return true
         val keyCode = event.keyCode
         val action = event.action
@@ -1810,6 +2060,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onDestroy() {
+        closeDualConfig()
         dismissDualReaderPanel()
         super.onDestroy()
         tts?.clearTts()
@@ -1852,6 +2103,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                     12 -> upPageAnim()
                 }
             }
+            dualReaderPresentation?.upStyleState()
         }
         observeEvent<Int>(EventBus.ALOUD_STATE) {
             if (it == Status.STOP || it == Status.PAUSE) {
@@ -1863,6 +2115,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                     }
                 }
             }
+            dualReaderPresentation?.upTtsState()
         }
         observeEventSticky<Int>(EventBus.TTS_PROGRESS) { chapterStart ->
             lifecycleScope.launch(IO) {

@@ -24,6 +24,7 @@ import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextPage
 import io.legado.app.ui.book.read.page.entities.TextPos
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
+import io.legado.app.ui.dual.DualScreenHelper
 import io.legado.app.ui.widget.BatteryView
 import io.legado.app.utils.activity
 import io.legado.app.utils.applyNavigationBarPadding
@@ -161,15 +162,17 @@ class PageView(context: Context) : FrameLayout(context) {
         tvFooterLeft.tag = null
         tvFooterMiddle.tag = null
         tvFooterRight.tag = null
-        llHeader.isGone = when (ReadTipConfig.headerMode) {
+        // 双屏下上屏保持沉浸，系统时间/电量等信息由状态栏和页眉都不再显示。
+        llHeader.isGone = DualScreenHelper.isSupportedDevice() || (when (ReadTipConfig.headerMode) {
             1 -> false
             2 -> true
             else -> !ReadBookConfig.hideStatusBar
-        }
-        llFooter.isGone = when (ReadTipConfig.footerMode) {
+        })
+        // 双屏阅读时下屏已显示书名和进度，上屏不再重复显示页脚。
+        llFooter.isGone = DualScreenHelper.isSupportedDevice() || (when (ReadTipConfig.footerMode) {
             1 -> true
             else -> false
-        }
+        })
         ReadTipConfig.apply {
             tvHeaderLeft.isGone = tipHeaderLeft == none
             tvHeaderRight.isGone = tipHeaderRight == none

@@ -113,6 +113,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 双屏音乐动态：读取 QQ 音乐 / 网易云音乐的媒体会话 -->
+        <service
+            android:name=".service.DualMusicNotificationListenerService"
+            android:exported="true"
+            android:label="@string/dual_music_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <!-- 主界面 -->
         <activity
             android:name=".ui.main.MainActivity"

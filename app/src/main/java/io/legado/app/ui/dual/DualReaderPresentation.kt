@@ -1,32 +1,85 @@
 package io.legado.app.ui.dual
 
 import android.app.Presentation
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.get
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.viewpager2.widget.ViewPager2
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.bitmap.CenterCrop
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
+import com.github.liuyueyi.quick.transfer.constants.TransType
 import io.legado.app.R
+import io.legado.app.constant.EventBus
+import io.legado.app.constant.PreferKey
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.databinding.DialogReadBookStyleBinding
 import io.legado.app.databinding.ViewDualReaderBinding
+import io.legado.app.databinding.ViewDualReaderCardBookBinding
+import io.legado.app.databinding.ViewDualReaderCardMusicBinding
+import io.legado.app.databinding.ViewDualReaderHomeBinding
+import io.legado.app.databinding.ViewDualReaderSettingsBinding
+import io.legado.app.databinding.ViewDualReaderStyleBinding
+import io.legado.app.databinding.ViewDualReaderTocBinding
+import io.legado.app.databinding.ViewDualReaderTtsBinding
+import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.help.glide.BlurTransformation
+import io.legado.app.lib.theme.bottomBackground
+import io.legado.app.lib.theme.getPrimaryTextColor
+import io.legado.app.model.BookCover
+import io.legado.app.model.ReadBook
+import io.legado.app.service.BaseReadAloudService
+import io.legado.app.service.DualMusicNotificationListenerService
 import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.utils.ChineseUtils
+import io.legado.app.utils.ColorUtils
+import io.legado.app.utils.getIndexById
+import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.postEvent
+import io.legado.app.utils.putPrefBoolean
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * 阅读时下屏的章节 / 控制面板（Presentation）。
+ * 阅读时下屏的主页与二级面板。
  *
- * 上屏是正常的阅读界面；下屏显示当前书、当前章节、目录和翻页/换章按钮。
- * 触摸目录与按钮都能操作；下屏获得焦点时也会处理手柄按键：
- * 十字键上下选章、左右翻页、A 跳章、L1/R1 换章、B 返回、Start 菜单。
+ * 主页显示当前阅读书籍的封面、阅读时间与阅读进度，底部固定
+ * 「目录 / 朗读 / 界面 / 设置」四个入口；目录、朗读、界面（原版阅读样式配置）
+ * 和设置都在下屏自己的页面里完成，上屏继续显示正文。
  */
 class DualReaderPresentation(
-    host: ReadBookActivity,
+    private val host: ReadBookActivity,
     display: Display,
     private val callback: Callback
 ) : Presentation(host, display, R.style.DualScreenPresentation) {
@@ -38,31 +91,915 @@ class DualReaderPresentation(
         fun onNextChapter()
         fun onBack()
         fun onShowMenu()
+
+        fun onToggleReadAloud()
+        fun onPrevSentence()
+        fun onNextSentence()
+        fun onStopReadAloud()
+        fun onSetReadAloudTimer(minute: Int)
+        fun onReadAloudSpeedChanged()
+        fun onOpenReadAloudConfig()
+
+        fun onOpenFontSelect()
+        fun onOpenPaddingConfig()
+        fun onOpenBgTextConfig()
+        fun onOpenTipConfig()
+        fun onOpenMoreSettings()
+        fun onOpenTtsTimer()
+        fun onOpenStyleMenu()
+        fun isUpperConfigActive(): Boolean = false
+        fun handleUpperConfigKey(event: KeyEvent): Boolean = false
+        fun onPageAnimChanged()
+
+        fun onAutoPageToggle()
+        fun isAutoPageEnabled(): Boolean
+        fun onRequestReadTime()
+        fun onOpenNotificationAccess()
     }
 
+    private enum class Page { HOME, TOC, TTS, STYLE, SETTINGS }
+
+    private data class MusicTrack(
+        val packageName: String,
+        val title: String,
+        val artist: String?,
+        val album: String?,
+        val artwork: Any?,
+        val duration: Long
+    )
+
     private val binding = ViewDualReaderBinding.inflate(LayoutInflater.from(context))
+    private val homeBinding = ViewDualReaderHomeBinding.inflate(
+        LayoutInflater.from(context), binding.pageContainer, false
+    )
+    private val tocBinding = ViewDualReaderTocBinding.inflate(
+        LayoutInflater.from(context), binding.pageContainer, false
+    )
+    private val ttsBinding = ViewDualReaderTtsBinding.inflate(
+        LayoutInflater.from(context), binding.pageContainer, false
+    )
+    private val styleBinding = ViewDualReaderStyleBinding.inflate(
+        LayoutInflater.from(context), binding.pageContainer, false
+    )
+    private val styleConfigBinding = DialogReadBookStyleBinding.inflate(LayoutInflater.from(context))
+    private val settingsBinding = ViewDualReaderSettingsBinding.inflate(
+        LayoutInflater.from(context), binding.pageContainer, false
+    )
+
+    private val chapterAdapter = DualChapterAdapter { chapter ->
+        callback.onChapterSelected(chapter.index)
+        showPage(Page.HOME)
+    }
+    private val styleAdapter = DualStyleAdapter(
+        onClick = { index -> changeStyle(index) }
+    )
+    private val cardAdapter = DualReaderCardAdapter(
+        onBookBinding = { card ->
+            bookCardBinding = card
+            renderBookCard()
+        },
+        onMusicBinding = { card ->
+            musicCardBinding = card
+            musicUiPlaying = null
+            card.btnMusicPlayPause.setOnClickListener { toggleMusicPlayback() }
+            renderMusicCard(reloadArtwork = true)
+        }
+    )
+    private var bookCardBinding: ViewDualReaderCardBookBinding? = null
+    private var musicCardBinding: ViewDualReaderCardMusicBinding? = null
+    private var loadedBookCoverBinding: ViewDualReaderCardBookBinding? = null
+    private var loadedBookCoverUrl: String? = null
+
+    private val musicHandler = Handler(Looper.getMainLooper())
+    private val musicPollRunnable = object : Runnable {
+        override fun run() {
+            updateMusicState()
+            musicHandler.postDelayed(this, 500L)
+        }
+    }
+    private var musicController: MediaController? = null
+    private var musicTrack: MusicTrack? = null
+    private var musicPlaying = false
+    private var musicPosition = 0L
+    private var musicDuration = 0L
+    private var musicPageShown = false
+    private var lastMusicPlaying = false
+    private var pendingMusicAutoSwitch = false
+    private var musicUiPlaying: Boolean? = null
+    private var musicScrimRequest = 0
+
+    private var page = Page.HOME
 
     var bookUrl: String? = null
         private set
 
+    private var currentBook: Book? = null
     private var currentChapterIndex = -1
-
-    private val adapter = DualChapterAdapter { chapter ->
-        callback.onChapterSelected(chapter.index)
-    }
+    private var currentChapterTitle: String? = null
+    private var chapterCount = 0
+    private var readTimeMillis: Long? = null
+    private var updatingStyle = false
+    private var updatingSettings = false
+    private var updatingTts = false
 
     init {
         setCancelable(false)
         setCanceledOnTouchOutside(false)
         setContentView(binding.root)
-        binding.rvChapters.itemAnimator = null
-        binding.rvChapters.layoutManager = LinearLayoutManager(context)
-        binding.rvChapters.adapter = adapter
-        binding.btnPrevChapter.setOnClickListener { callback.onPrevChapter() }
-        binding.btnPrevPage.setOnClickListener { callback.onTurnPage(false) }
-        binding.btnNextPage.setOnClickListener { callback.onTurnPage(true) }
-        binding.btnNextChapter.setOnClickListener { callback.onNextChapter() }
-        showLoading()
+        binding.pageContainer.addView(homeBinding.root)
+        binding.pageContainer.addView(tocBinding.root)
+        binding.pageContainer.addView(ttsBinding.root)
+        binding.pageContainer.addView(styleBinding.root)
+        binding.pageContainer.addView(settingsBinding.root)
+        styleBinding.styleHost.addView(
+            styleConfigBinding.root,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        setupHome()
+        setupToc()
+        setupTts()
+        setupStyle()
+        setupSettings()
+        showPageSilently(Page.HOME)
+    }
+
+    private fun setupHome() = homeBinding.run {
+        btnHomeBack.setOnClickListener { callback.onBack() }
+        btnReaderToc.setOnClickListener { showPage(Page.TOC) }
+        btnReaderReadAloud.setOnClickListener { showPage(Page.TTS) }
+        btnReaderStyle.setOnClickListener { showPage(Page.STYLE) }
+        btnReaderSettings.setOnClickListener { showPage(Page.SETTINGS) }
+        vpReaderCards.adapter = cardAdapter
+        vpReaderCards.offscreenPageLimit = 1
+        vpReaderCards.overScrollMode = View.OVER_SCROLL_NEVER
+        vpReaderCards.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                updateReaderCardChrome()
+            }
+        })
+        dotReaderBook.setOnClickListener { vpReaderCards.setCurrentItem(0, true) }
+        dotReaderMusic.setOnClickListener {
+            if (musicPageShown) vpReaderCards.setCurrentItem(1, true)
+        }
+        tvNotificationTip.setOnClickListener { callback.onOpenNotificationAccess() }
+        updateReaderCardChrome()
+    }
+
+    private fun updateReaderCardChrome() {
+        val pageIndex = homeBinding.vpReaderCards.currentItem
+        val hasMusicPage = cardAdapter.itemCount > 1
+        val musicPage = pageIndex == 1 && hasMusicPage
+        homeBinding.llHomeHeader.visibility = if (musicPage) View.GONE else View.VISIBLE
+        homeBinding.llHomeButtons.visibility = if (musicPage) View.GONE else View.VISIBLE
+        homeBinding.llReaderPageDots.visibility =
+            if (hasMusicPage) View.VISIBLE else View.GONE
+        val density = resources.displayMetrics.density
+        val activeWidth = (22f * density).toInt()
+        val inactiveWidth = (7f * density).toInt()
+        val dotHeight = (7f * density).toInt()
+        val bookActive = pageIndex == 0
+        val bookParams = homeBinding.dotReaderBook.layoutParams as LinearLayout.LayoutParams
+        bookParams.width = if (bookActive) activeWidth else inactiveWidth
+        bookParams.height = dotHeight
+        homeBinding.dotReaderBook.layoutParams = bookParams
+        homeBinding.dotReaderBook.alpha = if (bookActive) 1f else 0.45f
+        val musicParams = homeBinding.dotReaderMusic.layoutParams as LinearLayout.LayoutParams
+        musicParams.width = if (bookActive) inactiveWidth else activeWidth
+        musicParams.height = dotHeight
+        homeBinding.dotReaderMusic.layoutParams = musicParams
+        homeBinding.dotReaderMusic.alpha = if (bookActive) 0.45f else 1f
+        val dotsParams = homeBinding.llReaderPageDots.layoutParams as FrameLayout.LayoutParams
+        dotsParams.bottomMargin = ((if (musicPage) 14f else 100f) * density).toInt()
+        homeBinding.llReaderPageDots.layoutParams = dotsParams
+    }
+
+    private fun setupToc() = tocBinding.run {
+        rvChapters.itemAnimator = null
+        rvChapters.layoutManager = LinearLayoutManager(context)
+        rvChapters.adapter = chapterAdapter
+        btnTocBack.setOnClickListener { showPage(Page.HOME) }
+        tvChapterEmpty.text = context.getString(R.string.dual_loading_chapters)
+        rvChapters.visibility = View.INVISIBLE
+        tvChapterEmpty.visibility = View.VISIBLE
+    }
+
+    private fun setupTts() = ttsBinding.run {
+        btnTtsBack.setOnClickListener { showPage(Page.HOME) }
+        btnTtsPrevChapter.setOnClickListener { callback.onPrevChapter() }
+        btnTtsNextChapter.setOnClickListener { callback.onNextChapter() }
+        btnTtsPrevSentence.setOnClickListener { callback.onPrevSentence() }
+        btnTtsNextSentence.setOnClickListener { callback.onNextSentence() }
+        btnTtsPlay.setOnClickListener {
+            callback.onToggleReadAloud()
+            binding.root.postDelayed({ if (isShowing) upTtsState() }, 150)
+        }
+        btnTtsStop.setOnClickListener {
+            callback.onStopReadAloud()
+            upTtsState()
+        }
+        btnTtsTimer.setOnClickListener { callback.onOpenTtsTimer() }
+        btnTtsSpeedReduce.setOnClickListener { changeTtsSpeed(-1) }
+        btnTtsSpeedAdd.setOnClickListener { changeTtsSpeed(1) }
+        btnTtsConfig.setOnClickListener { callback.onOpenReadAloudConfig() }
+        cbTtsFollowSys.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingTts) return@setOnCheckedChangeListener
+            AppConfig.ttsFlowSys = isChecked
+            callback.onReadAloudSpeedChanged()
+            upTtsState()
+        }
+    }
+
+    private fun setupSettings() = settingsBinding.run {
+        btnSettingsBack.setOnClickListener { showPage(Page.HOME) }
+        swAutoPage.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSettings) return@setOnCheckedChangeListener
+            if (isChecked != callback.isAutoPageEnabled()) {
+                callback.onAutoPageToggle()
+                binding.root.postDelayed({ if (isShowing) upSettingsState() }, 100)
+            }
+        }
+        swVolumeKeyPage.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSettings) return@setOnCheckedChangeListener
+            context.putPrefBoolean(PreferKey.volumeKeyPage, isChecked)
+        }
+        swHideStatusBar.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSettings) return@setOnCheckedChangeListener
+            context.putPrefBoolean(PreferKey.hideStatusBar, isChecked)
+            ReadBookConfig.hideStatusBar = isChecked
+            postEvent(EventBus.UP_CONFIG, arrayListOf(0, 2))
+        }
+        swHideNavigationBar.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSettings) return@setOnCheckedChangeListener
+            context.putPrefBoolean(PreferKey.hideNavigationBar, isChecked)
+            ReadBookConfig.hideNavigationBar = isChecked
+            postEvent(EventBus.UP_CONFIG, arrayListOf(0, 2))
+        }
+        btnMoreReadSettings.setOnClickListener { callback.onOpenMoreSettings() }
+    }
+
+    private fun setupStyle() = styleConfigBinding.run {
+        styleBinding.btnStyleBack.setOnClickListener { showPage(Page.HOME) }
+        styleBinding.btnStyleAdd.setOnClickListener {
+            ReadBookConfig.configList.add(ReadBookConfig.Config())
+            ReadBookConfig.styleSelect = ReadBookConfig.configList.lastIndex
+            upStyleValues()
+            postEvent(EventBus.UP_CONFIG, arrayListOf(1, 2, 5))
+            callback.onOpenBgTextConfig()
+        }
+        val bg = context.bottomBackground
+        val isLight = ColorUtils.isColorLight(bg)
+        val textColor = context.getPrimaryTextColor(isLight)
+        rootView.setBackgroundColor(bg)
+        styleBinding.root.setBackgroundColor(bg)
+        styleBinding.btnStyleBack.setColorFilter(textColor)
+        styleBinding.tvStyleTitle.setTextColor(textColor)
+        tvPageAnim.setTextColor(textColor)
+        tvBgTs.setTextColor(textColor)
+        tvShareLayout.setTextColor(textColor)
+        dsbTextSize.valueFormat = { (it + 5).toString() }
+        dsbTextLetterSpacing.valueFormat = { ((it - 50) / 100f).toString() }
+        dsbLineSize.valueFormat = { ((it - 10) / 10f).toString() }
+        dsbParagraphSpacing.valueFormat = { (it / 10f).toString() }
+        rvStyle.adapter = styleAdapter
+
+        textFontWeightConverter.onChanged {
+            postEvent(EventBus.UP_CONFIG, arrayListOf(8, 9, 6))
+        }
+        chineseConverter.onChanged {
+            ChineseUtils.unLoad(*TransType.entries.toTypedArray())
+            postEvent(EventBus.UP_CONFIG, arrayListOf(5))
+        }
+        tvTextFont.setOnClickListener { callback.onOpenFontSelect() }
+        tvTextIndent.setOnClickListener { callback.onOpenBgTextConfig() }
+        tvPadding.setOnClickListener { callback.onOpenPaddingConfig() }
+        tvTip.setOnClickListener { callback.onOpenTipConfig() }
+        rgPageAnim.setOnCheckedChangeListener { _, checkedId ->
+            if (updatingStyle) return@setOnCheckedChangeListener
+            ReadBook.book?.setPageAnim(-1)
+            ReadBookConfig.pageAnim = rgPageAnim.getIndexById(checkedId)
+            callback.onPageAnimChanged()
+            ReadBook.loadContent(false)
+        }
+        cbShareLayout.onCheckedChangeListener = shareLayoutListener@{ _, isChecked ->
+            if (updatingStyle) return@shareLayoutListener
+            ReadBookConfig.shareLayout = isChecked
+            upStyleValues()
+            postEvent(EventBus.UP_CONFIG, arrayListOf(1, 2, 5))
+        }
+        dsbTextSize.onChanged = {
+            ReadBookConfig.textSize = it + 5
+            postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+        }
+        dsbTextLetterSpacing.onChanged = {
+            ReadBookConfig.letterSpacing = (it - 50) / 100f
+            postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+        }
+        dsbLineSize.onChanged = {
+            ReadBookConfig.lineSpacingExtra = it
+            postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+        }
+        dsbParagraphSpacing.onChanged = {
+            ReadBookConfig.paragraphSpacing = it
+            postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+        }
+    }
+
+    private fun upStyleValues() = styleConfigBinding.run {
+        updatingStyle = true
+        textFontWeightConverter.upUi(ReadBookConfig.textBold)
+        ReadBook.pageAnim().let {
+            if (it >= 0 && it < rgPageAnim.childCount) {
+                rgPageAnim.check(rgPageAnim[it].id)
+            }
+        }
+        ReadBookConfig.let {
+            dsbTextSize.progress = it.textSize - 5
+            dsbTextLetterSpacing.progress = (it.letterSpacing * 100).toInt() + 50
+            dsbLineSize.progress = it.lineSpacingExtra
+            dsbParagraphSpacing.progress = it.paragraphSpacing
+        }
+        cbShareLayout.isChecked = ReadBookConfig.shareLayout
+        styleAdapter.submit(ReadBookConfig.configList, ReadBookConfig.styleSelect)
+        updatingStyle = false
+    }
+
+    /** 原版 ReadStyleDialog 的第二个页面（边距、信息等）修改配置后刷新。 */
+    fun upStyleState() {
+        if (page == Page.STYLE) upStyleValues()
+    }
+
+    private fun changeStyle(index: Int) {
+        val oldIndex = ReadBookConfig.styleSelect
+        if (index != oldIndex) {
+            ReadBookConfig.styleSelect = index
+            upStyleValues()
+            postEvent(EventBus.UP_CONFIG, arrayListOf(1, 2, 5))
+            if (AppConfig.readBarStyleFollowPage) {
+                postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
+            }
+        }
+    }
+
+    private fun changeTtsSpeed(delta: Int) {
+        if (AppConfig.ttsFlowSys) return
+        val newRate = (AppConfig.ttsSpeechRate + delta).coerceIn(0, 45)
+        if (newRate == AppConfig.ttsSpeechRate) return
+        AppConfig.ttsSpeechRate = newRate
+        callback.onReadAloudSpeedChanged()
+        upTtsState()
+    }
+
+    fun update(book: Book, chapterIndex: Int, chapterTitle: String?, chapterCount: Int) {
+        val bookChanged = bookUrl != book.bookUrl
+        bookUrl = book.bookUrl
+        currentBook = book
+        currentChapterTitle = chapterTitle ?: book.durChapterTitle
+        this.chapterCount = chapterCount
+        val oldIndex = currentChapterIndex
+        currentChapterIndex = chapterIndex
+        updateHomePage()
+        updateTocHeader()
+        updateTtsChapter()
+        if (chapterCount <= 0 && oldIndex < 0) {
+            // 目录尚未加载时的占位状态
+            tocBinding.tvChapterEmpty.text = context.getString(R.string.dual_loading_chapters)
+        }
+        if (bookChanged || oldIndex != chapterIndex) {
+            val position = chapterAdapter.positionOfChapter(chapterIndex)
+            if (position >= 0) {
+                chapterAdapter.setSelected(position)
+                if (page == Page.TOC) scrollToPosition(position)
+            }
+        }
+        if (page == Page.TTS) upTtsState()
+    }
+
+    fun updateReadTime(millis: Long) {
+        readTimeMillis = millis
+        updateReadTimeText()
+    }
+
+    private fun updateReadTimeText() {
+        val binding = bookCardBinding ?: return
+        val millis = readTimeMillis
+        binding.tvReaderReadTime.text = if (millis != null) {
+            context.getString(R.string.dual_read_time_format, formatDuration(millis))
+        } else {
+            context.getString(R.string.dual_read_time_format, "—")
+        }
+    }
+
+    private fun updateHomePage() {
+        updateHomePageHeader()
+        renderBookCard()
+    }
+
+    private fun updateHomePageHeader() = homeBinding.run {
+        val pageSize = ReadBook.curTextChapter?.pageSize ?: 0
+        val pageIndex = ReadBook.durPageIndex
+        if (pageSize > 0 && pageIndex >= 0) {
+            tvHomePageInfo.text = context.getString(
+                R.string.dual_page_progress,
+                (pageIndex + 1).coerceIn(1, pageSize),
+                pageSize
+            )
+            tvHomePageInfo.visibility = View.VISIBLE
+        } else {
+            tvHomePageInfo.visibility = View.GONE
+        }
+    }
+
+    private fun renderBookCard() {
+        val binding = bookCardBinding ?: return
+        val book = currentBook ?: return
+        val ctx = context
+        with(binding) {
+            tvReaderTitle.text = book.name
+            tvReaderAuthor.text = book.author
+            if (loadedBookCoverBinding !== binding || loadedBookCoverUrl != book.bookUrl) {
+                loadedBookCoverBinding = binding
+                loadedBookCoverUrl = book.bookUrl
+                val cover = book.getDisplayCover()
+                ivReaderCover.load(cover, book.name, book.author, false, book.origin)
+                BookCover.loadBlur(ctx, cover, false, book.origin).into(ivReaderBackground)
+            }
+
+            val total = chapterCount
+            val current = (currentChapterIndex + 1).coerceIn(1, maxOf(total, 1))
+            val percent = if (total > 0) {
+                ((current * 100f) / total).roundToInt().coerceIn(0, 100)
+            } else {
+                0
+            }
+            pbReaderProgress.progress = percent
+            tvReaderChapterProgress.text = if (total > 0) {
+                ctx.getString(R.string.dual_chapter_progress_percent, current, total, percent)
+            } else {
+                ""
+            }
+            tvReaderChapterTitle.text = currentChapterTitle.orEmpty()
+            tvReaderChapterTitle.visibility =
+                if (currentChapterTitle.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+        updateReadTimeText()
+    }
+
+    private fun updateTocHeader() = tocBinding.run {
+        tvTocChapterTitle.text = currentChapterTitle.orEmpty()
+        tvTocProgress.text = if (chapterCount > 0) {
+            context.getString(R.string.dual_chapter_progress, currentChapterIndex + 1, chapterCount)
+        } else {
+            ""
+        }
+    }
+
+    private fun updateTtsChapter() {
+        val book = currentBook ?: return
+        ttsBinding.tvTtsChapter.text =
+            "${book.name} · ${currentChapterTitle.orEmpty()}"
+    }
+
+    fun submitChapters(chapters: List<BookChapter>, currentChapterIndex: Int) {
+        this.currentChapterIndex = currentChapterIndex
+        chapterAdapter.submit(chapters, currentChapterIndex)
+        val empty = chapters.isEmpty()
+        tocBinding.rvChapters.visibility = if (empty) View.INVISIBLE else View.VISIBLE
+        tocBinding.tvChapterEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+        tocBinding.tvChapterEmpty.text = context.getString(R.string.dual_no_chapters)
+        if (page == Page.TOC) {
+            val position = chapterAdapter.selectedPositionIndex()
+            if (position >= 0) scrollToPosition(position)
+        }
+    }
+
+    private fun showPageSilently(target: Page) {
+        page = target
+        homeBinding.root.visibility = if (target == Page.HOME) View.VISIBLE else View.GONE
+        tocBinding.root.visibility = if (target == Page.TOC) View.VISIBLE else View.GONE
+        ttsBinding.root.visibility = if (target == Page.TTS) View.VISIBLE else View.GONE
+        styleBinding.root.visibility = if (target == Page.STYLE) View.VISIBLE else View.GONE
+        settingsBinding.root.visibility = if (target == Page.SETTINGS) View.VISIBLE else View.GONE
+    }
+
+    private fun showPage(target: Page) {
+        if (page == Page.STYLE && target != Page.STYLE) {
+            ReadBookConfig.save()
+        }
+        showPageSilently(target)
+        when (target) {
+            Page.HOME -> {
+                updateHomePage()
+                callback.onRequestReadTime()
+                updateMusicState()
+            }
+
+            Page.TOC -> {
+                val position = chapterAdapter.positionOfChapter(currentChapterIndex)
+                if (position >= 0) {
+                    chapterAdapter.setSelected(position)
+                    scrollToPosition(position)
+                }
+            }
+
+            Page.TTS -> upTtsState()
+            Page.STYLE -> upStyleValues()
+            Page.SETTINGS -> upSettingsState()
+        }
+    }
+
+    fun upTtsState() {
+        val running = BaseReadAloudService.isRun
+        val paused = BaseReadAloudService.pause
+        val playing = running && !paused
+        ttsBinding.tvTtsStatus.text = context.getString(
+            when {
+                playing -> R.string.dual_tts_status_playing
+                paused -> R.string.dual_tts_status_paused
+                else -> R.string.dual_tts_status_stopped
+            }
+        )
+        ttsBinding.btnTtsPlay.text =
+            context.getString(if (playing) R.string.dual_tts_pause else R.string.audio_play)
+        val rateText = ((AppConfig.ttsSpeechRate + 5) / 10f).toString()
+        ttsBinding.tvTtsSpeed.text = rateText
+        ttsBinding.tvTtsSpeedTop.text = "${rateText}x"
+        val followSys = AppConfig.ttsFlowSys
+        updatingTts = true
+        ttsBinding.cbTtsFollowSys.isChecked = followSys
+        updatingTts = false
+        val speedEnabled = !followSys
+        ttsBinding.btnTtsSpeedReduce.isEnabled = speedEnabled
+        ttsBinding.btnTtsSpeedAdd.isEnabled = speedEnabled
+        ttsBinding.btnTtsSpeedReduce.alpha = if (speedEnabled) 1f else 0.4f
+        ttsBinding.btnTtsSpeedAdd.alpha = if (speedEnabled) 1f else 0.4f
+        ttsBinding.tvTtsSpeed.alpha = if (speedEnabled) 1f else 0.4f
+        val timer = BaseReadAloudService.timeMinute
+        ttsBinding.tvTtsTimer.text = if (timer > 0) {
+            context.getString(R.string.dual_tts_timer_format, timer)
+        } else {
+            context.getString(R.string.dual_tts_timer_none)
+        }
+        updateTtsChapter()
+    }
+
+    fun upSettingsState() {
+        updatingSettings = true
+        settingsBinding.swAutoPage.isChecked = callback.isAutoPageEnabled()
+        settingsBinding.swVolumeKeyPage.isChecked =
+            context.getPrefBoolean(PreferKey.volumeKeyPage, true)
+        settingsBinding.swHideStatusBar.isChecked =
+            context.getPrefBoolean(PreferKey.hideStatusBar)
+        settingsBinding.swHideNavigationBar.isChecked =
+            context.getPrefBoolean(PreferKey.hideNavigationBar)
+        updatingSettings = false
+    }
+
+    private fun formatDuration(millis: Long): String {
+        if (millis <= 0) return context.getString(R.string.dual_duration_seconds, 0)
+        val totalSeconds = millis / 1000
+        if (totalSeconds < 60) {
+            return context.getString(R.string.dual_duration_seconds, totalSeconds)
+        }
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        if (hours <= 0) return context.getString(R.string.dual_duration_minutes, minutes)
+        return if (minutes == 0L) {
+            context.getString(R.string.dual_duration_hours, hours)
+        } else {
+            context.getString(R.string.dual_duration_hours_minutes, hours, minutes)
+        }
+    }
+
+    fun upMusicState() {
+        updateMusicState()
+    }
+
+    private fun hasNotificationAccess(): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(context)
+            .contains(context.packageName)
+
+    private fun updateMusicState() {
+        val granted = hasNotificationAccess()
+        val tipVisibility = if (granted) View.GONE else View.VISIBLE
+        if (homeBinding.tvNotificationTip.visibility != tipVisibility) {
+            homeBinding.tvNotificationTip.visibility = tipVisibility
+        }
+        if (!granted) {
+            clearMusic()
+            return
+        }
+        val manager =
+            context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+        val component = ComponentName(context, DualMusicNotificationListenerService::class.java)
+        val sessions = try {
+            manager?.getActiveSessions(component) ?: emptyList()
+        } catch (e: SecurityException) {
+            clearMusic()
+            return
+        } catch (e: RuntimeException) {
+            emptyList()
+        }
+        val supported = sessions.filter { it.packageName in SUPPORTED_MUSIC_PACKAGES }
+        val controller = supported.firstOrNull {
+            it.playbackState?.state == PlaybackState.STATE_PLAYING
+        } ?: supported.firstOrNull {
+            val state = it.playbackState?.state
+            state == PlaybackState.STATE_PAUSED ||
+                state == PlaybackState.STATE_BUFFERING ||
+                state == PlaybackState.STATE_CONNECTING
+        } ?: supported.firstOrNull()
+        if (controller == null) {
+            clearMusic()
+            return
+        }
+        val metadata = controller.metadata
+        if (metadata == null) {
+            clearMusic()
+            return
+        }
+        val state = controller.playbackState
+        val playing = state?.state == PlaybackState.STATE_PLAYING
+        val rawTitle = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+        val title = rawTitle?.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.dual_music_unknown_title)
+        val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+        val album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM)
+        val artwork: Any? = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+                ?.takeIf { it.isNotBlank() }
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_ART_URI)
+                ?.takeIf { it.isNotBlank() }
+        val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
+            .takeIf { it > 0 } ?: 0L
+        var position = state?.position ?: 0L
+        if (playing && state != null && state.lastPositionUpdateTime > 0) {
+            val elapsed = SystemClock.elapsedRealtime() - state.lastPositionUpdateTime
+            if (elapsed > 0) {
+                position += (elapsed * state.playbackSpeed).toLong()
+            }
+        }
+        position = if (duration > 0) {
+            position.coerceIn(0L, duration)
+        } else {
+            position.coerceAtLeast(0L)
+        }
+        val track = MusicTrack(controller.packageName, title, artist, album, artwork, duration)
+        val old = musicTrack
+        val trackChanged = old == null ||
+            old.packageName != track.packageName ||
+            old.title != track.title ||
+            old.artist != track.artist ||
+            old.album != track.album
+        val oldArtwork = old?.artwork
+        val artworkChanged = when {
+            old == null -> true
+            oldArtwork == null && artwork != null -> true
+            oldArtwork != null && artwork == null -> true
+            oldArtwork is String && artwork is String -> oldArtwork != artwork
+            // Bitmap 由 MediaSession 每次查询可能返回新实例，内容相同但对象不同；
+            // 同一首歌内不因对象变化重复加载封面，否则每 500ms 会闪烁。
+            else -> false
+        }
+        musicController = controller
+        musicTrack = track
+        musicPlaying = playing
+        musicPosition = position
+        musicDuration = duration
+        if (trackChanged || artworkChanged) {
+            renderMusicCard(reloadArtwork = true)
+        } else {
+            updateMusicProgress()
+        }
+        val hadMusicPage = musicPageShown
+        musicPageShown = true
+        cardAdapter.setShowMusicPage(true)
+        if (!hadMusicPage) updateReaderCardChrome()
+        if (playing && (!lastMusicPlaying || !hadMusicPage)) {
+            pendingMusicAutoSwitch = true
+        }
+        lastMusicPlaying = playing
+        if (pendingMusicAutoSwitch && page == Page.HOME) {
+            pendingMusicAutoSwitch = false
+            homeBinding.vpReaderCards.post {
+                if (musicPageShown && page == Page.HOME) {
+                    homeBinding.vpReaderCards.setCurrentItem(1, true)
+                }
+            }
+        }
+    }
+
+    private fun clearMusic() {
+        musicScrimRequest++
+        musicController = null
+        musicTrack = null
+        musicPlaying = false
+        musicPosition = 0L
+        musicDuration = 0L
+        lastMusicPlaying = false
+        pendingMusicAutoSwitch = false
+        if (musicPageShown) {
+            if (homeBinding.vpReaderCards.currentItem != 0) {
+                homeBinding.vpReaderCards.setCurrentItem(0, false)
+            }
+            musicPageShown = false
+            cardAdapter.setShowMusicPage(false)
+            updateReaderCardChrome()
+        }
+    }
+
+    private fun renderMusicCard(reloadArtwork: Boolean) {
+        val binding = musicCardBinding ?: return
+        val track = musicTrack ?: return
+        if (reloadArtwork) {
+            val artwork = track.artwork
+            loadMusicArtwork(binding.ivMusicCover, artwork, false)
+            loadMusicArtwork(binding.ivMusicBackground, artwork, true)
+            updateMusicScrimColor(artwork)
+        }
+        updateMusicLabel()
+        updateMusicProgress()
+    }
+
+    private fun updateMusicLabel() {
+        val binding = musicCardBinding ?: return
+        val track = musicTrack ?: return
+        val artist = track.artist?.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.dual_music_unknown_artist)
+        val detail = if (musicDuration > 0) {
+            context.getString(R.string.dual_music_side_detail, formatMusicTime(musicDuration))
+        } else {
+            context.getString(R.string.dual_music_side)
+        }
+        binding.vinylRecord.setLabel(track.title, artist, detail)
+    }
+
+    private fun updateMusicScrimColor(artwork: Any?) {
+        val request = ++musicScrimRequest
+        when (artwork) {
+            null -> applyMusicScrimColor(null)
+            is Bitmap -> applyMusicScrimColor(dominantColorFromBitmap(artwork))
+            else -> Glide.with(context)
+                .asBitmap()
+                .load(artwork)
+                .into(object : CustomTarget<Bitmap>() {
+                    override fun onResourceReady(
+                        resource: Bitmap,
+                        transition: Transition<in Bitmap>?
+                    ) {
+                        if (request != musicScrimRequest) return
+                        applyMusicScrimColor(dominantColorFromBitmap(resource))
+                    }
+
+                    override fun onLoadCleared(placeholder: Drawable?) = Unit
+
+                    override fun onLoadFailed(errorDrawable: Drawable?) {
+                        if (request == musicScrimRequest) applyMusicScrimColor(null)
+                    }
+                })
+        }
+    }
+
+    private fun applyMusicScrimColor(dominant: Int?) {
+        val binding = musicCardBinding ?: return
+        val base = dominant ?: 0xFFC46A22.toInt()
+        val hsv = FloatArray(3)
+        Color.colorToHSV(base, hsv)
+        hsv[1] = (hsv[1] * 0.95f).coerceIn(0f, 1f)
+        hsv[2] = (hsv[2] * 0.95f).coerceIn(0.25f, 1f)
+        val tint = Color.HSVToColor(hsv)
+        val r = Color.red(tint)
+        val g = Color.green(tint)
+        val b = Color.blue(tint)
+        // 左侧暗部带一点主色，右侧主色半透明；底部再压暗保证暂停按钮和指示点可读。
+        val startColor = Color.argb(0xD9, (r * 0.10f).toInt(), (g * 0.10f).toInt(), (b * 0.10f).toInt())
+        val endColor = Color.argb(0x99, r, g, b)
+        val horizontal = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(startColor, endColor)
+        )
+        val bottom = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.TRANSPARENT, Color.argb(0xB0, 0, 0, 0))
+        )
+        binding.vwMusicScrim.background = LayerDrawable(arrayOf<Drawable>(horizontal, bottom))
+    }
+
+    private fun dominantColorFromBitmap(bitmap: Bitmap): Int? {
+        if (bitmap.isRecycled) return null
+        val source = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            bitmap.config == Bitmap.Config.HARDWARE
+        ) {
+            try {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            bitmap
+        } ?: return null
+        val width = source.width
+        val height = source.height
+        if (width <= 0 || height <= 0) return null
+        val samples = 24
+        val stepX = kotlin.math.max(1, width / samples)
+        val stepY = kotlin.math.max(1, height / samples)
+        val buckets = HashMap<Int, LongArray>()
+        var y = stepY / 2
+        while (y < height) {
+            var x = stepX / 2
+            while (x < width) {
+                val pixel = source.getPixel(x, y)
+                val r = Color.red(pixel)
+                val g = Color.green(pixel)
+                val b = Color.blue(pixel)
+                val maxC = kotlin.math.max(r, kotlin.math.max(g, b))
+                val minC = kotlin.math.min(r, kotlin.math.min(g, b))
+                val brightness = (r + g + b) / 3
+                if (brightness in 16..245) {
+                    val saturation = if (maxC == 0) 0f else (maxC - minC) / maxC.toFloat()
+                    // 高饱和颜色权重更高，避免大片黑白背景压过主色。
+                    val weight = 100 + (saturation * 300f).toInt()
+                    val key = ((r shr 5) shl 10) or ((g shr 5) shl 5) or (b shr 5)
+                    val bucket = buckets.getOrPut(key) { LongArray(4) }
+                    bucket[0] += weight.toLong()
+                    bucket[1] += r.toLong() * weight
+                    bucket[2] += g.toLong() * weight
+                    bucket[3] += b.toLong() * weight
+                }
+                x += stepX
+            }
+            y += stepY
+        }
+        val best = buckets.values.maxByOrNull { it[0] } ?: return null
+        val weight = best[0].coerceAtLeast(1L)
+        return Color.rgb(
+            (best[1] / weight).toInt(),
+            (best[2] / weight).toInt(),
+            (best[3] / weight).toInt()
+        )
+    }
+
+    private fun loadMusicArtwork(view: ImageView, artwork: Any?, blur: Boolean) {
+        if (artwork == null) {
+            view.setImageResource(R.drawable.image_cover_default)
+            return
+        }
+        val request = Glide.with(context)
+            .load(artwork)
+            .placeholder(R.drawable.image_cover_default)
+            .error(R.drawable.image_cover_default)
+        if (blur) {
+            request.transform(BlurTransformation(25), CenterCrop())
+        }
+        request.into(view)
+    }
+
+    private fun updateMusicProgress() {
+        val binding = musicCardBinding ?: return
+        updateMusicLabel()
+        if (musicUiPlaying != musicPlaying) {
+            binding.btnMusicPlayPause.setImageResource(
+                if (musicPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp
+            )
+            binding.btnMusicPlayPause.contentDescription = context.getString(
+                if (musicPlaying) R.string.dual_tts_pause else R.string.audio_play
+            )
+            musicUiPlaying = musicPlaying
+        }
+    }
+
+    private fun toggleMusicPlayback() {
+        val controller = musicController ?: return
+        val controls = controller.transportControls
+        if (musicPlaying) {
+            controls.pause()
+        } else {
+            controls.play()
+        }
+        musicPlaying = !musicPlaying
+        updateMusicProgress()
+        musicHandler.postDelayed({ if (isShowing) updateMusicState() }, 300)
+        musicHandler.postDelayed({ if (isShowing) updateMusicState() }, 1000)
+    }
+
+    private fun formatMusicTime(millis: Long): String {
+        val totalSeconds = (millis / 1000).coerceAtLeast(0)
+        val minutes = totalSeconds / 60
+        val seconds = totalSeconds % 60
+        return String.format(Locale.US, "%d:%02d", minutes, seconds)
+    }
+
+    companion object {
+        private val SUPPORTED_MUSIC_PACKAGES = setOf(
+            "com.tencent.qqmusic",
+            "com.netease.cloudmusic"
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +1019,16 @@ class DualReaderPresentation(
     override fun onStart() {
         super.onStart()
         hideSystemBars()
+        musicHandler.removeCallbacks(musicPollRunnable)
+        musicHandler.post(musicPollRunnable)
+    }
+
+    override fun onStop() {
+        musicHandler.removeCallbacks(musicPollRunnable)
+        if (page == Page.STYLE) {
+            ReadBookConfig.save()
+        }
+        super.onStop()
     }
 
     private fun hideSystemBars() {
@@ -108,124 +1055,222 @@ class DualReaderPresentation(
         }
     }
 
-    fun showLoading() {
-        binding.rvChapters.visibility = View.INVISIBLE
-        binding.tvChapterEmpty.visibility = View.VISIBLE
-        binding.tvChapterEmpty.text = context.getString(R.string.dual_loading_chapters)
-    }
-
-    fun update(book: Book, chapterIndex: Int, chapterTitle: String?, chapterCount: Int) {
-        bookUrl = book.bookUrl
-        binding.tvBookName.text = book.name
-        binding.tvChapterTitle.text = chapterTitle ?: book.durChapterTitle.orEmpty()
-        binding.tvReaderProgress.text = if (chapterCount > 0) {
-            context.getString(R.string.dual_chapter_progress, chapterIndex + 1, chapterCount)
-        } else {
-            ""
-        }
-        if (chapterIndex != currentChapterIndex) {
-            currentChapterIndex = chapterIndex
-            val position = adapter.positionOfChapter(chapterIndex)
-            if (position >= 0) {
-                adapter.setSelected(position)
-                scrollToPosition(position)
-            }
-        }
-    }
-
-    fun submitChapters(chapters: List<BookChapter>, currentChapterIndex: Int) {
-        this.currentChapterIndex = currentChapterIndex
-        adapter.submit(chapters, currentChapterIndex)
-        val empty = chapters.isEmpty()
-        binding.rvChapters.visibility = if (empty) View.INVISIBLE else View.VISIBLE
-        binding.tvChapterEmpty.visibility = if (empty) View.VISIBLE else View.GONE
-        binding.tvChapterEmpty.text = context.getString(R.string.dual_no_chapters)
-        val position = adapter.selectedPositionIndex()
-        if (position >= 0) scrollToPosition(position)
-    }
-
     private fun scrollToPosition(position: Int) {
-        val layoutManager = binding.rvChapters.layoutManager as? LinearLayoutManager ?: return
+        val layoutManager = tocBinding.rvChapters.layoutManager as? LinearLayoutManager ?: return
         val first = layoutManager.findFirstVisibleItemPosition()
         val last = layoutManager.findLastVisibleItemPosition()
         if (position < first || position > last) {
-            binding.rvChapters.scrollToPosition(position)
+            tocBinding.rvChapters.scrollToPosition(position)
         }
     }
 
-    private fun moveSelection(delta: Int) {
-        val count = adapter.chapterCount()
+    private fun moveChapterSelection(delta: Int) {
+        val count = chapterAdapter.chapterCount()
         if (count == 0) return
-        val current = adapter.selectedPositionIndex().let { if (it < 0) 0 else it }
+        val current = chapterAdapter.selectedPositionIndex().let { if (it < 0) 0 else it }
         val next = (current + delta).coerceIn(0, count - 1)
         if (next == current) return
-        adapter.setSelected(next)
+        chapterAdapter.setSelected(next)
         scrollToPosition(next)
     }
 
-    private fun activateSelected() {
-        if (adapter.chapterCount() == 0) return
-        val position = adapter.selectedPositionIndex()
-        val chapter = if (position >= 0) adapter.chapterAt(position) else null
+    private fun activateSelectedChapter() {
+        if (chapterAdapter.chapterCount() == 0) return
+        val position = chapterAdapter.selectedPositionIndex()
+        val chapter = if (position >= 0) chapterAdapter.chapterAt(position) else null
         // 列表里找不到当前章时，不要误跳到第 0 章
         val index = chapter?.index ?: currentChapterIndex
-        if (index >= 0) callback.onChapterSelected(index)
+        if (index >= 0) {
+            callback.onChapterSelected(index)
+            showPage(Page.HOME)
+        }
     }
 
     fun handleKey(event: KeyEvent): Boolean {
-        val code = event.keyCode
+        if (callback.isUpperConfigActive()) {
+            return callback.handleUpperConfigKey(event)
+        }
+        val rawCode = event.keyCode
+        // 确认/返回使用可绑定按键；方向键与 L1/R1 章节切换保持固定（见按键绑定页说明）。
+        val code = when {
+            DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, rawCode) ->
+                KeyEvent.KEYCODE_BUTTON_A
+
+            DualKeyBindings.matches(context, DualKeyBindings.BACK, rawCode) ->
+                KeyEvent.KEYCODE_BUTTON_B
+
+            else -> rawCode
+        }
         val down = event.action == KeyEvent.ACTION_DOWN
-        when (code) {
-            KeyEvent.KEYCODE_DPAD_UP -> {
-                if (down) moveSelection(-1)
-                return true
+        when (page) {
+            Page.HOME -> when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_PAGE_UP -> {
+                    if (down && event.repeatCount == 0) callback.onTurnPage(false)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_PAGE_DOWN -> {
+                    if (down && event.repeatCount == 0) callback.onTurnPage(true)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_BUTTON_L1 -> {
+                    if (down && event.repeatCount == 0) callback.onPrevChapter()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_BUTTON_R1 -> {
+                    if (down && event.repeatCount == 0) callback.onNextChapter()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_A,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (down && event.repeatCount == 0) showPage(Page.TOC)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_B,
+                KeyEvent.KEYCODE_BACK -> {
+                    if (down && event.repeatCount == 0) callback.onBack()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_START,
+                KeyEvent.KEYCODE_MENU -> {
+                    if (down && event.repeatCount == 0) showPage(Page.SETTINGS)
+                    return true
+                }
             }
 
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (down) moveSelection(1)
-                return true
+            Page.TOC -> when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (down) moveChapterSelection(-1)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (down) moveChapterSelection(1)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_A,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (down && event.repeatCount == 0) activateSelectedChapter()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_B,
+                KeyEvent.KEYCODE_BACK -> {
+                    if (down && event.repeatCount == 0) showPage(Page.HOME)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_START,
+                KeyEvent.KEYCODE_MENU -> {
+                    if (down && event.repeatCount == 0) showPage(Page.SETTINGS)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_PAGE_UP,
+                KeyEvent.KEYCODE_PAGE_DOWN,
+                KeyEvent.KEYCODE_BUTTON_L1,
+                KeyEvent.KEYCODE_BUTTON_R1 -> return true
             }
 
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_PAGE_UP -> {
-                if (down && event.repeatCount == 0) callback.onTurnPage(false)
-                return true
+            Page.TTS -> when (code) {
+                KeyEvent.KEYCODE_BUTTON_A,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (down && event.repeatCount == 0) {
+                        callback.onToggleReadAloud()
+                        binding.root.postDelayed({ if (isShowing) upTtsState() }, 150)
+                    }
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_B,
+                KeyEvent.KEYCODE_BACK -> {
+                    if (down && event.repeatCount == 0) showPage(Page.HOME)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_PAGE_UP -> {
+                    if (down && event.repeatCount == 0) callback.onPrevSentence()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_PAGE_DOWN -> {
+                    if (down && event.repeatCount == 0) callback.onNextSentence()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_BUTTON_L1 -> {
+                    if (down && event.repeatCount == 0) callback.onPrevChapter()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_BUTTON_R1 -> {
+                    if (down && event.repeatCount == 0) callback.onNextChapter()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_START,
+                KeyEvent.KEYCODE_MENU -> {
+                    if (down && event.repeatCount == 0) showPage(Page.SETTINGS)
+                    return true
+                }
             }
 
-            KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_PAGE_DOWN -> {
-                if (down && event.repeatCount == 0) callback.onTurnPage(true)
-                return true
-            }
+            Page.STYLE,
+            Page.SETTINGS -> {
+                if (page == Page.STYLE && down && event.repeatCount == 0 &&
+                    DualKeyBindings.matches(context, DualKeyBindings.DETAIL, rawCode)
+                ) {
+                    callback.onOpenStyleMenu()
+                    return true
+                }
+                when (code) {
+                KeyEvent.KEYCODE_BUTTON_B,
+                KeyEvent.KEYCODE_BACK -> {
+                    if (down && event.repeatCount == 0) showPage(Page.HOME)
+                    return true
+                }
 
-            KeyEvent.KEYCODE_BUTTON_L1 -> {
-                if (down && event.repeatCount == 0) callback.onPrevChapter()
-                return true
-            }
+                KeyEvent.KEYCODE_BUTTON_START,
+                KeyEvent.KEYCODE_MENU -> {
+                    if (down && event.repeatCount == 0) showPage(Page.SETTINGS)
+                    return true
+                }
 
-            KeyEvent.KEYCODE_BUTTON_R1 -> {
-                if (down && event.repeatCount == 0) callback.onNextChapter()
-                return true
-            }
-
-            KeyEvent.KEYCODE_BUTTON_A,
-            KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                if (down && event.repeatCount == 0) activateSelected()
-                return true
-            }
-
-            KeyEvent.KEYCODE_BUTTON_B,
-            KeyEvent.KEYCODE_BACK -> {
-                if (down && event.repeatCount == 0) callback.onBack()
-                return true
-            }
-
-            KeyEvent.KEYCODE_BUTTON_START,
-            KeyEvent.KEYCODE_MENU -> {
-                if (down && event.repeatCount == 0) callback.onShowMenu()
-                return true
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_BUTTON_A,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER,
+                KeyEvent.KEYCODE_BUTTON_L1,
+                KeyEvent.KEYCODE_BUTTON_R1,
+                KeyEvent.KEYCODE_PAGE_UP,
+                KeyEvent.KEYCODE_PAGE_DOWN -> return true
+                }
             }
         }
         return false
@@ -237,6 +1282,10 @@ class DualReaderPresentation(
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        callback.onBack()
+        if (page != Page.HOME) {
+            showPage(Page.HOME)
+        } else {
+            callback.onBack()
+        }
     }
 }
