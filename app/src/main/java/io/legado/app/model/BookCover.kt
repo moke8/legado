@@ -3,6 +3,7 @@ package io.legado.app.model
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.annotation.Keep
@@ -53,6 +54,8 @@ object BookCover {
         private set
     lateinit var defaultDrawable: Drawable
         private set
+    var defaultCoverLight: Boolean = true
+        private set
 
 
     init {
@@ -76,11 +79,38 @@ object BookCover {
         val path = appCtx.getPrefString(key)
         if (path.isNullOrBlank()) {
             defaultDrawable = appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
+            defaultCoverLight = isLightDrawable(defaultDrawable)
             return
         }
         defaultDrawable = kotlin.runCatching {
             BitmapDrawable(appCtx.resources, BitmapUtils.decodeBitmap(path, 600, 900))
         }.getOrDefault(appCtx.resources.getDrawable(R.drawable.image_cover_default, null))
+        defaultCoverLight = isLightDrawable(defaultDrawable)
+    }
+
+    private fun isLightDrawable(drawable: Drawable): Boolean {
+        val bitmap = (drawable as? BitmapDrawable)?.bitmap ?: return false
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return false
+        val samples = 16
+        val stepX = kotlin.math.max(1, bitmap.width / samples)
+        val stepY = kotlin.math.max(1, bitmap.height / samples)
+        var total = 0.0
+        var count = 0
+        var y = stepY / 2
+        while (y < bitmap.height) {
+            var x = stepX / 2
+            while (x < bitmap.width) {
+                val pixel = bitmap.getPixel(x, y)
+                val luminance = (Color.red(pixel) * 0.299f +
+                    Color.green(pixel) * 0.587f +
+                    Color.blue(pixel) * 0.114f) / 255f
+                total += luminance
+                count++
+                x += stepX
+            }
+            y += stepY
+        }
+        return count > 0 && total / count > 0.62
     }
 
     /**

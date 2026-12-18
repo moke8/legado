@@ -119,13 +119,20 @@ class CoverImageView @JvmOverloads constructor(
         name?.toStringArray()?.let { name ->
             namePaint.textSize = viewWidth / 6
             namePaint.strokeWidth = namePaint.textSize / 5
+            val darkText = BookCover.defaultCoverLight
             name.forEachIndexed { index, char ->
-                namePaint.color = Color.WHITE
-                namePaint.style = Paint.Style.STROKE
-                canvas.drawText(char, startX, startY, namePaint)
-                namePaint.color = context.accentColor
-                namePaint.style = Paint.Style.FILL
-                canvas.drawText(char, startX, startY, namePaint)
+                if (darkText) {
+                    namePaint.color = Color.BLACK
+                    namePaint.style = Paint.Style.FILL
+                    canvas.drawText(char, startX, startY, namePaint)
+                } else {
+                    namePaint.color = Color.WHITE
+                    namePaint.style = Paint.Style.STROKE
+                    canvas.drawText(char, startX, startY, namePaint)
+                    namePaint.color = context.accentColor
+                    namePaint.style = Paint.Style.FILL
+                    canvas.drawText(char, startX, startY, namePaint)
+                }
                 startY += namePaint.textHeight
                 if (startY > viewHeight * 0.8) {
                     startX += namePaint.textSize
@@ -141,13 +148,20 @@ class CoverImageView @JvmOverloads constructor(
             startX = width * 0.8f
             startY = viewHeight * 0.95f - author.size * authorPaint.textHeight
             startY = maxOf(startY, viewHeight * 0.3f)
+            val darkText = BookCover.defaultCoverLight
             author.forEach {
-                authorPaint.color = Color.WHITE
-                authorPaint.style = Paint.Style.STROKE
-                canvas.drawText(it, startX, startY, authorPaint)
-                authorPaint.color = context.accentColor
-                authorPaint.style = Paint.Style.FILL
-                canvas.drawText(it, startX, startY, authorPaint)
+                if (darkText) {
+                    authorPaint.color = Color.BLACK
+                    authorPaint.style = Paint.Style.FILL
+                    canvas.drawText(it, startX, startY, authorPaint)
+                } else {
+                    authorPaint.color = Color.WHITE
+                    authorPaint.style = Paint.Style.STROKE
+                    canvas.drawText(it, startX, startY, authorPaint)
+                    authorPaint.color = context.accentColor
+                    authorPaint.style = Paint.Style.FILL
+                    canvas.drawText(it, startX, startY, authorPaint)
+                }
                 startY += authorPaint.textHeight
                 if (startY > viewHeight * 0.95) {
                     return@let
