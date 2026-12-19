@@ -976,6 +976,8 @@
     <string name="welcome_style_summary">启动界面图片和是否显示文字等</string>
     <string name="show_welcome_text">显示文字</string>
     <string name="welcome_text">阅读|享受美好时光</string>
+    <string name="welcome_tagline">两块屏，一起读。</string>
+    <string name="welcome_signature">阅读·DUO 双屏版</string>
     <string name="custom_welcome">自定义欢迎页</string>
     <string name="custom_welcome_summary">是否使用自定义欢迎页</string>
     <string name="show_icon">显示图标</string>
@@ -1262,6 +1264,8 @@
     <string name="dual_duration_seconds">%1$d 秒</string>
     <string name="dual_duration_under_minute">不到 1 分钟</string>
     <string name="dual_reading_title">正在阅读</string>
+    <string name="dual_portrait_reading">双屏阅读</string>
+    <string name="dual_portrait_force_landscape_hint">检测到系统处于强制横屏，双屏阅读的竖屏模式无法生效。请先关闭强制横屏后再试。</string>
     <string name="dual_page_progress">第 %1$d / %2$d 页</string>
     <string name="dual_toc_hints">A 跳转   B 返回</string>
     <string name="dual_tts_hints">A 播放 / 暂停   B 返回</string>
@@ -1299,6 +1303,7 @@
     <string name="dual_dashboard_most_read_sub">按累计时长</string>
     <string name="dual_module_eyebrow">DUAL-SCREEN MANAGEMENT</string>
     <string name="dual_module_preview">实时预览</string>
+    <string name="dual_preview_chapter_title">示例章节</string>
     <string name="dual_preview_badge">实时预览 · 下屏调整立即生效</string>
     <string name="dual_preview_text">夜色像一张缓缓收拢的网，把远处的灯火与近处的雨声一并罩住。他站在窗前，看着玻璃上蜿蜒的水痕，忽然意识到，有些答案并不藏在路的尽头，而藏在每一次回头里。</string>
     <string name="multi_select">多选</string>
@@ -1329,7 +1334,27 @@
     <string name="dual_reader_prefs_title">阅读偏好</string>
     <string name="dual_reader_prefs_sub">自动阅读 · 音量键 · 屏幕常亮</string>
     <string name="dual_keymap_title">按键与手柄</string>
-    <string name="dual_about_title">关于双屏版</string>
+    <string name="dual_about_title">关于 阅读·DUO</string>
+    <string name="dual_about_sub">阅读·DUO 双屏版</string>
+    <string name="dual_about_app_name">阅读·DUO</string>
+    <string name="dual_about_version">版本 %1$s</string>
+    <string name="dual_about_tagline">基于开源阅读（Legado）打造的\n双屏阅读版</string>
+    <string name="dual_about_github_label">开源地址 · GitHub</string>
+    <string name="dual_about_github_display">github.com/moke8/legado</string>
+    <string name="dual_about_github_url">https://github.com/moke8/legado</string>
+    <string name="dual_about_github_desc">基于开源阅读开发，欢迎 Star 支持</string>
+    <string name="dual_about_star">欢迎 Star</string>
+    <string name="dual_about_qq_title">QQ 交流群</string>
+    <string name="dual_about_qq_number">1128436730</string>
+    <string name="dual_about_qq_hint">欢迎加入群聊，扫码或搜索群号</string>
+    <string name="dual_about_qq_action">点击卡片复制群号</string>
+    <string name="dual_about_qq_qr_desc">QQ 交流群二维码</string>
+    <string name="dual_about_donate_title">请作者喝杯咖啡</string>
+    <string name="dual_about_donate_desc">开发不易，感谢你的支持</string>
+    <string name="dual_about_donate_hint">微信扫码支持作者</string>
+    <string name="dual_about_donate_qr_desc">微信收款码</string>
+    <string name="dual_about_hints">A 打开 GitHub　　X 复制群号　　B 返回</string>
+    <string name="dual_about_footer">感谢开源阅读作者及所有贡献者 · GPL-3.0</string>
     <string name="dual_reader_ui_title">阅读界面</string>
     <string name="dual_reader_ui_sub">字体、主题与阅读界面</string>
     <string name="dual_keymap_content">方向键
@@ -1355,15 +1380,6 @@ L1 / R1
 
 Start
 • 在书架、管理、设置之间切换</string>
-    <string name="dual_about_content">Legado 双屏版
-
-阅读时：上屏显示正文，下屏显示正在阅读的书籍详情、阅读进度以及「目录 / 朗读 / 界面 / 设置」四个入口。
-
-书架上屏：显示当前选中书籍的封面、阅读时间、上次阅读和进度。
-
-下屏：原生书架、管理、设置三个区域；管理模块与设置页面全部在下屏完成，上屏实时展示当前上下文与预览。
-
-音乐动态：授权通知使用权后，支持 QQ 音乐与网易云音乐的媒体会话；播放时在阅读下屏切换为音乐卡片。</string>
     <string name="dual_new_group">新建分组</string>
     <string name="dual_import_source">导入书源</string>
     <string name="dual_import_rss_source">导入订阅源</string>
@@ -1412,7 +1428,7 @@ Start
     <string name="dual_backup_none">尚未备份</string>
     <string name="dual_tts_sub_format">%1$s · %2$sx</string>
     <string name="dual_storage_sub_format">缓存 %1$s · 共占用 %2$s</string>
-    <string name="dual_discover_count_format">%1$d 个可发现书源</string>
+    <string name="dual_discover_count_format">%1$d 个书源</string>
     <string name="dual_rss_count_format">%1$d 个启用订阅源</string>
     <string name="dual_rss_source_count_format">%1$d 个订阅源</string>
     <string name="dual_rule_sub_count_format">%1$d 条规则订阅</string>
@@ -1629,6 +1645,9 @@ Start
     <string name="dual_text_back">返回</string>
     <string name="dual_action_more">更多</string>
     <string name="dual_exit_confirm_title">退出应用？</string>
+    <string name="dual_add_shelf_prompt_title">退出阅读？</string>
+    <string name="dual_add_shelf_prompt_summary">《%1$s》还没有加入书架</string>
+    <string name="dual_add_shelf_later">晚点再说</string>
     <string name="dual_modal_hints">A 选择   B 关闭</string>
     <string name="dual_source_refreshed">发现缓存已刷新</string>
     <string name="dual_explore_key_hints">Ⓐ 开始阅读　　Ⓧ 加入书架　　Ⓑ 返回</string>
@@ -1637,6 +1656,7 @@ Start
     <string name="dual_book_intro_empty">暂无简介</string>
     <string name="dual_explore_kind_sub">发现分类</string>
     <string name="dual_home_key_hints">Ⓐ 继续阅读　　Ⓧ 书籍详情</string>
+    <string name="dual_external_link_unavailable">未安装可打开此链接的应用，已阻止跳转</string>
     <string name="dual_open_url_failed">无法打开链接</string>
     <string name="dual_discover_subtitle">从书源里发现下一本好书</string>
     <string name="dual_discover_kinds_title">探索分类</string>

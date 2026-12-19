@@ -979,6 +979,8 @@
     <string name="welcome_style_summary">Startup screen image and whether to display text, etc.</string>
     <string name="show_welcome_text">Display text</string>
     <string name="welcome_text">阅读|享受美好时光</string>
+    <string name="welcome_tagline">Two screens, one story.</string>
+    <string name="welcome_signature">Legado·DUO</string>
     <string name="custom_welcome">Customize the welcome page</string>
     <string name="custom_welcome_summary">Whether to use a customized welcome page</string>
     <string name="show_icon">Show icon</string>
@@ -1264,6 +1266,8 @@
     <string name="dual_duration_seconds">%1$d s</string>
     <string name="dual_duration_under_minute">Under 1 min</string>
     <string name="dual_reading_title">Now Reading</string>
+    <string name="dual_portrait_reading">Dual-screen reading</string>
+    <string name="dual_portrait_force_landscape_hint">Forced landscape is enabled, so dual-screen portrait reading cannot rotate. Please turn off forced landscape and try again.</string>
     <string name="dual_page_progress">Page %1$d / %2$d</string>
     <string name="dual_toc_hints">A Jump   B Back</string>
     <string name="dual_tts_hints">A Play / Pause   B Back</string>
@@ -1301,6 +1305,7 @@
     <string name="dual_dashboard_most_read_sub">By total time</string>
     <string name="dual_module_eyebrow">DUAL-SCREEN MANAGEMENT</string>
     <string name="dual_module_preview">Live preview</string>
+    <string name="dual_preview_chapter_title">Sample chapter</string>
     <string name="dual_preview_badge">Live preview · changes apply immediately</string>
     <string name="dual_preview_text">Night draws its net slowly, gathering distant lights and nearby rain. Standing by the window, he watched the trails on the glass and realized that some answers are not at the end of the road, but in every glance back.</string>
     <string name="multi_select">Multi-select</string>
@@ -1331,7 +1336,27 @@
     <string name="dual_reader_prefs_title">Reading preferences</string>
     <string name="dual_reader_prefs_sub">Auto page · volume keys · keep awake</string>
     <string name="dual_keymap_title">Buttons and controller</string>
-    <string name="dual_about_title">About dual-screen</string>
+    <string name="dual_about_title">About Legado·DUO</string>
+    <string name="dual_about_sub">Legado·DUO dual-screen</string>
+    <string name="dual_about_app_name">Legado·DUO</string>
+    <string name="dual_about_version">Version %1$s</string>
+    <string name="dual_about_tagline">A dual-screen reader built on\nopen-source Legado</string>
+    <string name="dual_about_github_label">Open source · GitHub</string>
+    <string name="dual_about_github_display">github.com/moke8/legado</string>
+    <string name="dual_about_github_url">https://github.com/moke8/legado</string>
+    <string name="dual_about_github_desc">Built on open-source Legado. Stars are welcome!</string>
+    <string name="dual_about_star">Star on GitHub</string>
+    <string name="dual_about_qq_title">QQ community</string>
+    <string name="dual_about_qq_number">1128436730</string>
+    <string name="dual_about_qq_hint">Join the group via the QR code or group number</string>
+    <string name="dual_about_qq_action">Tap the card to copy the group number</string>
+    <string name="dual_about_qq_qr_desc">QQ group QR code</string>
+    <string name="dual_about_donate_title">Buy the author a coffee</string>
+    <string name="dual_about_donate_desc">Development takes effort — thanks for your support!</string>
+    <string name="dual_about_donate_hint">Scan with WeChat to support</string>
+    <string name="dual_about_donate_qr_desc">WeChat payment QR code</string>
+    <string name="dual_about_hints">A Open GitHub    X Copy QQ group    B Back</string>
+    <string name="dual_about_footer">Thanks to the Legado authors and contributors · GPL-3.0</string>
     <string name="dual_reader_ui_title">Reading interface</string>
     <string name="dual_reader_ui_sub">Font, theme and reading appearance</string>
     <string name="dual_keymap_content">D-pad
@@ -1357,15 +1382,6 @@ L1 / R1
 
 Start
 • Switch between Bookshelf, Manage and Settings</string>
-    <string name="dual_about_content">Legado dual-screen
-
-Reading: the upper screen shows content; the lower screen shows current book details, progress and four entries: Contents / Speech / Interface / Settings.
-
-Bookshelf: the upper screen shows the selected book cover, reading time, last read and progress.
-
-The lower screen has native Bookshelf, Manage and Settings tabs. Management and settings pages are completed on the lower screen while the upper screen shows live context and previews.
-
-Music: after granting notification access, media sessions from QQ Music and NetEase Cloud Music are supported; playback switches the reading lower screen to a music card.</string>
     <string name="dual_new_group">New group</string>
     <string name="dual_import_source">Import source</string>
     <string name="dual_import_rss_source">Import RSS source</string>
@@ -1414,7 +1430,7 @@ Music: after granting notification access, media sessions from QQ Music and NetE
     <string name="dual_backup_none">Never backed up</string>
     <string name="dual_tts_sub_format">%1$s · %2$sx</string>
     <string name="dual_storage_sub_format">Cache %1$s · Total %2$s</string>
-    <string name="dual_discover_count_format">%1$d explore sources</string>
+    <string name="dual_discover_count_format">%1$d sources</string>
     <string name="dual_rss_count_format">%1$d enabled RSS sources</string>
     <string name="dual_rss_source_count_format">%1$d RSS sources</string>
     <string name="dual_rule_sub_count_format">%1$d rule subscriptions</string>
@@ -1631,6 +1647,9 @@ Music: after granting notification access, media sessions from QQ Music and NetE
     <string name="dual_text_back">Back</string>
     <string name="dual_action_more">More</string>
     <string name="dual_exit_confirm_title">Exit app?</string>
+    <string name="dual_add_shelf_prompt_title">Exit reading?</string>
+    <string name="dual_add_shelf_prompt_summary">%1$s is not on your shelf yet</string>
+    <string name="dual_add_shelf_later">Not now</string>
     <string name="dual_modal_hints">A Select   B Close</string>
     <string name="dual_source_refreshed">Explore cache refreshed</string>
     <string name="dual_explore_key_hints">Ⓐ Read　　Ⓧ Add to shelf　　Ⓑ Back</string>
@@ -1639,6 +1658,7 @@ Music: after granting notification access, media sessions from QQ Music and NetE
     <string name="dual_book_intro_empty">No description</string>
     <string name="dual_explore_kind_sub">Explore category</string>
     <string name="dual_home_key_hints">Ⓐ Continue　　Ⓧ Book details</string>
+    <string name="dual_external_link_unavailable">No app can open this link; navigation was blocked</string>
     <string name="dual_open_url_failed">Unable to open link</string>
     <string name="dual_discover_subtitle">Discover new books from your sources</string>
     <string name="dual_discover_kinds_title">Explore categories</string>
