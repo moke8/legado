@@ -100,6 +100,7 @@ import io.legado.app.model.remote.RemoteBook
 import io.legado.app.model.rss.Rss
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.ui.association.OnLineImportActivity
+import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.dual.DualRowAdapter.DualRowItem
 import com.script.rhino.runScriptWithContext
 import io.legado.app.ui.dual.DualRowAdapter.Trail
@@ -4488,8 +4489,14 @@ class DualShelfPresentation(
             }
 
             Page.READ_RECORDS, Page.BOOKMARKS -> {
-                val book = item.payload as? Book ?: return
-                host.onShelfBookActivated(book, inBookshelf = !book.isNotShelf)
+                val book = item.payload as? Book
+                if (book != null) {
+                    host.onShelfBookActivated(book, inBookshelf = !book.isNotShelf)
+                } else {
+                    // 非书架书退出后可能已从数据库删除，但阅读记录/书签仍保留。
+                    // 原版行为是在书籍不存在时进入搜索；双屏页也应保持同样行为。
+                    openRecordSearch(item.title)
+                }
             }
 
             Page.THEME -> {
@@ -4539,6 +4546,20 @@ class DualShelfPresentation(
             }
 
             else -> Unit
+        }
+    }
+
+    private fun openRecordSearch(bookName: String) {
+        if (bookName.isBlank()) return
+        host.lifecycleScope.launch {
+            val book = withContext(Dispatchers.IO) {
+                appDb.bookDao.findByName(bookName).firstOrNull()
+            }
+            if (book != null) {
+                host.onShelfBookActivated(book, inBookshelf = !book.isNotShelf)
+            } else {
+                SearchActivity.start(host.hostContext, bookName)
+            }
         }
     }
 
