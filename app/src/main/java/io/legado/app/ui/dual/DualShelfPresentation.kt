@@ -3347,7 +3347,6 @@ class DualShelfPresentation(
         if (row < exploreNextLoadRow) return
         val request = exploreRequest
         val baseBooks = exploreBooks
-        val selectedIndex = exploreSelectedIndex
         val target = maxOf(span * 2, 12)
         exploreLoadingMore = true
         loadIo({
@@ -3359,8 +3358,11 @@ class DualShelfPresentation(
             exploreNextLoadRow += 2
             if (added.isNotEmpty()) {
                 exploreBooks = baseBooks + added
-                exploreSelectedIndex = selectedIndex.coerceIn(0, exploreBooks.lastIndex)
-                exploreAdapter.submit(exploreBooks, exploreSelectedIndex)
+                exploreSelectedIndex = exploreSelectedIndex.coerceIn(0, exploreBooks.lastIndex)
+                // 使用追加插入，不重建整个列表；同时使用加载完成时的当前选中项，
+                // 避免加载期间用户已经移动焦点却被旧选中项覆盖。
+                exploreAdapter.append(added)
+                exploreAdapter.setSelected(exploreSelectedIndex)
                 updateExplorePreview()
                 maybeLoadMoreExploreBooks()
             }

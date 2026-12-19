@@ -25,6 +25,14 @@ class DualExploreAdapter(
         notifyDataSetChanged()
     }
 
+    /** 懒加载追加时不重绑已有项，保留当前选中和焦点状态。 */
+    fun append(items: List<SearchBook>) {
+        if (items.isEmpty()) return
+        val start = books.size
+        books = books + items
+        notifyItemRangeInserted(start, items.size)
+    }
+
     fun setSelected(index: Int) {
         if (books.isEmpty()) return
         val next = index.coerceIn(0, books.lastIndex)
