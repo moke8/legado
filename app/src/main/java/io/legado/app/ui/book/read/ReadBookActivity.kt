@@ -341,7 +341,15 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         dualMangaController.onTurnPage = { next ->
             if (dualMangaActive) {
-                keyPage(if (next) PageDirection.NEXT else PageDirection.PREV)
+                // ReadView 在漫画模式下不可见，keyPage 依赖翻页动画结束才会推进
+                // 阅读页；隐藏视图不会绘制，动画可能永远不结束。直接从 PageFactory
+                // 推进一页/一章，确保滚动流拼接后阅读进度和章节加载同步前进。
+                val pageFactory = binding.readView.pageFactory
+                if (next) {
+                    pageFactory.moveToNext(upContent = true)
+                } else {
+                    pageFactory.moveToPrev(upContent = true)
+                }
             }
         }
         window.setBackgroundDrawable(null)
