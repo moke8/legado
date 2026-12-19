@@ -2,13 +2,8 @@ name: Build Web
 
 on:
   push:
-    branches:
-      - master
-    paths:
-      - '**/modules/web/**'
-  pull_request:
-    paths:
-      - '**/modules/web/**'
+    tags:
+      - '**'
   workflow_dispatch:
 
 env:
