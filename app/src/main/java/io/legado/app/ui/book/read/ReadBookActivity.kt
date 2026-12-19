@@ -317,14 +317,6 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var videoStatusHideJob: Runnable? = null
     private var videoPausedByLifecycle = false
     private var videoHintShown = false
-    private var videoHeaders: Map<String, String> = emptyMap()
-    private val videoMirrorSyncRunnable = object : Runnable {
-        override fun run() {
-            if (videoPlayer == null) return
-            syncVideoMirrorNow()
-            handler.postDelayed(this, 500L)
-        }
-    }
     private val videoUrlRegex = Regex(
         """https?://[^\s"'<>]+\.m3u8(?:\?[^\s"'<>]*)?""",
         RegexOption.IGNORE_CASE
@@ -547,10 +539,6 @@ class ReadBookActivity : BaseReadBookActivity(),
                         override fun onDualPortraitOrientationBlocked() {
                             this@ReadBookActivity.showDualPortraitForceLandscapeReminder()
                         }
-
-                        override fun onVideoToggle() {
-                            this@ReadBookActivity.toggleVideoPlayback()
-                        }
                     },
                     dualMangaController
                 )
@@ -595,7 +583,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             if (manga || videoPlayer != null) View.INVISIBLE else View.VISIBLE
         dualMangaController.setPortraitMode(dualPortraitMode)
         current.setMangaMode(manga)
-        current.setVideoMode(!manga && videoPlayer != null, videoUrl, videoHeaders)
         if (manga) {
             dualMangaController.setPages(
                 book,
@@ -625,7 +612,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         ) {
             loadDualChapters(book, current)
         }
-        syncVideoMirrorNow()
     }
 
     private fun loadDualReadTime(book: Book, presentation: DualReaderPresentation) {
@@ -738,7 +724,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         val headers: Map<String, String> = runCatching {
             ReadBook.bookSource?.getHeaderMap(true) ?: emptyMap<String, String>()
         }.getOrDefault(emptyMap())
-        videoHeaders = headers
         val player = ExoPlayerHelper.createHttpExoPlayer(this)
         videoPlayer = player
         player.addListener(object : Player.Listener {
@@ -777,20 +762,14 @@ class ReadBookActivity : BaseReadBookActivity(),
         player.setMediaItem(ExoPlayerHelper.createMediaItem(url, headers))
         player.playWhenReady = true
         player.prepare()
-        dualReaderPresentation?.setVideoMode(true, url, headers)
-        handler.removeCallbacks(videoMirrorSyncRunnable)
-        handler.post(videoMirrorSyncRunnable)
     }
 
     @SuppressLint("UnsafeOptInUsageError")
     private fun stopVideoPlayback() {
-        handler.removeCallbacks(videoMirrorSyncRunnable)
-        dualReaderPresentation?.setVideoMode(false, null, emptyMap())
         val player = videoPlayer
         videoPlayer = null
         player?.release()
         videoUrl = null
-        videoHeaders = emptyMap()
         videoPausedByLifecycle = false
         videoHintShown = false
         videoStatusHideJob?.let { handler.removeCallbacks(it) }
@@ -815,17 +794,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             player.play()
             showVideoStatus(getString(R.string.dual_video_playing), true)
         }
-        syncVideoMirrorNow()
-    }
-
-    @SuppressLint("UnsafeOptInUsageError")
-    private fun syncVideoMirrorNow() {
-        val player = videoPlayer ?: return
-        dualReaderPresentation?.syncVideoPlayback(
-            player.currentPosition,
-            player.playWhenReady && player.playbackState != Player.STATE_ENDED,
-            player.playbackState == Player.STATE_ENDED
-        )
     }
 
     private fun showVideoStatus(
@@ -918,7 +886,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             videoPausedByLifecycle = false
             videoPlayer?.play()
         }
-        syncVideoMirrorNow()
         ReadBook.readStartTime = System.currentTimeMillis()
         if (bookChanged) {
             bookChanged = false
@@ -956,7 +923,6 @@ class ReadBookActivity : BaseReadBookActivity(),
                 it.pause()
             }
         }
-        syncVideoMirrorNow()
         closeDualConfig()
         dualPanelResumed = false
         super.onPause()

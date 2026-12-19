@@ -1,7 +1,6 @@
 package io.legado.app.ui.dual
 
 import android.animation.ObjectAnimator
-import android.annotation.SuppressLint
 import android.animation.ValueAnimator
 import android.app.Presentation
 import android.content.pm.ActivityInfo
@@ -28,7 +27,6 @@ import android.view.Display
 import android.view.GestureDetector
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.TextureView
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -45,7 +43,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.get
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.viewpager2.widget.ViewPager2
-import androidx.media3.exoplayer.ExoPlayer
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.request.target.CustomTarget
@@ -68,7 +65,6 @@ import io.legado.app.databinding.ViewDualReaderTtsBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.glide.BlurTransformation
-import io.legado.app.help.exoplayer.ExoPlayerHelper
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.view.ThemeRadioNoButton
 import io.legado.app.lib.theme.getPrimaryTextColor
@@ -133,7 +129,6 @@ class DualReaderPresentation(
         fun onEnterDualPortraitReading()
         fun onExitDualPortraitReading()
         fun onDualPortraitOrientationBlocked() {}
-        fun onVideoToggle() {}
     }
 
     private enum class Page { HOME, TOC, TTS, STYLE, SETTINGS }
@@ -224,16 +219,6 @@ class DualReaderPresentation(
     private var portraitOrientationCheck: Runnable? = null
     private var mangaMode = false
     private var mangaControlsVisible = false
-    private var videoMode = false
-    private var videoSourceUrl: String? = null
-    private var videoHeaders: Map<String, String> = emptyMap()
-    private var mirrorPlayer: ExoPlayer? = null
-    private val videoMirrorView = TextureView(context).apply {
-        visibility = View.GONE
-        isClickable = true
-        isFocusable = false
-        setBackgroundColor(Color.BLACK)
-    }
 
     var bookUrl: String? = null
         private set
@@ -281,18 +266,6 @@ class DualReaderPresentation(
         )
         portraitPreviewView.visibility = View.GONE
         portraitPreviewView.onTurnPage = { next -> callback.onTurnPage(next) }
-        binding.pageContainer.addView(
-            videoMirrorView,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        videoMirrorView.setOnClickListener { callback.onVideoToggle() }
-        videoMirrorView.setOnLongClickListener {
-            callback.onShowMenu()
-            true
-        }
         styleBinding.styleHost.addView(
             styleConfigBinding.root,
             FrameLayout.LayoutParams(
@@ -770,20 +743,7 @@ class DualReaderPresentation(
             settingsBinding.root.visibility =
                 if (target == Page.SETTINGS) View.VISIBLE else View.GONE
             portraitPreviewView.visibility = View.GONE
-            videoMirrorView.visibility = View.GONE
             updateMangaChrome()
-            return
-        }
-        if (portraitMode && videoMode) {
-            homeBinding.root.visibility = View.GONE
-            tocBinding.root.visibility = View.GONE
-            ttsBinding.root.visibility = View.GONE
-            styleBinding.root.visibility = View.GONE
-            settingsBinding.root.visibility = View.GONE
-            portraitPreviewView.visibility = View.GONE
-            videoMirrorView.visibility = View.VISIBLE
-            videoMirrorView.bringToFront()
-            ensureMirrorPlayer()
             return
         }
         homeBinding.root.visibility =
@@ -796,7 +756,6 @@ class DualReaderPresentation(
             if (!portraitMode && target == Page.STYLE) View.VISIBLE else View.GONE
         settingsBinding.root.visibility =
             if (!portraitMode && target == Page.SETTINGS) View.VISIBLE else View.GONE
-        videoMirrorView.visibility = View.GONE
         portraitPreviewView.visibility = if (portraitMode) View.VISIBLE else View.GONE
         if (portraitMode) portraitPreviewView.bringToFront()
         if (target == Page.HOME) updateReaderCardChrome()
@@ -1347,9 +1306,6 @@ class DualReaderPresentation(
         if (!mangaMode) {
             musicHandler.post(musicPollRunnable)
         }
-        if (portraitMode && videoMode) {
-            showPageSilently(page)
-        }
     }
 
     override fun onStop() {
@@ -1360,7 +1316,6 @@ class DualReaderPresentation(
         if (page == Page.STYLE) {
             ReadBookConfig.save()
         }
-        releaseMirrorPlayer()
         super.onStop()
     }
 
@@ -1464,69 +1419,7 @@ class DualReaderPresentation(
             schedulePortraitOrientationCheck()
         } else {
             cancelPortraitOrientationCheck()
-            releaseMirrorPlayer()
             showPage(Page.HOME)
-        }
-    }
-
-    fun setVideoMode(
-        enabled: Boolean,
-        url: String?,
-        headers: Map<String, String>
-    ) {
-        val nextUrl = if (enabled) url else null
-        if (videoMode == enabled && videoSourceUrl == nextUrl && videoHeaders == headers) {
-            if (portraitMode) showPageSilently(page)
-            return
-        }
-        videoMode = enabled
-        videoSourceUrl = nextUrl
-        videoHeaders = if (enabled) headers.toMap() else emptyMap()
-        if (!enabled) {
-            releaseMirrorPlayer()
-        }
-        if (portraitMode) {
-            showPageSilently(page)
-        }
-    }
-
-    @SuppressLint("UnsafeOptInUsageError")
-    private fun ensureMirrorPlayer() {
-        if (!videoMode || !portraitMode) return
-        val url = videoSourceUrl ?: return
-        if (mirrorPlayer != null) return
-        val player = ExoPlayerHelper.createHttpExoPlayer(context)
-        player.volume = 0f
-        player.setVideoTextureView(videoMirrorView)
-        player.setMediaItem(ExoPlayerHelper.createMediaItem(url, videoHeaders))
-        player.playWhenReady = true
-        player.prepare()
-        mirrorPlayer = player
-    }
-
-    @SuppressLint("UnsafeOptInUsageError")
-    private fun releaseMirrorPlayer() {
-        val player = mirrorPlayer
-        mirrorPlayer = null
-        player?.release()
-        videoMirrorView.visibility = View.GONE
-    }
-
-    @SuppressLint("UnsafeOptInUsageError")
-    fun syncVideoPlayback(positionMs: Long, playWhenReady: Boolean, ended: Boolean) {
-        val player = mirrorPlayer ?: return
-        if (ended) {
-            player.playWhenReady = false
-            if (player.currentPosition < positionMs) {
-                player.seekTo(positionMs)
-            }
-            return
-        }
-        if (player.playWhenReady != playWhenReady) {
-            player.playWhenReady = playWhenReady
-        }
-        if (kotlin.math.abs(player.currentPosition - positionMs) > 800L) {
-            player.seekTo(positionMs)
         }
     }
 
