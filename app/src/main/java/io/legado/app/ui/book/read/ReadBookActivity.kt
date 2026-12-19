@@ -6,10 +6,12 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.provider.Settings
+import android.view.Display
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -258,6 +260,17 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var dualPortraitMode = false
     private var dualPortraitRestoreOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var dualPortraitReverse = false
+    private var dualDisplayListenerRegistered = false
+    private val dualDisplayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY && dualPortraitMode) {
+                updateDualPortraitDirection()
+                window.decorView.post { updateDualPortraitDirection() }
+            }
+        }
+    }
     private var dualPortraitOrientationReminderShown = false
     private var dualPortraitOrientationCheck: Runnable? = null
     private var dualMangaActive = false
@@ -2210,6 +2223,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         dualPortraitMode = true
         dualPortraitOrientationReminderShown = false
         dualPortraitReverse = false
+        registerDualDisplayListener()
         dualPortraitRestoreOrientation = requestedOrientation
         // 竖屏双屏阅读由系统方向传感器决定正向/反向竖屏，避免设备从另一侧旋转时画面倒置。
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
@@ -2223,6 +2237,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (!dualPortraitMode) return
         dualPortraitMode = false
         dualPortraitReverse = false
+        unregisterDualDisplayListener()
         cancelDualPortraitOrientationCheck()
         dualPortraitOrientationReminderShown = false
         requestedOrientation = if (DualScreenHelper.otherDisplay(this) != null) {
@@ -2233,9 +2248,26 @@ class ReadBookActivity : BaseReadBookActivity(),
         dualReaderPresentation?.setPortraitReadingMode(false)
     }
 
+    private fun registerDualDisplayListener() {
+        if (dualDisplayListenerRegistered) return
+        val manager = getSystemService(android.content.Context.DISPLAY_SERVICE) as? DisplayManager
+            ?: return
+        manager.registerDisplayListener(dualDisplayListener, android.os.Handler(Looper.getMainLooper()))
+        dualDisplayListenerRegistered = true
+    }
+
+    private fun unregisterDualDisplayListener() {
+        if (!dualDisplayListenerRegistered) return
+        val manager = getSystemService(android.content.Context.DISPLAY_SERVICE) as? DisplayManager
+        manager?.unregisterDisplayListener(dualDisplayListener)
+        dualDisplayListenerRegistered = false
+    }
+
     /**
      * 上屏使用 SENSOR_PORTRAIT 自己旋转；这里把上屏实际 display rotation
      * 映射回副屏窗口需要的固定 PORTRAIT / REVERSE_PORTRAIT，避免下屏不跟随。
+     * 180 度翻转时 Configuration.orientation 可能仍然是 portrait，
+     * 所以必须同时监听 DisplayManager.onDisplayChanged。
      */
     private fun updateDualPortraitDirection(panel: DualReaderPresentation? = dualReaderPresentation) {
         if (!dualPortraitMode) return
@@ -2301,6 +2333,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onDestroy() {
+        unregisterDualDisplayListener()
         cancelDualPortraitOrientationCheck()
         dualMangaController.release()
         closeDualConfig()

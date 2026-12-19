@@ -1393,8 +1393,12 @@ class DualReaderPresentation(
     fun setPortraitOrientation(reverse: Boolean) {
         if (portraitReverse == reverse) return
         portraitReverse = reverse
+        mangaController?.setPortraitReverse(reverse)
         if (portraitMode) {
             applyPortraitWindowOrientation(true)
+            if (!mangaMode) {
+                updatePortraitPreview()
+            }
         }
     }
 
@@ -1406,6 +1410,9 @@ class DualReaderPresentation(
         portraitMode = enabled
         applyPortraitWindowOrientation(enabled)
         mangaController?.setPortraitMode(enabled)
+        if (!enabled) {
+            mangaController?.setPortraitReverse(false)
+        }
         if (enabled) {
             showPageSilently(page)
             if (!mangaMode) {
@@ -1465,7 +1472,33 @@ class DualReaderPresentation(
 
     fun updatePortraitPreview() {
         if (!portraitMode || mangaMode) return
-        portraitPreviewView.setPreviewText(buildNextPagePreviewText())
+        val text = if (portraitReverse) {
+            // 设备向左旋转：上屏在左、当前页在上屏，下屏在右显示下一页。
+            buildNextPagePreviewText()
+        } else {
+            // 设备向右旋转：下屏在左，左侧应显示上一页，上屏在右显示当前页。
+            buildPreviousPagePreviewText()
+        }
+        portraitPreviewView.setPreviewText(text)
+    }
+
+    private fun buildPreviousPagePreviewText(): String {
+        val builder = StringBuilder()
+        val chapter = ReadBook.curTextChapter
+        if (chapter != null) {
+            val current = ReadBook.durPageIndex
+            if (current > 0) {
+                chapter.getPage(current - 1)?.text?.let { builder.append(it) }
+            } else {
+                ReadBook.prevTextChapter?.let { prev ->
+                    val last = prev.lastIndex
+                    if (last >= 0) {
+                        prev.getPage(last)?.text?.let { builder.append(it) }
+                    }
+                }
+            }
+        }
+        return builder.toString().trimStart()
     }
 
     private fun buildNextPagePreviewText(): String {

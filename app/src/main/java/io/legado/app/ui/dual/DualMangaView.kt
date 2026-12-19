@@ -50,6 +50,7 @@ class DualMangaController(private val context: Context) {
         private set
 
     private var orientation = Orientation.LANDSCAPE
+    private var portraitReverse = false
     private var book: Book? = null
     private var currentUrls: List<String> = emptyList()
     private var nextUrls: List<String> = emptyList()
@@ -111,6 +112,16 @@ class DualMangaController(private val context: Context) {
     fun release() {
         clear()
         scope.cancel()
+    }
+
+    /**
+     * 竖屏双屏中，向左/向右旋转会让上下屏互换左右位置。
+     * 阅读顺序要求左边的物理屏幕显示当前页（上一页），右边显示下一页。
+     */
+    fun setPortraitReverse(reverse: Boolean) {
+        if (portraitReverse == reverse) return
+        portraitReverse = reverse
+        invalidateViews()
     }
 
     fun setPortraitMode(enabled: Boolean) {
@@ -493,13 +504,20 @@ class DualMangaController(private val context: Context) {
 
     private fun drawPortrait(canvas: Canvas, view: DualMangaView) {
         if (view.width <= 0 || view.height <= 0) return
-        val bitmap = if (view.screenIndex == 0) {
+        // 正常竖屏（设备向右旋转）下屏在左，左侧应放当前页；
+        // 反向竖屏（设备向左旋转）上屏在左，左侧仍放当前页。
+        val showsCurrent = if (portraitReverse) {
+            view.screenIndex == 0
+        } else {
+            view.screenIndex == 1
+        }
+        val bitmap = if (showsCurrent) {
             currentBitmaps.firstOrNull()
         } else {
             nextBitmaps.firstOrNull()
         }
         if (bitmap == null) {
-            val waiting = if (view.screenIndex == 0) {
+            val waiting = if (showsCurrent) {
                 currentUrls.isNotEmpty()
             } else {
                 nextUrls.isNotEmpty()
