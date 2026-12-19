@@ -60,7 +60,6 @@ class DualMangaController(private val context: Context) {
     private var streamUrls: List<String> = emptyList()
     private var streamBitmaps: List<Bitmap> = emptyList()
     private var streamAppendedNext = false
-    private var streamTurnPending = false
     private var upperWidth = 0
     private var upperHeight = 0
     private var lowerWidth = 0
@@ -104,7 +103,6 @@ class DualMangaController(private val context: Context) {
         streamUrls = emptyList()
         streamBitmaps = emptyList()
         streamAppendedNext = false
-        streamTurnPending = false
         resetTransform()
         invalidateViews()
     }
@@ -136,7 +134,6 @@ class DualMangaController(private val context: Context) {
             streamBitmaps = currentBitmaps
         }
         streamAppendedNext = false
-        streamTurnPending = false
         resetTransform()
         invalidateViews()
     }
@@ -156,12 +153,12 @@ class DualMangaController(private val context: Context) {
         isActive = true
         val oldNextUrls = this.nextUrls
         val pageChanged = currentUrls != this.currentUrls
-        // 横屏自动滚到下一页时，下一批 currentUrls 就是上一批的 nextUrls。
-        // 只有在这种自动翻页链路中，才保留已经拼好的长图流，不重置滚动位置。
+        // 横屏自动滚到下一页时，新的 currentUrls 已经位于长图流末尾，
+        // 这时必须保留已经拼好的内容，不能因为页面变化而丢掉上一页/上一章。
         val continuingStream = !isPortraitMode() &&
-            streamTurnPending && currentUrls.isNotEmpty() && currentUrls == oldNextUrls
-        // 无论继续拼页，还是普通翻页，开始处理新的一页后都要清除待处理状态。
-        streamTurnPending = false
+            currentUrls.isNotEmpty() &&
+            streamUrls.size >= currentUrls.size &&
+            streamUrls.takeLast(currentUrls.size) == currentUrls
         this.currentUrls = currentUrls
         this.nextUrls = nextUrls
         val resetStream = pageChanged && !continuingStream
@@ -211,6 +208,9 @@ class DualMangaController(private val context: Context) {
             if (request != requestId) return@launch
             nextBitmaps = loadedNext
             invalidateViews()
+            // 用户可能已经滚到当前页底部，此时下一页/下一章图片才加载完成；
+            // 必须在加载完成后再次检查，否则底部不会自动拼接。
+            maybeAppendNextPage()
         }
     }
 
@@ -431,7 +431,6 @@ class DualMangaController(private val context: Context) {
 
     private fun turnPage(next: Boolean) {
         if (!isActive) return
-        streamTurnPending = false
         resetTransform()
         invalidateViews()
         onTurnPage?.invoke(next)
@@ -442,7 +441,7 @@ class DualMangaController(private val context: Context) {
      * 同时推进原来的阅读页，保证目录、进度和章节加载仍由阅读器维护。
      */
     private fun maybeAppendNextPage() {
-        if (!isActive || isPortraitMode() || streamTurnPending ||
+        if (!isActive || isPortraitMode() ||
             streamAppendedNext || nextUrls.isEmpty() || nextBitmaps.isEmpty()
         ) {
             return
@@ -451,7 +450,6 @@ class DualMangaController(private val context: Context) {
         streamUrls = streamUrls + nextUrls
         streamBitmaps = streamBitmaps + nextBitmaps
         streamAppendedNext = true
-        streamTurnPending = true
         clampTransform()
         invalidateViews()
         onTurnPage?.invoke(true)
