@@ -344,13 +344,8 @@ class ReadBookActivity : BaseReadBookActivity(),
             if (dualMangaActive) {
                 // ReadView 在漫画模式下不可见，keyPage 依赖翻页动画结束才会推进
                 // 阅读页；隐藏视图不会绘制，动画可能永远不结束。直接从 PageFactory
-                // 推进一页/一章，确保滚动流拼接后阅读进度和章节加载同步前进。
-                val pageFactory = binding.readView.pageFactory
-                if (next) {
-                    pageFactory.moveToNext(upContent = true)
-                } else {
-                    pageFactory.moveToPrev(upContent = true)
-                }
+                // 推进，并跳过只有标题、没有图片的空白页。
+                advanceMangaPage(next)
             }
         }
         window.setBackgroundDrawable(null)
@@ -594,6 +589,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         current.setMangaMode(manga)
         current.setVideoMode(videoPlayer != null)
         if (manga) {
+            normalizeMangaCurrentPage()
             dualMangaController.setPages(
                 book,
                 mangaPageImageSources(0),
@@ -845,18 +841,69 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
+    private fun pageImageSources(page: TextPage?): List<String> {
+        return page?.lines?.flatMap { line ->
+            line.columns.filterIsInstance<ImageColumn>().map { it.src }
+        } ?: emptyList()
+    }
+
     private fun mangaPageImageSources(offset: Int): List<String> {
         val chapter = ReadBook.curTextChapter ?: return emptyList()
         var pageIndex = ReadBook.durPageIndex + offset
-        var targetChapter = chapter
-        if (pageIndex >= chapter.pageSize) {
-            targetChapter = ReadBook.nextTextChapter ?: return emptyList()
-            pageIndex -= chapter.pageSize
+        // offset=0 只取当前页，避免“当前页没有图片”时阅读进度长期停在文字页。
+        if (offset <= 0) {
+            if (pageIndex !in 0 until chapter.pageSize) return emptyList()
+            return pageImageSources(chapter.getPage(pageIndex))
         }
-        if (pageIndex < 0) return emptyList()
-        val page = targetChapter.getPage(pageIndex) ?: return emptyList()
-        return page.lines.flatMap { line ->
-            line.columns.filterIsInstance<ImageColumn>().map { it.src }
+        var targetChapter = chapter
+        var allowNextChapter = true
+        var guard = 0
+        while (guard++ < 32) {
+            if (pageIndex < 0) return emptyList()
+            if (pageIndex >= targetChapter.pageSize) {
+                if (!allowNextChapter) return emptyList()
+                val next = ReadBook.nextTextChapter ?: return emptyList()
+                pageIndex = if (targetChapter.pageSize > 0) {
+                    pageIndex - targetChapter.pageSize
+                } else {
+                    0
+                }
+                targetChapter = next
+                allowNextChapter = false
+            }
+            val images = pageImageSources(targetChapter.getPage(pageIndex))
+            if (images.isNotEmpty()) return images
+            pageIndex++
+        }
+        return emptyList()
+    }
+
+    /** 漫画章节的开头/卷首可能只有标题文字，没有图片；跳过这些空白页。 */
+    private fun normalizeMangaCurrentPage() {
+        if (!dualMangaActive) return
+        val factory = binding.readView.pageFactory
+        var guard = 0
+        while (mangaPageImageSources(0).isEmpty() && guard++ < 32 && factory.hasNext()) {
+            if (!factory.moveToNext(upContent = true)) break
+        }
+    }
+
+    private fun advanceMangaPage(next: Boolean) {
+        val factory = binding.readView.pageFactory
+        var moved = if (next) {
+            factory.moveToNext(upContent = true)
+        } else {
+            factory.moveToPrev(upContent = true)
+        }
+        if (!moved) return
+        var guard = 0
+        while (mangaPageImageSources(0).isEmpty() && guard++ < 32) {
+            val nextMoved = if (next) {
+                factory.moveToNext(upContent = true)
+            } else {
+                factory.moveToPrev(upContent = true)
+            }
+            if (!nextMoved) break
         }
     }
 

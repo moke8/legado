@@ -60,6 +60,7 @@ class DualMangaController(private val context: Context) {
     private var streamUrls: List<String> = emptyList()
     private var streamBitmaps: List<Bitmap> = emptyList()
     private var streamAppendedNext = false
+    private var currentPageLoading = false
     private var upperWidth = 0
     private var upperHeight = 0
     private var lowerWidth = 0
@@ -103,6 +104,7 @@ class DualMangaController(private val context: Context) {
         streamUrls = emptyList()
         streamBitmaps = emptyList()
         streamAppendedNext = false
+        currentPageLoading = false
         resetTransform()
         invalidateViews()
     }
@@ -164,10 +166,8 @@ class DualMangaController(private val context: Context) {
         val resetStream = pageChanged && !continuingStream
         if (resetStream) {
             resetTransform()
-            currentBitmaps = emptyList()
-            nextBitmaps = emptyList()
+            // 新页解码完成前保留旧画面，避免翻页/切换章节时先清空成黑屏再出现图片。
             streamUrls = currentUrls
-            streamBitmaps = emptyList()
             streamAppendedNext = false
             invalidateViews()
         } else if (continuingStream) {
@@ -179,6 +179,7 @@ class DualMangaController(private val context: Context) {
             streamBitmaps = currentBitmaps
         }
         loadJob?.cancel()
+        currentPageLoading = true
         val request = ++requestId
         val currentUrlSnapshot = currentUrls
         val nextUrlSnapshot = nextUrls
@@ -194,8 +195,10 @@ class DualMangaController(private val context: Context) {
             if (request != requestId) return@launch
             currentBitmaps = loadedCurrent
             if (!isPortraitMode() && (resetStream || streamBitmaps.isEmpty())) {
-                streamUrls = currentUrls
-                streamBitmaps = loadedCurrent
+                if (loadedCurrent.isNotEmpty() || streamBitmaps.isEmpty()) {
+                    streamUrls = currentUrls
+                    streamBitmaps = loadedCurrent
+                }
             }
             invalidateViews()
             val loadedNext = withContext(Dispatchers.IO) {
@@ -207,6 +210,7 @@ class DualMangaController(private val context: Context) {
             }
             if (request != requestId) return@launch
             nextBitmaps = loadedNext
+            currentPageLoading = false
             invalidateViews()
             // 用户可能已经滚到当前页底部，此时下一页/下一章图片才加载完成；
             // 必须在加载完成后再次检查，否则底部不会自动拼接。
@@ -217,14 +221,33 @@ class DualMangaController(private val context: Context) {
     private suspend fun loadBitmap(book: Book, src: String): Bitmap? {
         if (src.isBlank()) return null
         return try {
-            val file = ImageProvider.cacheImage(book, src, ReadBook.bookSource)
-            if (!file.exists()) return null
+            var file = ImageProvider.cacheImage(book, src, ReadBook.bookSource)
+            var bitmap = decodeMangaFile(file)
+            if (bitmap == null && file.exists()) {
+                // 上一次下载中断/源站返回错误页面时可能留下无法解码的缓存文件。
+                // 删除后重新下载一次，避免该图片永久黑屏。
+                file.delete()
+                file = ImageProvider.cacheImage(book, src, ReadBook.bookSource)
+                bitmap = decodeMangaFile(file)
+            }
+            bitmap
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    private fun decodeMangaFile(file: java.io.File): Bitmap? {
+        if (!file.exists() || file.length() <= 0L) return null
+        return try {
             // 双屏漫画流会长期持有 Bitmap。不能直接使用 ImageProvider 的 LruCache
             // Bitmap（缓存淘汰时会 recycle），否则下一次 onDraw 会抛
             // “Canvas: trying to use a recycled bitmap”。
-            BitmapUtils.decodeBitmap(file.absolutePath, decodeWidth())
-                ?: SvgUtils.createBitmap(file.absolutePath, decodeWidth())
-        } catch (e: Exception) {
+            // 同时限制解码高度，避免超长条漫解码出数百 MB 的单张 Bitmap。
+            val width = decodeWidth()
+            val maxHeight = maxOf(4096, width * 2)
+            BitmapUtils.decodeBitmap(file.absolutePath, width, maxHeight)
+                ?: SvgUtils.createBitmap(file.absolutePath, width, maxHeight)
+        } catch (e: Throwable) {
             null
         }
     }
@@ -370,6 +393,7 @@ class DualMangaController(private val context: Context) {
         panY += delta
         clampTransform()
         maybeAppendNextPage()
+        trimStreamCache()
         invalidateViews()
     }
 
@@ -392,6 +416,7 @@ class DualMangaController(private val context: Context) {
         }
         clampTransform()
         maybeAppendNextPage()
+        trimStreamCache()
         invalidateViews()
     }
 
@@ -441,7 +466,7 @@ class DualMangaController(private val context: Context) {
      * 同时推进原来的阅读页，保证目录、进度和章节加载仍由阅读器维护。
      */
     private fun maybeAppendNextPage() {
-        if (!isActive || isPortraitMode() ||
+        if (!isActive || isPortraitMode() || currentPageLoading ||
             streamAppendedNext || nextUrls.isEmpty() || nextBitmaps.isEmpty()
         ) {
             return
@@ -451,8 +476,36 @@ class DualMangaController(private val context: Context) {
         streamBitmaps = streamBitmaps + nextBitmaps
         streamAppendedNext = true
         clampTransform()
+        trimStreamCache()
         invalidateViews()
         onTurnPage?.invoke(true)
+    }
+
+    /**
+     * 连续滚动流会跨页/跨章节累积图片；只保留视口附近的一段，
+     * 防止读完半本漫画后内存耗尽导致后续页面黑屏。
+     */
+    private fun trimStreamCache() {
+        if (isPortraitMode() || streamUrls.size != streamBitmaps.size) return
+        val minKeep = maxOf(6, currentUrls.size + nextUrls.size + 2)
+        if (streamBitmaps.size <= minKeep) return
+        val width = layoutWidth()
+        var removeCount = 0
+        var removeHeight = 0f
+        while (streamBitmaps.size - removeCount > minKeep) {
+            val bitmap = streamBitmaps[removeCount]
+            val pageHeight = (bitmap.height.toDouble() * width /
+                bitmap.width.coerceAtLeast(1).toDouble() * zoom).toFloat()
+            // 只有被移除的内容已经完全滚出视口上方时才丢弃。
+            if (panY < removeHeight + pageHeight) break
+            removeHeight += pageHeight
+            removeCount++
+        }
+        if (removeCount <= 0) return
+        streamUrls = streamUrls.drop(removeCount)
+        streamBitmaps = streamBitmaps.drop(removeCount)
+        panY = (panY - removeHeight).coerceAtLeast(0f)
+        clampTransform()
     }
 
     fun draw(canvas: Canvas, view: DualMangaView) {
@@ -466,17 +519,16 @@ class DualMangaController(private val context: Context) {
 
     private fun drawLandscape(canvas: Canvas, view: DualMangaView) {
         if (view.width <= 0 || view.height <= 0) return
-        if (currentBitmaps.isEmpty()) {
+        val width = layoutWidth()
+        val screenScale = if (view.screenIndex == 1) lowerScale() else 1f
+        val screenTop = if (view.screenIndex == 1) upperHeight.toFloat() else 0f
+        val bitmaps = streamBitmaps.ifEmpty { currentBitmaps }
+        if (bitmaps.isEmpty()) {
             if (currentUrls.isNotEmpty()) {
                 drawLoading(canvas, view)
             }
             return
         }
-        val width = layoutWidth()
-        val screenScale = if (view.screenIndex == 1) lowerScale() else 1f
-        val screenTop = if (view.screenIndex == 1) upperHeight.toFloat() else 0f
-        val bitmaps = streamBitmaps.ifEmpty { currentBitmaps }
-        if (bitmaps.isEmpty()) return
         val rect = RectF()
         var baseTop = 0f
         canvas.save()
