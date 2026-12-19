@@ -29,6 +29,11 @@ class TextFontWeightConverter(context: Context, attrs: AttributeSet?) :
         }
     }
 
+    fun setEnabledColor(color: Int) {
+        enabledSpan = ForegroundColorSpan(color)
+        upUi(ReadBookConfig.textBold)
+    }
+
     @Suppress("MemberVisibilityCanBePrivate")
     fun upUi(type: Int) {
         spannableString.removeSpan(enabledSpan)

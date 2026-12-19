@@ -44,7 +44,6 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ThemeConfig
-import io.legado.app.lib.theme.accentColor
 import io.legado.app.model.BookCover
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.read.config.PaddingConfigDialog
@@ -160,7 +159,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
             DualShelfNavigationMemory.pending = null
         }
         hideSystemBars()
-        val accent = ColorStateList.valueOf(accentColor)
+        val accent = ColorStateList.valueOf(DualTheme.ACCENT)
         binding.pbProgress.progressTintList = accent
         binding.btnContinue.backgroundTintList = accent
         binding.btnContinue.setOnClickListener {

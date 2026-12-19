@@ -66,7 +66,6 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.glide.BlurTransformation
 import io.legado.app.lib.theme.bottomBackground
-import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.view.ThemeRadioNoButton
 import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.model.BookCover
@@ -75,7 +74,6 @@ import io.legado.app.service.BaseReadAloudService
 import io.legado.app.service.DualMusicNotificationListenerService
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.utils.ChineseUtils
-import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.getIndexById
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.postEvent
@@ -275,6 +273,7 @@ class DualReaderPresentation(
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
+        DualTheme.tintControls(binding.root)
         setupHome()
         setupToc()
         setupTts()
@@ -463,15 +462,11 @@ class DualReaderPresentation(
     private fun applyStyleTextColors(view: View, textColor: Int) {
         when (view) {
             is ThemeRadioNoButton -> {
-                val checkedText = if (ColorUtils.isColorLight(context.accentColor)) {
-                    Color.BLACK
-                } else {
-                    Color.WHITE
-                }
+                view.setAccentColor(DualTheme.ACCENT)
                 view.setTextColor(
                     ColorStateList(
                         arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                        intArrayOf(checkedText, textColor)
+                        intArrayOf(Color.WHITE, textColor)
                     )
                 )
             }
@@ -498,6 +493,8 @@ class DualReaderPresentation(
         styleBinding.btnStyleBack.setColorFilter(textColor)
         applyStyleTextColors(styleConfigBinding.root, textColor)
         applyStyleTextColors(styleBinding.root, textColor)
+        textFontWeightConverter.setEnabledColor(DualTheme.ACCENT)
+        chineseConverter.setEnabledColor(DualTheme.ACCENT)
         styleBinding.tvStyleTitle.setTextColor(textColor)
         tvPageAnim.setTextColor(textColor)
         tvBgTs.setTextColor(textColor)

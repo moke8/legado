@@ -9,7 +9,6 @@ import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.databinding.ItemDualChapterBinding
-import io.legado.app.lib.theme.accentColor
 
 /**
  * 下屏目录列表。
@@ -69,7 +68,10 @@ class DualChapterAdapter(
             setBackgroundResource(
                 if (selected) R.drawable.bg_dual_item_selected else android.R.color.transparent
             )
-            val color = if (selected) context.accentColor else ContextCompat.getColor(context, R.color.primaryText)
+            val color = ContextCompat.getColor(
+                context,
+                if (selected) R.color.dual_accent else R.color.primaryText
+            )
             setTextColor(color)
             setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
             setOnClickListener { onChapterClick(chapter) }

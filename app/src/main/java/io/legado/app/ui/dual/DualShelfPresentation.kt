@@ -94,7 +94,6 @@ import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
 import io.legado.app.help.source.sortUrls
 import io.legado.app.help.storage.Backup
-import io.legado.app.lib.theme.accentColor
 import io.legado.app.model.ReadBook
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.remote.RemoteBook
@@ -187,6 +186,7 @@ class DualShelfPresentation(
             binding.pageHost.addView(root)
         }
         root.visibility = View.GONE
+        DualTheme.tintControls(root)
         return this
     }
 
@@ -4745,7 +4745,7 @@ class DualShelfPresentation(
         if (view == null) return
         val drawable = GradientDrawable().apply {
             setColor(Color.TRANSPARENT)
-            setStroke(dp(2), context.accentColor)
+            setStroke(dp(2), DualTheme.ACCENT)
             cornerRadius = dp(8).toFloat()
         }
         padCursorView = view

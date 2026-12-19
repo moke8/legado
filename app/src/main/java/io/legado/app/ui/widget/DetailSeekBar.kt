@@ -13,6 +13,7 @@ import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
 import io.legado.app.utils.ColorUtils
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.progressAdd
 
 
@@ -44,6 +45,7 @@ class DetailSeekBar @JvmOverloads constructor(
         binding.tvSeekValue.setTextColor(color)
         binding.ivSeekPlus.setColorFilter(color, PorterDuff.Mode.SRC_IN)
         binding.ivSeekReduce.setColorFilter(color, PorterDuff.Mode.SRC_IN)
+        binding.seekBar.applyTint(color)
     }
 
     init {

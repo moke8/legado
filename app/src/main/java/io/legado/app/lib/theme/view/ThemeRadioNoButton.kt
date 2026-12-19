@@ -18,6 +18,7 @@ class ThemeRadioNoButton(context: Context, attrs: AttributeSet) :
     AppCompatRadioButton(context, attrs) {
 
     private val isBottomBackground: Boolean
+    private var overrideAccentColor: Int? = null
 
     init {
         val typedArray = context.obtainStyledAttributes(attrs, R.styleable.ThemeRadioNoButton)
@@ -28,11 +29,16 @@ class ThemeRadioNoButton(context: Context, attrs: AttributeSet) :
         TooltipCompat.setTooltipText(this, text)
     }
 
+    fun setAccentColor(color: Int) {
+        overrideAccentColor = color
+        initTheme()
+    }
+
     private fun initTheme() {
         when {
             isInEditMode -> Unit
             isBottomBackground -> {
-                val accentColor = context.accentColor
+                val accentColor = overrideAccentColor ?: context.accentColor
                 val isLight = ColorUtils.isColorLight(context.bottomBackground)
                 val textColor = context.getPrimaryTextColor(isLight)
                 val checkedTextColor = if (ColorUtils.isColorLight(accentColor)) {
@@ -55,7 +61,7 @@ class ThemeRadioNoButton(context: Context, attrs: AttributeSet) :
                 )
             }
             else -> {
-                val accentColor = context.accentColor
+                val accentColor = overrideAccentColor ?: context.accentColor
                 val defaultTextColor = context.getCompatColor(R.color.primaryText)
                 val checkedTextColor = if (ColorUtils.isColorLight(accentColor)) {
                     Color.BLACK

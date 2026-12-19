@@ -82,6 +82,16 @@ class SmoothCheckBox @JvmOverloads constructor(
         }
     }
 
+    /** 双屏浅色页面使用固定高对比度颜色，避免跟随夜间主题 accent 变白。 */
+    fun setDualColors(checkedColor: Int) {
+        mCheckedColor = checkedColor
+        mUnCheckedColor = 0xFFE3E5F0.toInt()
+        mFloorUnCheckedColor = 0x33000000
+        mTickPaint.color = Color.WHITE
+        mFloorColor = if (mChecked) mCheckedColor else mFloorUnCheckedColor
+        invalidate()
+    }
+
     override fun isChecked(): Boolean {
         return mChecked
     }

@@ -98,6 +98,7 @@ class DualRowAdapter(
                     ivRowChevron.visibility = if (item.editable) View.VISIBLE else View.GONE
                     // ViewHolder 被复用时先清掉旧监听，避免 setChecked 触发上一行的回调。
                     swRow.setOnCheckedChangeListener(null)
+                    DualTheme.tintSwitch(swRow)
                     swRow.isChecked = item.checked
                     swRow.setOnCheckedChangeListener { _, isChecked ->
                         onSwitch?.invoke(item, isChecked)
