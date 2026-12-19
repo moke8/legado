@@ -17,6 +17,8 @@ import io.legado.app.R
 import io.legado.app.data.entities.Book
 import io.legado.app.model.ImageProvider
 import io.legado.app.model.ReadBook
+import io.legado.app.utils.BitmapUtils
+import io.legado.app.utils.SvgUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -204,8 +206,13 @@ class DualMangaController(private val context: Context) {
     private suspend fun loadBitmap(book: Book, src: String): Bitmap? {
         if (src.isBlank()) return null
         return try {
-            ImageProvider.cacheImage(book, src, ReadBook.bookSource)
-            ImageProvider.getImage(book, src, decodeWidth())
+            val file = ImageProvider.cacheImage(book, src, ReadBook.bookSource)
+            if (!file.exists()) return null
+            // 双屏漫画流会长期持有 Bitmap。不能直接使用 ImageProvider 的 LruCache
+            // Bitmap（缓存淘汰时会 recycle），否则下一次 onDraw 会抛
+            // “Canvas: trying to use a recycled bitmap”。
+            BitmapUtils.decodeBitmap(file.absolutePath, decodeWidth())
+                ?: SvgUtils.createBitmap(file.absolutePath, decodeWidth())
         } catch (e: Exception) {
             null
         }
