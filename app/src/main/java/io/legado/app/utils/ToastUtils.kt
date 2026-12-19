@@ -27,7 +27,9 @@ fun Context.toastOnUi(message: CharSequence?, duration: Int = Toast.LENGTH_SHORT
     runOnUI {
         kotlin.runCatching {
             toast?.cancel()
-            toast = Toast(this)
+            // Presentation 等副屏窗口直接创建自定义 Toast，Android 16 会触发
+            // Window type mismatch；统一用应用上下文创建 Toast，避免窗口类型不匹配。
+            toast = Toast(applicationContext)
             val isLight = ColorUtils.isColorLight(bottomBackground)
             ViewToastBinding.inflate(layoutInflater).run {
                 toast?.view = root
@@ -45,7 +47,7 @@ fun Context.toastOnUiLegacy(message: CharSequence) {
     runOnUI {
         kotlin.runCatching {
             if (toastLegacy == null || BuildConfig.DEBUG || AppConfig.recordLog) {
-                toastLegacy = Toast.makeText(this, message, Toast.LENGTH_SHORT)
+                toastLegacy = Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT)
             } else {
                 toastLegacy?.setText(message)
                 toastLegacy?.duration = Toast.LENGTH_SHORT
@@ -67,7 +69,7 @@ fun Context.longToastOnUiLegacy(message: CharSequence) {
     runOnUI {
         kotlin.runCatching {
             if (toastLegacy == null || BuildConfig.DEBUG || AppConfig.recordLog) {
-                toastLegacy = Toast.makeText(this, message, Toast.LENGTH_LONG)
+                toastLegacy = Toast.makeText(applicationContext, message, Toast.LENGTH_LONG)
             } else {
                 toastLegacy?.setText(message)
                 toastLegacy?.duration = Toast.LENGTH_LONG

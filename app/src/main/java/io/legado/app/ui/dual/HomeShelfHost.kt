@@ -27,7 +27,8 @@ class HomeShelfHost(private val activity: DualHomeActivity) : DualShelfHost, Lif
 
     override fun onShelfExitConfirmed() = activity.onShelfExitConfirmed()
 
-    override fun onShelfBookActivated(book: Book) = activity.onShelfBookActivated(book)
+    override fun onShelfBookActivated(book: Book, inBookshelf: Boolean) =
+        activity.onShelfBookActivated(book, inBookshelf)
 
     override fun onShelfBookSelected(book: Book) = activity.onShelfBookSelected(book)
 

@@ -39,6 +39,13 @@ class DetailSeekBar @JvmOverloads constructor(
             binding.seekBar.max = value
         }
 
+    fun setContentColor(color: Int) {
+        binding.tvSeekTitle.setTextColor(color)
+        binding.tvSeekValue.setTextColor(color)
+        binding.ivSeekPlus.setColorFilter(color, PorterDuff.Mode.SRC_IN)
+        binding.ivSeekReduce.setColorFilter(color, PorterDuff.Mode.SRC_IN)
+    }
+
     init {
         val typedArray = context.obtainStyledAttributes(attrs, R.styleable.DetailSeekBar)
         isBottomBackground =

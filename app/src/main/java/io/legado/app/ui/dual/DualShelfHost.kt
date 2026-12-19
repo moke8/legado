@@ -24,7 +24,7 @@ interface DualShelfHost : LifecycleOwner {
     fun onShelfApplyTheme(config: ThemeConfig.Config) = Unit
     fun onShelfBack() = Unit
     fun onShelfExitConfirmed() = Unit
-    fun onShelfBookActivated(book: Book) = Unit
+    fun onShelfBookActivated(book: Book, inBookshelf: Boolean = true) = Unit
     fun onShelfBookSelected(book: Book) = Unit
     fun onShelfBookUpdated(book: Book) = Unit
     fun onShelfOpenBookEdit(book: Book) = Unit

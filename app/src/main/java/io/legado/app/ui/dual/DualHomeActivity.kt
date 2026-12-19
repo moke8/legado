@@ -8,6 +8,7 @@ import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.KeyEvent
@@ -37,7 +38,6 @@ import io.legado.app.databinding.ActivityDualHomeBinding
 import io.legado.app.databinding.ViewDualTopContextBinding
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.isAudio
-import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.simulatedTotalChapterNum
 import io.legado.app.help.config.AppConfig
@@ -120,6 +120,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     private var upperSecondary: DualShelfPresentation? = null
     private var upperSecondaryActive = false
     private var readTimeJob: Job? = null
+    private var keepShelfOnPause = false
+    private var pendingShelfNavigation: DualShelfNavigationState? = null
     private var booksFlowStarted = false
     private var groupsFlowStarted = false
 
@@ -154,6 +156,9 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) {
+            DualShelfNavigationMemory.pending = null
+        }
         hideSystemBars()
         val accent = ColorStateList.valueOf(accentColor)
         binding.pbProgress.progressTintList = accent
@@ -247,10 +252,20 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
             if (!booksFlowStarted) startBooksFlow()
             if (!groupsFlowStarted) startGroupsFlow()
         }
-        ensureSelection()
-        topMode = TopMode.BOOK
-        binding.flContext.visibility = View.GONE
+        val returningFromRead = keepShelfOnPause
+        keepShelfOnPause = false
+        if (!returningFromRead) {
+            ensureSelection()
+            topMode = TopMode.BOOK
+            binding.flContext.visibility = View.GONE
+        }
         showShelf()
+        val pendingNavigation = pendingShelfNavigation ?: DualShelfNavigationMemory.pending
+        pendingShelfNavigation = null
+        DualShelfNavigationMemory.pending = null
+        if (pendingNavigation != null && shelf?.currentPageName() != pendingNavigation.pageName) {
+            shelf?.restoreNavigationState(pendingNavigation)
+        }
         render()
     }
 
@@ -261,7 +276,13 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
 
     override fun onPause() {
         closeUpperSecondary()
-        dismissShelf()
+        // 保存下屏发现页状态，宿主暂停后 Presentation 被回收也能恢复。
+        val navigation = shelf?.captureNavigationState()
+        if (navigation != null) pendingShelfNavigation = navigation
+        DualShelfNavigationMemory.pending = pendingShelfNavigation
+        if (!keepShelfOnPause) {
+            dismissShelf()
+        }
         super.onPause()
     }
 
@@ -316,9 +337,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     }
 
     private fun isDualShelfBook(book: Book): Boolean {
-        if (book.isAudio) return false
-        if (!book.isLocal && book.isImage && AppConfig.showMangaUi) return false
-        return true
+        // 双屏阅读同时支持文字书和图片/漫画书，类型判断沿用 Book.isImage。
+        return !book.isAudio
     }
 
     private fun ensureSelection() {
@@ -786,17 +806,25 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
         val mutedColor = Color.argb(
             160, Color.red(textColor), Color.green(textColor), Color.blue(textColor)
         )
-        val book = selectedBook()
-        top.tvPreviewBook.text = book?.name ?: getString(R.string.dual_reader_ui_title)
-        top.tvPreviewChapter.text = book?.durChapterTitle.orEmpty()
+        // 设置页上屏只用固定预览文案，避免书籍简介过长把预览标志挤出屏幕。
+        top.tvPreviewBook.text = getString(R.string.dual_top_preview_title)
+        top.tvPreviewChapter.text = getString(R.string.dual_preview_chapter_title)
         top.tvPreviewBook.setTextColor(mutedColor)
         top.tvPreviewChapter.setTextColor(mutedColor)
         top.tvPreviewBody.setTextColor(textColor)
         top.tvPreviewBody.textSize = ReadBookConfig.textSize.toFloat()
         top.tvPreviewBody.letterSpacing = ReadBookConfig.letterSpacing
         top.tvPreviewBody.setLineSpacing(ReadBookConfig.lineSpacingExtra.toFloat(), 1f)
-        top.tvPreviewBody.text = book?.intro?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.dual_preview_text)
+        val screenHeightDp = dm.heightPixels / dm.density
+        val lineHeightDp = (ReadBookConfig.textSize *
+            (dm.scaledDensity / dm.density) * 1.4f +
+            ReadBookConfig.lineSpacingExtra.coerceAtLeast(0)).coerceAtLeast(1f)
+        val availableHeightDp = (screenHeightDp - 150f).coerceAtLeast(60f)
+        top.tvPreviewBody.maxLines = (availableHeightDp / lineHeightDp)
+            .toInt()
+            .coerceIn(3, 8)
+        top.tvPreviewBody.ellipsize = TextUtils.TruncateAt.END
+        top.tvPreviewBody.text = getString(R.string.dual_preview_text)
     }
 
     fun onShelfShowDashboardContext() {
@@ -1290,8 +1318,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
         render()
     }
 
-    fun onShelfBookActivated(book: Book) {
-        openBook(book)
+    fun onShelfBookActivated(book: Book, inBookshelf: Boolean = true) {
+        openBook(book, inBookshelf)
     }
 
     fun onShelfBookUpdated(book: Book) {
@@ -1360,12 +1388,20 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
         if (topMode == TopMode.PREVIEW) renderTopPreview()
     }
 
-    private fun openBook(book: Book) {
-        selectedUrl = book.bookUrl
-        shelf?.select(book.bookUrl)
+    private fun openBook(book: Book, inBookshelf: Boolean = true) {
+        if (inBookshelf) {
+            selectedUrl = book.bookUrl
+            shelf?.select(book.bookUrl)
+        }
+        // 阅读期间保留下屏书架/发现页的状态，退出阅读后回到原来的页面。
+        val navigation = shelf?.captureNavigationState()
+        pendingShelfNavigation = navigation
+        DualShelfNavigationMemory.pending = navigation
+        keepShelfOnPause = true
         startActivity(
             Intent(this, ReadBookActivity::class.java)
                 .putExtra("bookUrl", book.bookUrl)
+                .putExtra("inBookshelf", inBookshelf)
         )
     }
 }

@@ -3,6 +3,7 @@ package io.legado.app.ui.dual
 import android.annotation.SuppressLint
 import android.app.Presentation
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PorterDuff
@@ -23,6 +24,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -41,6 +43,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.github.liuyueyi.quick.transfer.constants.TransType
 import io.legado.app.R
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.AppConst.appInfo
 import io.legado.app.constant.BookType
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
@@ -67,6 +70,7 @@ import io.legado.app.databinding.ViewDualPageBookInfoBinding
 import io.legado.app.databinding.ViewDualPageDiscoverBinding
 import io.legado.app.databinding.ViewDualPageListBinding
 import io.legado.app.databinding.ViewDualPageManageBinding
+import io.legado.app.databinding.ViewDualPageAboutBinding
 import io.legado.app.databinding.ViewDualPageShelfBinding
 import io.legado.app.databinding.ViewDualPageStaticBinding
 import io.legado.app.databinding.ViewDualPageTextInputBinding
@@ -75,6 +79,7 @@ import io.legado.app.databinding.ViewDualPageWebBinding
 import io.legado.app.databinding.ViewDualShelfBinding
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.addType
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.removeType
 import io.legado.app.help.book.simulatedTotalChapterNum
@@ -94,6 +99,7 @@ import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.remote.RemoteBook
 import io.legado.app.model.rss.Rss
 import io.legado.app.model.webBook.WebBook
+import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.dual.DualRowAdapter.DualRowItem
 import com.script.rhino.runScriptWithContext
 import io.legado.app.ui.dual.DualRowAdapter.Trail
@@ -106,9 +112,12 @@ import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefString
+import io.legado.app.utils.longSnackbar
+import io.legado.app.utils.openUrl
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefString
+import io.legado.app.utils.sendToClip
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -123,6 +132,26 @@ import java.util.Locale
  * 所有管理功能都在下屏内完成，不再启动旧版 Activity。上屏只负责展示当前上下文：
  * 书籍详情、管理总览、模块概览或阅读界面实时预览。
  */
+data class DualShelfNavigationState(
+    val pageName: String,
+    val exploreSource: BookSource?,
+    val exploreUrl: String?,
+    val exploreKindTitle: String,
+    val exploreSelectedIndex: Int,
+    val discoverSelectedUrl: String?,
+    val discoverExpandedUrl: String?,
+    val discoverExpandedPart: BookSourcePart?,
+    val discoverExpandedSource: BookSource?,
+    val discoverExpandedKinds: List<ExploreKind>,
+    val discoverFocusIsKinds: Boolean
+)
+
+/** 跨 Activity 重建保留一次发现页恢复状态。 */
+object DualShelfNavigationMemory {
+    var pending: DualShelfNavigationState? = null
+}
+
+
 class DualShelfPresentation(
     private val host: DualShelfHost,
     display: Display,
@@ -205,6 +234,11 @@ class DualShelfPresentation(
             LayoutInflater.from(context), binding.pageHost, false
         ).attachPage()
     }
+    private val aboutBinding by lazy {
+        ViewDualPageAboutBinding.inflate(
+            LayoutInflater.from(context), binding.pageHost, false
+        ).attachPage()
+    }
     private val bookEditBinding by lazy {
         ViewDualPageBookEditBinding.inflate(
             LayoutInflater.from(context), binding.pageHost, false
@@ -238,6 +272,7 @@ class DualShelfPresentation(
     private var discoverSetupDone = false
     private var appearanceSetupDone = false
     private var staticSetupDone = false
+    private var aboutSetupDone = false
     private var bookEditSetupDone = false
     private var ttsSetupDone = false
     private var editorSetupDone = false
@@ -268,13 +303,10 @@ class DualShelfPresentation(
         onClick = { index -> handleExploreGridClick(index) }
     )
 
-    private val discoverSourceAdapter = DualDiscoverSourceAdapter { index ->
-        activateDiscoverSource(index)
-    }
-
-    private val discoverKindsAdapter = DualHubAdapter { item ->
-        activateDiscoverKind(item.id)
-    }
+    private val discoverAdapter = DualDiscoverAdapter(
+        onSourceClick = { index -> activateDiscoverSource(index) },
+        onKindClick = { index -> activateDiscoverKind(index) }
+    )
 
     private val hubAdapter = DualHubAdapter { item -> openHub(item.id) }
 
@@ -328,6 +360,8 @@ class DualShelfPresentation(
     private var chooserSummary = ""
     private var chooserRows: List<DualRowItem> = emptyList()
     private var chooserOnPick: ((String) -> Unit)? = null
+    private val binaryPrompt by lazy { DualBinaryPrompt(context, binding.root) }
+    private var lastBackEventTime = 0L
     private var hostModalCallback: ((String) -> Unit)? = null
     private var hostModalHasPage = false
     private var inChooserCallback = false
@@ -353,6 +387,7 @@ class DualShelfPresentation(
     private var exploreKindTitle: String = ""
     private var exploreBooks: List<SearchBook> = emptyList()
     private var exploreSelectedIndex = 0
+    private var exploreRestoreIndex = -1
     private var discoverExpandedUrl: String? = null
     private var discoverExpandedPart: BookSourcePart? = null
     private var discoverExpandedSource: BookSource? = null
@@ -360,6 +395,8 @@ class DualShelfPresentation(
     private var discoverLoadingUrl: String? = null
     private var discoverSelectedUrl: String? = null
     private var discoverSources: List<BookSourcePart> = emptyList()
+    private var discoverSourceIndex = 0
+    private var discoverKindIndex = 0
     private var discoverFocusIsKinds = false
     private var discoverResetKindsSelection = false
 
@@ -538,30 +575,13 @@ class DualShelfPresentation(
 
     fun openEmbeddedExitConfirm() {
         if (!embeddedUpper) return
-        requestChooser(
+        binaryPrompt.show(
             title = context.getString(R.string.dual_exit_confirm_title),
-            asRoot = true,
-            rows = listOf(
-                DualRowItem(
-                    id = "exit",
-                    title = context.getString(R.string.exit),
-                    iconRes = R.drawable.ic_baseline_close,
-                    color = 0xFFE07B39.toInt()
-                ),
-                DualRowItem(
-                    id = "cancel",
-                    title = context.getString(R.string.cancel),
-                    iconRes = R.drawable.ic_check,
-                    color = 0xFF5C6274.toInt()
-                )
-            ),
-            onPick = { id ->
-                if (id == "exit") {
-                    host.onShelfExitConfirmed()
-                } else {
-                    host.onUpperSecondaryClosed()
-                }
-            }
+            summary = "",
+            aLabel = context.getString(R.string.exit),
+            bLabel = context.getString(R.string.cancel),
+            onA = { host.onShelfExitConfirmed() },
+            onB = { host.onUpperSecondaryClosed() }
         )
     }
 
@@ -954,7 +974,55 @@ class DualShelfPresentation(
         btnWebBack.setOnClickListener { goBack() }
         wvDualWeb.settings.javaScriptEnabled = true
         wvDualWeb.settings.domStorageEnabled = true
-        wvDualWeb.webViewClient = WebViewClient()
+        wvDualWeb.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val url = request?.url ?: return true
+                return handleDualWebUrl(url)
+            }
+
+            @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION", "KotlinRedundantDiagnosticSuppress")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                val uri = url?.let { Uri.parse(it) } ?: return true
+                return handleDualWebUrl(uri)
+            }
+        }
+    }
+
+    private fun handleDualWebUrl(url: Uri): Boolean {
+        return when (url.scheme?.lowercase()) {
+            // 页面内部协议交给 WebView 自己加载
+            "http", "https", "jsbridge", "about", "data", "blob" -> false
+
+            // Legado 自己的导入协议
+            "legado", "yuedu" -> {
+                context.startActivity(
+                    Intent(context, OnLineImportActivity::class.java).apply {
+                        data = url
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+                true
+            }
+
+            // 其他应用的 scheme（如 bilibili://）：优先直接交给系统唤醒对应 App；
+            // 没有可处理的应用时不再交给 WebView，否则会出现 ERR_UNKNOWN_URL_SCHEME。
+            else -> {
+                val opened = runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, url).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    )
+                }.isSuccess
+                if (!opened) {
+                    webBinding.root.longSnackbar(R.string.dual_external_link_unavailable)
+                }
+                true
+            }
+        }
     }
 
     private fun setupStaticPage() = staticBinding.run {
@@ -1080,9 +1148,9 @@ class DualShelfPresentation(
                 webSetupDone = true
             }
 
-            Page.ABOUT -> if (!staticSetupDone) {
-                setupStaticPage()
-                staticSetupDone = true
+            Page.ABOUT -> if (!aboutSetupDone) {
+                setupAboutPage()
+                aboutSetupDone = true
             }
 
             else -> if (!listSetupDone) {
@@ -1353,11 +1421,8 @@ class DualShelfPresentation(
             }
 
             Page.ABOUT -> {
-                showOnlyPage(staticBinding.root)
-                renderStaticText(
-                    R.string.dual_about_title,
-                    context.getString(R.string.dual_about_content)
-                )
+                showOnlyPage(aboutBinding.root)
+                renderAboutPage()
                 host.onShelfShowReaderPreviewContext()
             }
 
@@ -1705,25 +1770,14 @@ class DualShelfPresentation(
         (value * context.resources.displayMetrics.density).toInt()
 
     private fun showExitConfirm() {
-        requestChooser(
+        binaryPrompt.show(
             title = context.getString(R.string.dual_exit_confirm_title),
-            rows = listOf(
-                DualRowItem(
-                    id = "exit",
-                    title = context.getString(R.string.exit),
-                    iconRes = R.drawable.ic_baseline_close,
-                    color = 0xFFE07B39.toInt()
-                ),
-                DualRowItem(
-                    id = "cancel",
-                    title = context.getString(R.string.cancel),
-                    iconRes = R.drawable.ic_check,
-                    color = 0xFF5C6274.toInt()
-                )
-            )
-        ) { id ->
-            if (id == "exit") host.onShelfExitConfirmed()
-        }
+            summary = "",
+            aLabel = context.getString(R.string.exit),
+            bLabel = context.getString(R.string.cancel),
+            onA = { host.onShelfExitConfirmed() },
+            onB = {}
+        )
     }
 
     private fun openShelfBookMenu(book: Book) {
@@ -2672,43 +2726,98 @@ class DualShelfPresentation(
             appDb.bookSourceDao.flowExplore().first()
         }, { parts ->
             discoverSources = parts
-            val selectedIndex = parts.indexOfFirst {
-                it.bookSourceUrl == discoverSelectedUrl
-            }.let { if (it >= 0) it else 0 }
-            discoverSelectedUrl = parts.getOrNull(selectedIndex)?.bookSourceUrl
-            discoverSourceAdapter.setSelected(selectedIndex)
+            if (parts.isEmpty()) {
+                discoverSourceIndex = 0
+                discoverSelectedUrl = null
+            } else {
+                val selectedIndex = parts.indexOfFirst {
+                    it.bookSourceUrl == discoverSelectedUrl
+                }.let { if (it >= 0) it else 0 }
+                discoverSourceIndex = selectedIndex
+                discoverSelectedUrl = parts[selectedIndex].bookSourceUrl
+            }
+            if (discoverExpandedUrl != null &&
+                parts.none { it.bookSourceUrl == discoverExpandedUrl }
+            ) {
+                discoverExpandedUrl = null
+                discoverExpandedPart = null
+                discoverExpandedSource = null
+                discoverExpandedKinds = emptyList()
+                discoverFocusIsKinds = false
+            }
             syncDiscoverSources()
-            updateDiscoverPanel()
         }, {
             discoverSources = emptyList()
+            discoverSourceIndex = 0
+            discoverKindIndex = 0
+            discoverFocusIsKinds = false
             syncDiscoverSources()
-            updateDiscoverPanel()
         })
     }
 
     private fun syncDiscoverSources() {
         val page = discoverPageBinding
+        if (discoverResetKindsSelection) {
+            discoverKindIndex = 0
+            discoverResetKindsSelection = false
+        }
+        if (discoverSources.isEmpty()) {
+            discoverSourceIndex = 0
+            discoverKindIndex = 0
+            discoverFocusIsKinds = false
+        } else {
+            discoverSourceIndex = discoverSourceIndex.coerceIn(0, discoverSources.lastIndex)
+            if (discoverFocusIsKinds) {
+                if (discoverExpandedUrl == null || discoverExpandedKinds.isEmpty()) {
+                    discoverFocusIsKinds = false
+                    discoverKindIndex = 0
+                } else {
+                    discoverKindIndex = discoverKindIndex.coerceIn(
+                        0, discoverExpandedKinds.lastIndex
+                    )
+                }
+            }
+        }
+
         val expandedUrl = discoverExpandedUrl
         val loadingUrl = discoverLoadingUrl
-        val selectedIndex = discoverSources.indexOfFirst {
-            it.bookSourceUrl == discoverSelectedUrl
-        }.let { if (it >= 0) it else 0 }
-        val items = discoverSources.map { part ->
-            val group = part.bookSourceGroup?.takeIf { it.isNotBlank() } ?: part.bookSourceUrl
-            val subtitle = buildString {
-                append(group)
-                append(" · 可发现")
-                if (part.bookSourceUrl == expandedUrl) append(" · 已展开")
-            }
-            DualDiscoverSourceAdapter.Item(
-                bookSourceUrl = part.bookSourceUrl,
-                title = part.bookSourceName,
-                subtitle = subtitle,
-                expanded = part.bookSourceUrl == expandedUrl,
-                loading = part.bookSourceUrl == loadingUrl
+        val rows = mutableListOf<DualDiscoverAdapter.Row>()
+        discoverSources.forEachIndexed { index, part ->
+            val expanded = part.bookSourceUrl == expandedUrl
+            val loading = part.bookSourceUrl == loadingUrl
+            val subtitle = part.bookSourceGroup?.takeIf { it.isNotBlank() }.orEmpty()
+            rows.add(
+                DualDiscoverAdapter.Row.Source(
+                    sourceIndex = index,
+                    title = part.bookSourceName,
+                    subtitle = subtitle,
+                    expanded = expanded,
+                    loading = loading
+                )
             )
+            when {
+                loading -> rows.add(
+                    DualDiscoverAdapter.Row.Kinds(
+                        listOf(context.getString(R.string.dual_loading)),
+                        selectable = false
+                    )
+                )
+
+                expanded && discoverExpandedKinds.isNotEmpty() -> rows.add(
+                    DualDiscoverAdapter.Row.Kinds(discoverExpandedKinds.map { it.title })
+                )
+
+                expanded -> rows.add(
+                    DualDiscoverAdapter.Row.Kinds(
+                        listOf(context.getString(R.string.dual_explore_no_books)),
+                        selectable = false
+                    )
+                )
+            }
         }
-        discoverSourceAdapter.submit(items, selectedIndex)
+        val selectedSource = if (discoverFocusIsKinds) -1 else discoverSourceIndex
+        val selectedKind = if (discoverFocusIsKinds) discoverKindIndex else -1
+        discoverAdapter.submit(rows, selectedSource, selectedKind)
         page.tvDiscoverCount.text = context.getString(
             R.string.dual_discover_count_format, discoverSources.size
         )
@@ -2719,224 +2828,279 @@ class DualShelfPresentation(
             if (discoverSources.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private fun updateDiscoverPanel() {
-        val page = discoverPageBinding
-        val loading = discoverLoadingUrl != null
-        val expanded = discoverExpandedUrl != null
-        page.discoverKindsPanel.visibility =
-            if (loading || expanded) View.VISIBLE else View.GONE
-        if (!loading && !expanded) {
-            discoverKindsAdapter.submit(emptyList())
-            page.rvDiscoverKinds.visibility = View.INVISIBLE
-            page.tvDiscoverKindsEmpty.visibility = View.GONE
-            page.tvDiscoverKindsCount.visibility = View.GONE
-            return
-        }
-        if (loading) {
-            discoverKindsAdapter.submit(emptyList())
-            page.tvDiscoverKindsCount.visibility = View.GONE
-            page.rvDiscoverKinds.visibility = View.INVISIBLE
-            page.tvDiscoverKindsEmpty.text = context.getString(R.string.dual_loading)
-            page.tvDiscoverKindsEmpty.visibility = View.VISIBLE
-            return
-        }
-        val kinds = discoverExpandedKinds
-        val icons = intArrayOf(
-            R.drawable.ic_bottom_explore,
-            R.drawable.ic_book_has,
-            R.drawable.ic_history,
-            R.drawable.ic_bookmark,
-            R.drawable.ic_download,
-            R.drawable.ic_settings
-        )
-        val colors = intArrayOf(
-            0xFF5B5BDC.toInt(),
-            0xFF1F9D78.toInt(),
-            0xFFE07B39.toInt(),
-            0xFFC04F9F.toInt(),
-            0xFF0E8F9E.toInt(),
-            0xFF3F7EE8.toInt()
-        )
-        val items = kinds.mapIndexed { index, kind ->
-            DualHubAdapter.DualHubItem(
-                id = index.toString(),
-                title = kind.title,
-                subtitle = context.getString(R.string.dual_explore_kind_sub),
-                iconRes = icons[index % icons.size],
-                color = colors[index % colors.size]
-            )
-        }
-        val previous = discoverKindsAdapter.selectedPositionIndex()
-        discoverKindsAdapter.submit(items)
-        if (discoverResetKindsSelection) {
-            discoverKindsAdapter.setSelected(0)
-            discoverResetKindsSelection = false
-        } else if (previous > 0) {
-            discoverKindsAdapter.setSelected(previous.coerceIn(0, maxOf(items.lastIndex, 0)))
-        }
-        page.tvDiscoverKindsCount.visibility =
-            if (items.isEmpty()) View.GONE else View.VISIBLE
-        page.tvDiscoverKindsCount.text = context.getString(
-            R.string.dual_discover_kinds_count, items.size
-        )
-        if (items.isEmpty()) {
-            page.rvDiscoverKinds.visibility = View.INVISIBLE
-            page.tvDiscoverKindsEmpty.text = context.getString(R.string.dual_explore_no_books)
-            page.tvDiscoverKindsEmpty.visibility = View.VISIBLE
-        } else {
-            page.rvDiscoverKinds.visibility = View.VISIBLE
-            page.tvDiscoverKindsEmpty.visibility = View.GONE
-        }
-    }
-
     private fun activateDiscoverSource(index: Int) {
         val part = discoverSources.getOrNull(index) ?: return
+        discoverFocusIsKinds = false
+        discoverSourceIndex = index
         discoverSelectedUrl = part.bookSourceUrl
-        discoverSourceAdapter.setSelected(index)
         toggleDiscoverSource(part)
     }
 
-    private fun activateDiscoverKind(id: String) {
-        val index = id.toIntOrNull() ?: return
+    private fun activateDiscoverKind(index: Int) {
         val source = discoverExpandedSource ?: return
         val kind = discoverExpandedKinds.getOrNull(index) ?: return
         openExploreKind(source, kind)
     }
 
-    private fun selectDiscoverSource(index: Int) {
+    private fun focusDiscoverSource(index: Int, reveal: Boolean = true) {
         if (discoverSources.isEmpty()) return
         val next = index.coerceIn(0, discoverSources.lastIndex)
-        discoverSourceAdapter.setSelected(next)
-        val part = discoverSources[next]
-        discoverSelectedUrl = part.bookSourceUrl
-        if (discoverExpandedUrl != part.bookSourceUrl) {
-            discoverExpandedUrl = null
-            discoverExpandedPart = null
-            discoverExpandedSource = null
-            discoverExpandedKinds = emptyList()
-            discoverLoadingUrl = null
-            discoverFocusIsKinds = false
-            discoverResetKindsSelection = true
-            syncDiscoverSources()
-            updateDiscoverPanel()
-        } else {
-            syncDiscoverSources()
+        discoverFocusIsKinds = false
+        discoverSourceIndex = next
+        discoverSelectedUrl = discoverSources[next].bookSourceUrl
+        discoverAdapter.setSelection(next, -1)
+        if (reveal) {
+            val position = discoverAdapter.sourceRowPosition(next)
+            if (position >= 0) {
+                discoverPageBinding.rvDiscoverSources.scrollToPosition(position)
+            }
         }
-        discoverPageBinding.rvDiscoverSources.scrollToPosition(next)
+    }
+
+    private fun focusDiscoverSources() {
+        if (discoverSources.isEmpty()) return
+        val index = discoverSources.indexOfFirst {
+            it.bookSourceUrl == discoverSelectedUrl
+        }.let { if (it >= 0) it else discoverSourceIndex }
+        focusDiscoverSource(index)
+    }
+
+    private fun selectDiscoverKind(index: Int) {
+        val count = discoverExpandedKinds.size
+        if (count == 0) return
+        val next = index.coerceIn(0, count - 1)
+        discoverFocusIsKinds = true
+        discoverKindIndex = next
+        discoverExpandedUrl?.let { url ->
+            discoverSelectedUrl = url
+            val sourceIndex = discoverSources.indexOfFirst { it.bookSourceUrl == url }
+            if (sourceIndex >= 0) discoverSourceIndex = sourceIndex
+        }
+        discoverAdapter.setSelection(-1, next)
+        revealDiscoverKind(next)
+    }
+
+    private fun revealDiscoverKind(index: Int) {
+        val rv = discoverPageBinding.rvDiscoverSources
+        rv.post {
+            val kindsPosition = discoverAdapter.kindsRowPosition()
+            if (kindsPosition < 0) return@post
+            if (rv.findViewHolderForAdapterPosition(kindsPosition) == null) {
+                rv.scrollToPosition(kindsPosition)
+                rv.post { revealDiscoverKind(index) }
+                return@post
+            }
+            val tag = discoverAdapter.tagViewAt(index) ?: return@post
+            val rect = Rect()
+            tag.getDrawingRect(rect)
+            rv.offsetDescendantRectToMyCoords(tag, rect)
+            val margin = (12f * resources.displayMetrics.density).toInt()
+            when {
+                rect.top < margin -> rv.smoothScrollBy(0, rect.top - margin)
+                rect.bottom > rv.height - margin ->
+                    rv.smoothScrollBy(0, rect.bottom - rv.height + margin)
+            }
+        }
+    }
+
+    private fun focusExpandedDiscoverSource() {
+        val index = discoverSources.indexOfFirst {
+            it.bookSourceUrl == discoverExpandedUrl
+        }
+        if (index >= 0) focusDiscoverSource(index)
+    }
+
+    private fun moveDiscoverSourceFocus(code: Int) {
+        if (discoverSources.isEmpty()) return
+        val expandedIndex = discoverSources.indexOfFirst {
+            it.bookSourceUrl == discoverExpandedUrl
+        }
+        val hasExpandedKinds = expandedIndex >= 0 && discoverExpandedKinds.isNotEmpty()
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (hasExpandedKinds && discoverSourceIndex == expandedIndex + 1) {
+                    selectDiscoverKind(discoverExpandedKinds.lastIndex)
+                } else {
+                    focusDiscoverSource(discoverSourceIndex - 1)
+                }
+            }
+
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (hasExpandedKinds && discoverSourceIndex == expandedIndex) {
+                    selectDiscoverKind(0)
+                } else {
+                    focusDiscoverSource(discoverSourceIndex + 1)
+                }
+            }
+
+            KeyEvent.KEYCODE_DPAD_LEFT ->
+                focusDiscoverSource(discoverSourceIndex - 1)
+
+            KeyEvent.KEYCODE_DPAD_RIGHT ->
+                focusDiscoverSource(discoverSourceIndex + 1)
+        }
+    }
+
+    /**
+     * 分类标签是流式换行布局，按标签实际位置做二维方向移动：
+     * 上下按行移动，左右在同一行移动；边界再回到书源/下一个书源。
+     */
+    private fun moveDiscoverKindFocus(code: Int) {
+        val count = discoverExpandedKinds.size
+        if (count == 0) {
+            focusDiscoverSources()
+            return
+        }
+        val currentView = discoverAdapter.tagViewAt(discoverKindIndex)
+        if (currentView == null) {
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (discoverKindIndex == 0) {
+                        focusExpandedDiscoverSource()
+                    } else {
+                        selectDiscoverKind(discoverKindIndex - 1)
+                    }
+                }
+
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (discoverKindIndex + 1 < count) {
+                        selectDiscoverKind(discoverKindIndex + 1)
+                    } else {
+                        focusDiscoverSourceAfterExpanded()
+                    }
+                }
+
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (discoverKindIndex > 0) selectDiscoverKind(discoverKindIndex - 1)
+                }
+
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (discoverKindIndex + 1 < count) {
+                        selectDiscoverKind(discoverKindIndex + 1)
+                    }
+                }
+            }
+            return
+        }
+
+        val centerX = currentView.left + currentView.width / 2f
+        val centerY = currentView.top + currentView.height / 2f
+        val rowTolerance = (currentView.height / 2f).coerceAtLeast(1f)
+        val candidates = (0 until count).mapNotNull { index ->
+            if (index == discoverKindIndex) return@mapNotNull null
+            val view = discoverAdapter.tagViewAt(index) ?: return@mapNotNull null
+            Triple(
+                index,
+                view.left + view.width / 2f,
+                view.top + view.height / 2f
+            )
+        }
+
+        val target = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> candidates
+                .filter {
+                    it.second < centerX - 1f &&
+                        kotlin.math.abs(it.third - centerY) <= rowTolerance
+                }
+                .minWithOrNull(
+                    compareBy<Triple<Int, Float, Float>>(
+                        { kotlin.math.abs(it.second - centerX) },
+                        { kotlin.math.abs(it.third - centerY) }
+                    )
+                )?.first
+
+            KeyEvent.KEYCODE_DPAD_RIGHT -> candidates
+                .filter {
+                    it.second > centerX + 1f &&
+                        kotlin.math.abs(it.third - centerY) <= rowTolerance
+                }
+                .minWithOrNull(
+                    compareBy<Triple<Int, Float, Float>>(
+                        { kotlin.math.abs(it.second - centerX) },
+                        { kotlin.math.abs(it.third - centerY) }
+                    )
+                )?.first
+
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                val above = candidates.filter { it.third < centerY - 1f }
+                if (above.isEmpty()) {
+                    null
+                } else {
+                    val nearestRowY = above.maxOf { it.third }
+                    above
+                        .filter { kotlin.math.abs(it.third - nearestRowY) <= rowTolerance }
+                        .minByOrNull { kotlin.math.abs(it.second - centerX) }
+                        ?.first
+                }
+            }
+
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                val below = candidates.filter { it.third > centerY + 1f }
+                if (below.isEmpty()) {
+                    null
+                } else {
+                    val nearestRowY = below.minOf { it.third }
+                    below
+                        .filter { kotlin.math.abs(it.third - nearestRowY) <= rowTolerance }
+                        .minByOrNull { kotlin.math.abs(it.second - centerX) }
+                        ?.first
+                }
+            }
+
+            else -> null
+        }
+
+        if (target != null) {
+            selectDiscoverKind(target)
+            return
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> focusExpandedDiscoverSource()
+            KeyEvent.KEYCODE_DPAD_DOWN -> focusDiscoverSourceAfterExpanded()
+        }
+    }
+
+    private fun focusDiscoverSourceAfterExpanded() {
+        val expandedIndex = discoverSources.indexOfFirst {
+            it.bookSourceUrl == discoverExpandedUrl
+        }
+        if (expandedIndex >= 0 && expandedIndex + 1 < discoverSources.size) {
+            focusDiscoverSource(expandedIndex + 1)
+        }
     }
 
     private fun openDiscoverMenuForCurrent() {
         val part = if (discoverFocusIsKinds) {
             discoverExpandedPart
         } else {
-            discoverSources.getOrNull(discoverSourceAdapter.selectedPositionIndex())
+            discoverSources.getOrNull(discoverSourceIndex)
         }
         part?.let(::openDiscoverSourceMenu)
     }
 
-    private fun selectDiscoverKind(index: Int) {
-        val count = discoverKindsAdapter.itemCount()
-        if (count == 0) return
-        val next = index.coerceIn(0, count - 1)
-        discoverKindsAdapter.setSelected(next)
-        revealDiscoverKind(next)
-    }
-
-    private fun revealDiscoverKind(index: Int) {
-        val page = discoverPageBinding
-        page.rvDiscoverKinds.post {
-            val rv = page.rvDiscoverKinds
-            val child = rv.findViewHolderForAdapterPosition(index)?.itemView ?: return@post
-            val rect = Rect()
-            rv.offsetDescendantRectToMyCoords(child, rect)
-            val rvLoc = IntArray(2)
-            val svLoc = IntArray(2)
-            rv.getLocationInWindow(rvLoc)
-            page.svDiscoverPage.getLocationInWindow(svLoc)
-            val top = rect.top + (rvLoc[1] - svLoc[1]) + page.svDiscoverPage.scrollY
-            val bottom = top + rect.height()
-            val margin = (12f * resources.displayMetrics.density).toInt()
-            val viewportTop = page.svDiscoverPage.scrollY
-            val viewportBottom = viewportTop + page.svDiscoverPage.height
-            val target = when {
-                top < viewportTop + margin -> top - margin
-                bottom > viewportBottom - margin -> bottom - page.svDiscoverPage.height + margin
-                else -> -1
-            }
-            if (target >= 0) {
-                page.svDiscoverPage.smoothScrollTo(0, target.coerceAtLeast(0))
-            }
-        }
-    }
-
     private fun handleDiscoverKey(code: Int, event: KeyEvent): Boolean {
-        if (discoverFocusIsKinds) {
-            val count = discoverKindsAdapter.itemCount()
-            if (count == 0) {
-                discoverFocusIsKinds = false
-                return true
-            }
-            val current = discoverKindsAdapter.selectedPositionIndex()
-            when (code) {
-                KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    selectDiscoverKind(current - 1)
-                    return true
-                }
-
-                KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    selectDiscoverKind(current + 1)
-                    return true
-                }
-
-                KeyEvent.KEYCODE_DPAD_UP -> {
-                    if (current < 3) {
-                        discoverFocusIsKinds = false
-                    } else {
-                        selectDiscoverKind(current - 3)
-                    }
-                    return true
-                }
-
-                KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (current + 3 < count) {
-                        selectDiscoverKind(current + 3)
-                    }
-                    return true
-                }
-            }
-            if (DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code)) {
-                if (event.repeatCount == 0) discoverKindsAdapter.activateSelected()
-                return true
-            }
-            if (DualKeyBindings.matches(context, DualKeyBindings.DETAIL, code)) {
-                if (event.repeatCount == 0) openDiscoverMenuForCurrent()
-                return true
-            }
-            return false
-        }
-        val count = discoverSourceAdapter.itemCount()
-        if (count == 0) return true
+        if (discoverSources.isEmpty()) return true
         when (code) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                selectDiscoverSource(discoverSourceAdapter.selectedPositionIndex() - 1)
-                return true
-            }
-
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                selectDiscoverSource(discoverSourceAdapter.selectedPositionIndex() + 1)
-                return true
-            }
-
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (discoverExpandedUrl != null && discoverExpandedKinds.isNotEmpty()) {
-                    discoverFocusIsKinds = true
-                    selectDiscoverKind(discoverKindsAdapter.selectedPositionIndex())
+                if (discoverFocusIsKinds) {
+                    moveDiscoverKindFocus(code)
+                } else {
+                    moveDiscoverSourceFocus(code)
                 }
                 return true
             }
         }
         if (DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code)) {
-            if (event.repeatCount == 0) discoverSourceAdapter.activateSelected()
+            if (event.repeatCount == 0) {
+                if (discoverFocusIsKinds) {
+                    activateDiscoverKind(discoverKindIndex)
+                } else {
+                    activateDiscoverSource(discoverSourceIndex)
+                }
+            }
             return true
         }
         if (DualKeyBindings.matches(context, DualKeyBindings.DETAIL, code)) {
@@ -2958,7 +3122,6 @@ class DualShelfPresentation(
             discoverFocusIsKinds = false
             discoverResetKindsSelection = true
             syncDiscoverSources()
-            updateDiscoverPanel()
             return
         }
         discoverExpandedUrl = null
@@ -2969,14 +3132,12 @@ class DualShelfPresentation(
         discoverFocusIsKinds = false
         discoverResetKindsSelection = true
         syncDiscoverSources()
-        updateDiscoverPanel()
         loadIo({
             appDb.bookSourceDao.getBookSource(part.bookSourceUrl)
         }, { full ->
             if (full == null || full.exploreUrl.isNullOrBlank()) {
                 discoverLoadingUrl = null
                 syncDiscoverSources()
-                updateDiscoverPanel()
                 context.toastOnUi(R.string.dual_explore_no_books)
                 return@loadIo
             }
@@ -2988,7 +3149,6 @@ class DualShelfPresentation(
                 val expanded = usable.ifEmpty { listOfNotNull(fallbackExploreKind(full)) }
                 if (expanded.isEmpty()) {
                     syncDiscoverSources()
-                    updateDiscoverPanel()
                     context.toastOnUi(R.string.dual_explore_no_books)
                     return@loadIo
                 }
@@ -2998,11 +3158,9 @@ class DualShelfPresentation(
                 discoverExpandedKinds = expanded
                 discoverResetKindsSelection = true
                 syncDiscoverSources()
-                updateDiscoverPanel()
             }, {
                 discoverLoadingUrl = null
                 syncDiscoverSources()
-                updateDiscoverPanel()
                 context.toastOnUi(
                     context.getString(R.string.dual_fetch_failed, it.localizedMessage ?: "")
                 )
@@ -3010,7 +3168,6 @@ class DualShelfPresentation(
         }, {
             discoverLoadingUrl = null
             syncDiscoverSources()
-            updateDiscoverPanel()
             context.toastOnUi(
                 context.getString(R.string.dual_fetch_failed, it.localizedMessage ?: "")
             )
@@ -3047,6 +3204,7 @@ class DualShelfPresentation(
         exploreSource = source
         exploreUrl = url
         exploreKindTitle = kind.title
+        exploreRestoreIndex = -1
         navigate(Page.EXPLORE_BOOKS)
     }
 
@@ -3059,17 +3217,10 @@ class DualShelfPresentation(
 
     private fun setupDiscoverPage() = discoverPageBinding.run {
         rvDiscoverSources.itemAnimator = null
-        rvDiscoverSources.layoutManager =
-            LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
-        rvDiscoverSources.adapter = discoverSourceAdapter
-        rvDiscoverKinds.itemAnimator = null
-        rvDiscoverKinds.layoutManager = GridLayoutManager(context, 3)
-        rvDiscoverKinds.adapter = discoverKindsAdapter
-        rvDiscoverKinds.isNestedScrollingEnabled = false
+        rvDiscoverSources.layoutManager = LinearLayoutManager(context)
+        rvDiscoverSources.adapter = discoverAdapter
         tvDiscoverTitle.text = context.getString(R.string.dual_hub_discover_title)
         tvDiscoverSubtitle.text = context.getString(R.string.dual_discover_subtitle)
-        tvDiscoverKindsTitle.text = context.getString(R.string.dual_discover_kinds_title)
-        tvDiscoverKindsHint.text = context.getString(R.string.dual_discover_kinds_hint)
     }
 
     private fun renderExploreBooks() {
@@ -3096,15 +3247,22 @@ class DualShelfPresentation(
         }, { results ->
             if (page != Page.EXPLORE_BOOKS) return@loadIo
             val list = results.take(10)
+            val restoreIndex = exploreRestoreIndex
+            exploreRestoreIndex = -1
+            val selectedIndex = if (restoreIndex in list.indices) restoreIndex else 0
             exploreBooks = list
-            exploreSelectedIndex = 0
-            exploreAdapter.submit(list, 0)
+            exploreSelectedIndex = selectedIndex
+            exploreAdapter.submit(list, selectedIndex)
             explorePageBinding.tvExploreEmpty.text = context.getString(R.string.dual_explore_no_books)
             explorePageBinding.tvExploreEmpty.visibility =
                 if (list.isEmpty()) View.VISIBLE else View.GONE
             explorePageBinding.rvExploreGrid.visibility =
                 if (list.isEmpty()) View.INVISIBLE else View.VISIBLE
-            updateExplorePreview()
+            if (selectedIndex != 0) {
+                selectExploreBook(selectedIndex)
+            } else {
+                updateExplorePreview()
+            }
         }, {
             if (page != Page.EXPLORE_BOOKS) return@loadIo
             exploreBooks = emptyList()
@@ -3120,6 +3278,63 @@ class DualShelfPresentation(
         if (page != Page.EXPLORE_BOOKS) return
         val book = exploreBooks.getOrNull(exploreAdapter.selectedIndex())
         host.onShelfShowExploreBookPreview(book)
+    }
+
+    fun currentPageName(): String = page.name
+
+    /**
+     * 下屏离开发现/书源发现页时保存导航状态。
+     * 宿主 Activity 暂停后下屏 Presentation 可能被系统回收，恢复时不能只依赖实例是否还在。
+     */
+    fun captureNavigationState(): DualShelfNavigationState? {
+        if (page != Page.DISCOVER && page != Page.EXPLORE_BOOKS) return null
+        return DualShelfNavigationState(
+            pageName = page.name,
+            exploreSource = exploreSource,
+            exploreUrl = exploreUrl,
+            exploreKindTitle = exploreKindTitle,
+            exploreSelectedIndex = exploreAdapter.selectedIndex()
+                .takeIf { it >= 0 } ?: exploreSelectedIndex,
+            discoverSelectedUrl = discoverSelectedUrl,
+            discoverExpandedUrl = discoverExpandedUrl,
+            discoverExpandedPart = discoverExpandedPart,
+            discoverExpandedSource = discoverExpandedSource,
+            discoverExpandedKinds = discoverExpandedKinds,
+            discoverFocusIsKinds = discoverFocusIsKinds
+        )
+    }
+
+    fun restoreNavigationState(state: DualShelfNavigationState) {
+        if (page.name == state.pageName) return
+        when (state.pageName) {
+            Page.EXPLORE_BOOKS.name -> {
+                val source = state.exploreSource ?: return
+                val url = state.exploreUrl?.takeIf { it.isNotBlank() } ?: return
+                exploreSource = source
+                exploreUrl = url
+                exploreKindTitle = state.exploreKindTitle
+                exploreRestoreIndex = state.exploreSelectedIndex
+                stack.clear()
+                stack.addLast(Page.DISCOVER)
+                stack.addLast(Page.EXPLORE_BOOKS)
+                selectedTab = Page.DISCOVER
+                renderPage(Page.EXPLORE_BOOKS)
+            }
+            Page.DISCOVER.name -> {
+                discoverSelectedUrl = state.discoverSelectedUrl
+                discoverExpandedUrl = state.discoverExpandedUrl
+                discoverExpandedPart = state.discoverExpandedPart
+                discoverExpandedSource = state.discoverExpandedSource
+                discoverExpandedKinds = state.discoverExpandedKinds
+                discoverFocusIsKinds = state.discoverFocusIsKinds
+                discoverLoadingUrl = null
+                discoverResetKindsSelection = true
+                stack.clear()
+                stack.addLast(Page.DISCOVER)
+                selectedTab = Page.DISCOVER
+                renderPage(Page.DISCOVER)
+            }
+        }
     }
 
     private fun selectExploreBook(index: Int) {
@@ -3144,13 +3359,13 @@ class DualShelfPresentation(
         }
         loadIo({
             book.toBook().apply {
-                removeType(BookType.notShelf)
+                // 发现页直接阅读时先作为临时书保存，不自动加入书架；退出阅读时再询问。
+                addType(BookType.notShelf)
                 if (order == 0) order = appDb.bookDao.minOrder - 1
                 save()
             }
         }, { saved ->
-            host.onShelfBookUpdated(saved)
-            host.onShelfBookActivated(saved)
+            host.onShelfBookActivated(saved, inBookshelf = false)
         })
     }
 
@@ -4080,7 +4295,7 @@ class DualShelfPresentation(
             DualHubItem(
                 "about",
                 context.getString(R.string.dual_about_title),
-                "Legado 双屏版",
+                context.getString(R.string.dual_about_sub),
                 R.drawable.ic_cfg_about,
                 0xFF5C6274.toInt()
             )
@@ -5734,7 +5949,51 @@ class DualShelfPresentation(
         setListRows(rows, "")
     }
 
-    // ---- 静态页 ----
+    // ---- 关于 ----
+
+    private fun setupAboutPage() = aboutBinding.run {
+        btnAboutBack.setOnClickListener { goBack() }
+        cardAboutGithub.setOnClickListener { openAboutGithub() }
+        cardAboutQq.setOnClickListener { copyAboutQqNumber() }
+    }
+
+    private fun renderAboutPage() = aboutBinding.run {
+        tvAboutVersion.text =
+            context.getString(R.string.dual_about_version, appInfo.versionName)
+    }
+
+    private fun handleAboutKey(code: Int): Boolean {
+        return when {
+            DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code) -> {
+                openAboutGithub()
+                true
+            }
+
+            DualKeyBindings.matches(context, DualKeyBindings.DETAIL, code) -> {
+                copyAboutQqNumber()
+                true
+            }
+
+            DualKeyBindings.matches(context, DualKeyBindings.MULTI, code) -> true
+
+            code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN -> {
+                val delta = dp(72) * if (code == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1
+                aboutBinding.svAboutContent.smoothScrollBy(0, delta)
+                true
+            }
+
+            code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT -> true
+            else -> false
+        }
+    }
+
+    private fun openAboutGithub() {
+        context.openUrl(context.getString(R.string.dual_about_github_url))
+    }
+
+    private fun copyAboutQqNumber() {
+        context.sendToClip(context.getString(R.string.dual_about_qq_number))
+    }
 
     private fun renderStaticText(titleRes: Int, content: String) = staticBinding.run {
         tvStaticTitle.setText(titleRes)
@@ -5813,6 +6072,9 @@ class DualShelfPresentation(
     }
 
     fun handleKey(event: KeyEvent): Boolean {
+        if (binaryPrompt.isShowing) {
+            return binaryPrompt.handleKey(event)
+        }
         if (!embeddedUpper && host.isUpperSecondaryActive()) {
             return host.handleUpperSecondaryKey(event)
         }
@@ -5832,6 +6094,10 @@ class DualShelfPresentation(
             return true
         }
         if (DualKeyBindings.matches(context, DualKeyBindings.BACK, code)) {
+            if (event.repeatCount != 0) return true
+            // 同一物理按键可能同时经上屏分发和下屏窗口到达，避免一次返回退两层。
+            if (event.eventTime != 0L && event.eventTime == lastBackEventTime) return true
+            lastBackEventTime = event.eventTime
             if (headerFocus >= 0) {
                 clearHeaderFocus()
             } else if (page == Page.SHELF && multiMode) {
@@ -5873,6 +6139,7 @@ class DualShelfPresentation(
             Page.READER_MORE -> return handleListKey(code, event)
 
             Page.TTS -> return handleTtsKey(code)
+            Page.ABOUT -> return handleAboutKey(code)
             Page.APPEARANCE -> return handleAppearanceKey(code)
             Page.BOOK_EDIT -> return handleBookEditKey(code)
             Page.EDITOR -> return handleEditorKey(code)
