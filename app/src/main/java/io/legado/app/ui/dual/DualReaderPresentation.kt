@@ -219,6 +219,7 @@ class DualReaderPresentation(
     private var portraitOrientationCheck: Runnable? = null
     private var mangaMode = false
     private var mangaControlsVisible = false
+    private var videoMode = false
 
     var bookUrl: String? = null
         private set
@@ -335,6 +336,7 @@ class DualReaderPresentation(
         homeTouchLayer.visibility = View.GONE
         btnHomeBack.setOnClickListener { callback.onBack() }
         btnDualReading.setOnClickListener {
+            if (videoMode) return@setOnClickListener
             if (mangaMode && portraitMode) {
                 callback.onExitDualPortraitReading()
             } else {
@@ -765,6 +767,20 @@ class DualReaderPresentation(
      * 漫画双屏模式：下屏不再显示封面/书名/进度，横屏时控制 UI 默认隐藏，
      * 点击漫画视图切换显示。
      */
+    /** 视频播放时不需要竖屏双屏阅读入口，隐藏该按钮；切回文字章节后恢复。 */
+    fun setVideoMode(enabled: Boolean) {
+        if (videoMode == enabled) {
+            updateVideoModeChrome()
+            return
+        }
+        videoMode = enabled
+        updateVideoModeChrome()
+    }
+
+    private fun updateVideoModeChrome() {
+        homeBinding.btnDualReading.visibility = if (videoMode) View.GONE else View.VISIBLE
+    }
+
     fun isMangaHome(): Boolean = mangaMode && page == Page.HOME
 
     fun setMangaMode(enabled: Boolean) {

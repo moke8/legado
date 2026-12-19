@@ -583,6 +583,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             if (manga || videoPlayer != null) View.INVISIBLE else View.VISIBLE
         dualMangaController.setPortraitMode(dualPortraitMode)
         current.setMangaMode(manga)
+        current.setVideoMode(videoPlayer != null)
         if (manga) {
             dualMangaController.setPages(
                 book,
@@ -715,6 +716,9 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     @SuppressLint("UnsafeOptInUsageError")
     private fun startVideoPlayback(url: String) {
+        if (dualPortraitMode) {
+            exitDualPortraitReading()
+        }
         stopVideoPlayback()
         binding.videoContainer.visibility = View.VISIBLE
         binding.readView.visibility = View.INVISIBLE
@@ -762,10 +766,12 @@ class ReadBookActivity : BaseReadBookActivity(),
         player.setMediaItem(ExoPlayerHelper.createMediaItem(url, headers))
         player.playWhenReady = true
         player.prepare()
+        dualReaderPresentation?.setVideoMode(true)
     }
 
     @SuppressLint("UnsafeOptInUsageError")
     private fun stopVideoPlayback() {
+        dualReaderPresentation?.setVideoMode(false)
         val player = videoPlayer
         videoPlayer = null
         player?.release()
@@ -2393,7 +2399,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     private fun enterDualPortraitReading() {
-        if (dualPortraitMode) return
+        if (dualPortraitMode || videoPlayer != null) return
         val panel = dualReaderPresentation ?: return
         dualPortraitMode = true
         dualPortraitOrientationReminderShown = false
