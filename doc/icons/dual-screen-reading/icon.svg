@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Background -->
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0C1B34"/>
+      <stop offset="0.48" stop-color="#070D1B"/>
+      <stop offset="1" stop-color="#04060E"/>
+    </linearGradient>
+    <radialGradient id="cyanHalo" cx="0.24" cy="0.15" r="0.62">
+      <stop offset="0" stop-color="#26B8FF" stop-opacity="0.42"/>
+      <stop offset="0.45" stop-color="#1A6BFF" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#1A6BFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="coralHalo" cx="0.82" cy="0.88" r="0.62">
+      <stop offset="0" stop-color="#FF5C48" stop-opacity="0.34"/>
+      <stop offset="0.48" stop-color="#FF3D81" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#FF3D81" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="violetHalo" cx="0.76" cy="0.18" r="0.5">
+      <stop offset="0" stop-color="#7A5CFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#7A5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.48" r="0.72">
+      <stop offset="0.5" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.5"/>
+    </radialGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#9ED4FF" stroke-width="1.2"/>
+      <circle cx="0" cy="0" r="2.2" fill="#9ED4FF"/>
+    </pattern>
+    <radialGradient id="gridFade">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="gridMask">
+      <rect width="1024" height="1024" fill="url(#gridFade)"/>
+    </mask>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B4F1FF" stop-opacity="0.8"/>
+      <stop offset="0.3" stop-color="#7FA8FF" stop-opacity="0.16"/>
+      <stop offset="0.68" stop-color="#FFB08C" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FF8E70" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="arcCool" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7DE9FF" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#5B7CFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FF866B" stop-opacity="0.3"/>
+    </linearGradient>
+
+    <!-- Screen panels -->
+    <linearGradient id="glassL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17395A"/>
+      <stop offset="0.45" stop-color="#0B1B31"/>
+      <stop offset="1" stop-color="#060C17"/>
+    </linearGradient>
+    <linearGradient id="glassR" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A1B31"/>
+      <stop offset="0.48" stop-color="#160E24"/>
+      <stop offset="1" stop-color="#080914"/>
+    </linearGradient>
+    <linearGradient id="displayL" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#0E2C45"/>
+      <stop offset="0.4" stop-color="#08172A"/>
+      <stop offset="1" stop-color="#04090F"/>
+    </linearGradient>
+    <linearGradient id="displayR" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#311731"/>
+      <stop offset="0.42" stop-color="#160E22"/>
+      <stop offset="1" stop-color="#070710"/>
+    </linearGradient>
+    <linearGradient id="edgeL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A6F2FF"/>
+      <stop offset="0.42" stop-color="#3AA9FF"/>
+      <stop offset="0.78" stop-color="#4662FF"/>
+      <stop offset="1" stop-color="#61E8FF" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="edgeR" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD0B8"/>
+      <stop offset="0.38" stop-color="#FF8062"/>
+      <stop offset="0.76" stop-color="#D957C9"/>
+      <stop offset="1" stop-color="#8A6BFF" stop-opacity="0.55"/>
+    </linearGradient>
+    <radialGradient id="glareL" cx="0.22" cy="0.08" r="0.8">
+      <stop offset="0" stop-color="#9DEBFF" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#55B9FF" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#55B9FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glareR" cx="0.78" cy="0.08" r="0.8">
+      <stop offset="0" stop-color="#FFB79A" stop-opacity="0.26"/>
+      <stop offset="0.5" stop-color="#FF6D80" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#FF6D80" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Text and accents -->
+    <linearGradient id="textCool" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E5FAFF"/>
+      <stop offset="0.6" stop-color="#BDEFFF"/>
+      <stop offset="1" stop-color="#7BDCFF" stop-opacity="0.65"/>
+    </linearGradient>
+    <linearGradient id="textWarm" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF1E8"/>
+      <stop offset="0.6" stop-color="#FFD4C2"/>
+      <stop offset="1" stop-color="#FFA78C" stop-opacity="0.65"/>
+    </linearGradient>
+    <linearGradient id="bookmark" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#FFB36F"/>
+      <stop offset="0.45" stop-color="#FF6B55"/>
+      <stop offset="1" stop-color="#F03E77"/>
+    </linearGradient>
+    <linearGradient id="spineGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6FE9FF"/>
+      <stop offset="0.48" stop-color="#8AA7FF"/>
+      <stop offset="1" stop-color="#FF7E66"/>
+    </linearGradient>
+    <linearGradient id="progressCool" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#55E6FF"/>
+      <stop offset="1" stop-color="#5C8DFF"/>
+    </linearGradient>
+    <linearGradient id="progressWarm" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF996F"/>
+      <stop offset="1" stop-color="#FF547E"/>
+    </linearGradient>
+
+    <!-- Filters -->
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="smallGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="panelShadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+
+    <clipPath id="roundClip">
+      <rect width="1024" height="1024" rx="224"/>
+    </clipPath>
+    <clipPath id="leftDisplayClip">
+      <rect x="196" y="268" width="262" height="504" rx="34"/>
+    </clipPath>
+    <clipPath id="rightDisplayClip">
+      <rect x="566" y="268" width="262" height="504" rx="34"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#roundClip)">
+    <!-- Base -->
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <rect width="1024" height="1024" fill="url(#cyanHalo)"/>
+    <rect width="1024" height="1024" fill="url(#violetHalo)"/>
+    <rect width="1024" height="1024" fill="url(#coralHalo)"/>
+
+    <!-- Tech grid -->
+    <rect width="1024" height="1024" fill="url(#grid)" mask="url(#gridMask)"/>
+
+    <!-- Orbit / circuit rings -->
+    <g fill="none" stroke="url(#arcCool)">
+      <circle cx="512" cy="512" r="364" stroke-width="2" opacity="0.38"/>
+      <circle cx="512" cy="512" r="446" stroke-width="3" stroke-dasharray="3 24" stroke-linecap="round" opacity="0.42"/>
+      <circle cx="512" cy="512" r="514" stroke-width="1.5" opacity="0.2"/>
+    </g>
+    <g fill="#9DEAFF" opacity="0.7">
+      <circle cx="512" cy="148" r="4.5"/>
+      <circle cx="876" cy="512" r="4.5"/>
+      <circle cx="148" cy="512" r="4.5"/>
+      <circle cx="512" cy="876" r="4.5" fill="#FF9573"/>
+    </g>
+    <g fill="none" stroke-linecap="round">
+      <path d="M64 244H132L168 208H216" stroke="#7BE5FF" stroke-width="2" opacity="0.28"/>
+      <path d="M960 780H892L856 816H808" stroke="#FF8F72" stroke-width="2" opacity="0.26"/>
+      <path d="M792 74H852L888 110" stroke="#C3A6FF" stroke-width="2" opacity="0.22"/>
+      <path d="M232 960H172L136 924" stroke="#7BE5FF" stroke-width="2" opacity="0.2"/>
+    </g>
+
+    <!-- Main mark: two tilted screen-pages form an open book -->
+    <g transform="translate(0 -18)">
+      <!-- Spine glow -->
+      <rect x="494" y="286" width="36" height="472" rx="18" fill="url(#spineGrad)" opacity="0.55" filter="url(#softGlow)"/>
+      <rect x="462" y="760" width="100" height="30" rx="15" fill="#FF6B57" opacity="0.28" filter="url(#softGlow)"/>
+      <rect x="462" y="250" width="100" height="30" rx="15" fill="#58D9FF" opacity="0.26" filter="url(#softGlow)"/>
+
+      <!-- Left screen / page -->
+      <g transform="translate(512 512) skewY(-4) translate(-512 -512)" filter="url(#panelShadow)">
+        <rect x="178" y="246" width="298" height="548" rx="48" fill="url(#glassL)" stroke="url(#edgeL)" stroke-width="6"/>
+        <rect x="190" y="258" width="274" height="524" rx="38" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2"/>
+        <rect x="196" y="268" width="262" height="504" rx="34" fill="url(#displayL)" stroke="#75DCFF" stroke-opacity="0.28" stroke-width="2"/>
+        <g clip-path="url(#leftDisplayClip)">
+          <rect x="196" y="268" width="262" height="504" fill="url(#glareL)"/>
+          <rect x="196" y="268" width="262" height="504" fill="url(#glareL)" transform="translate(0 0)"/>
+          <!-- page glare -->
+          <path d="M150 780L340 238H398L208 800Z" fill="#FFFFFF" opacity="0.045"/>
+          <!-- header -->
+          <rect x="232" y="300" width="70" height="12" rx="6" fill="#62E3FF"/>
+          <circle cx="434" cy="306" r="6" fill="#62E3FF" opacity="0.6"/>
+          <!-- reading lines -->
+          <g fill="url(#textCool)">
+            <rect x="232" y="344" width="166" height="14" rx="7" opacity="0.92"/>
+            <rect x="232" y="382" width="194" height="14" rx="7" opacity="0.72"/>
+          </g>
+          <g fill="#9FD8F2">
+            <rect x="232" y="420" width="132" height="12" rx="6" opacity="0.36"/>
+            <rect x="232" y="456" width="180" height="12" rx="6" opacity="0.30"/>
+            <rect x="232" y="492" width="152" height="12" rx="6" opacity="0.34"/>
+            <rect x="232" y="528" width="190" height="12" rx="6" opacity="0.28"/>
+            <rect x="232" y="564" width="100" height="12" rx="6" opacity="0.32"/>
+          </g>
+          <!-- progress -->
+          <rect x="232" y="712" width="190" height="10" rx="5" fill="#FFFFFF" opacity="0.14"/>
+          <rect x="232" y="712" width="112" height="10" rx="5" fill="url(#progressCool)"/>
+          <circle cx="344" cy="717" r="7" fill="#DFFAFF" opacity="0.9"/>
+        </g>
+        <!-- corner accent -->
+        <path d="M196 310V288Q196 258 226 258H248" fill="none" stroke="#8CEEFF" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+      </g>
+
+      <!-- Right screen / page -->
+      <g transform="translate(512 512) skewY(4) translate(-512 -512)" filter="url(#panelShadow)">
+        <rect x="548" y="246" width="298" height="548" rx="48" fill="url(#glassR)" stroke="url(#edgeR)" stroke-width="6"/>
+        <rect x="560" y="258" width="274" height="524" rx="38" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2"/>
+        <rect x="566" y="268" width="262" height="504" rx="34" fill="url(#displayR)" stroke="#FF9478" stroke-opacity="0.28" stroke-width="2"/>
+        <g clip-path="url(#rightDisplayClip)">
+          <rect x="566" y="268" width="262" height="504" fill="url(#glareR)"/>
+          <path d="M566 780L756 238H814L624 800Z" fill="#FFFFFF" opacity="0.04"/>
+          <!-- bookmark ribbon -->
+          <path d="M764 268H806V386L785 367L764 386Z" fill="url(#bookmark)"/>
+          <path d="M764 268H772V377L764 384Z" fill="#FFFFFF" opacity="0.18"/>
+          <!-- header -->
+          <rect x="592" y="300" width="70" height="12" rx="6" fill="#FF8A6C"/>
+          <circle cx="754" cy="306" r="6" fill="#FF8A6C" opacity="0.55"/>
+          <!-- reading lines -->
+          <g fill="url(#textWarm)">
+            <rect x="592" y="344" width="144" height="14" rx="7" opacity="0.92"/>
+            <rect x="592" y="382" width="160" height="14" rx="7" opacity="0.72"/>
+          </g>
+          <g fill="#F1C8BA">
+            <rect x="592" y="420" width="124" height="12" rx="6" opacity="0.36"/>
+            <rect x="592" y="456" width="148" height="12" rx="6" opacity="0.30"/>
+            <rect x="592" y="492" width="112" height="12" rx="6" opacity="0.34"/>
+            <rect x="592" y="528" width="154" height="12" rx="6" opacity="0.28"/>
+            <rect x="592" y="564" width="96" height="12" rx="6" opacity="0.32"/>
+          </g>
+          <!-- progress -->
+          <rect x="592" y="712" width="160" height="10" rx="5" fill="#FFFFFF" opacity="0.14"/>
+          <rect x="592" y="712" width="92" height="10" rx="5" fill="url(#progressWarm)"/>
+          <circle cx="684" cy="717" r="7" fill="#FFF1E4" opacity="0.9"/>
+        </g>
+        <!-- corner accent -->
+        <path d="M828 310V288Q828 258 798 258H776" fill="none" stroke="#FFB89B" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+      </g>
+
+      <!-- Spine (in front) -->
+      <rect x="503" y="286" width="18" height="472" rx="9" fill="url(#spineGrad)"/>
+      <rect x="507" y="298" width="6" height="446" rx="3" fill="#FFFFFF" opacity="0.45"/>
+      <g>
+        <circle cx="512" cy="338" r="13" fill="#081321" stroke="#7BE4FF" stroke-width="4"/>
+        <circle cx="512" cy="338" r="4" fill="#D9FAFF"/>
+        <circle cx="512" cy="700" r="13" fill="#0B0B18" stroke="#FF9275" stroke-width="4"/>
+        <circle cx="512" cy="700" r="4" fill="#FFE3D4"/>
+      </g>
+    </g>
+
+    <!-- Vignette and rim -->
+    <rect width="1024" height="1024" fill="url(#vignette)"/>
+    <rect x="8" y="8" width="1008" height="1008" rx="216" fill="none" stroke="url(#rim)" stroke-width="4"/>
+  </g>
+</svg>

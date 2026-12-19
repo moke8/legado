@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>RP DUO · screen plate</title>
+  <link rel="stylesheet" href="styles/rpduo.css">
+  <link rel="stylesheet" href="styles/screens.css">
+  <style>
+    html, body { margin: 0; background: #000; }
+    #frame { position: relative; overflow: hidden; }
+    #frame .scr { position: absolute; inset: 0; }
+  </style>
+</head>
+<body>
+  <div id="frame"></div>
+  <script src="scripts/rpduo.js"></script>
+  <script>
+    (function () {
+      const q = new URLSearchParams(location.search);
+      const scene = RPDUO.SCENES[q.get('scene')] || RPDUO.SCENES.reading;
+      const part = q.get('part') === 'bottom' ? 'bottom' : 'top';
+      const frame = document.getElementById('frame');
+      const top = part === 'top';
+      frame.style.width = top ? '1000px' : '760px';
+      frame.style.height = top ? '563px' : '570px';
+      frame.innerHTML = top ? scene.top() : scene.bottom();
+      document.fonts.ready.then(() => { document.documentElement.dataset.ready = '1'; });
+    })();
+  </script>
+</body>
+</html>

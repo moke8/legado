@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'DDisplay'; src: url('fonts/preview-display.woff') format('woff'); font-weight: 800; font-display: block; }
+  @font-face { font-family: 'DBody'; src: url('fonts/preview-body.woff') format('woff'); font-weight: 400; font-display: block; }
+  @font-face { font-family: 'DLatin'; src: url('fonts/preview-latin.woff') format('woff'); font-weight: 600; font-display: block; }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1800px; height: 1300px; overflow: hidden; }
+  body {
+    position: relative;
+    background:
+      radial-gradient(900px 680px at 13% 0%, rgba(255, 255, 255, .92), transparent 70%),
+      radial-gradient(900px 780px at 102% 102%, rgba(255, 196, 160, .30), transparent 70%),
+      #F2EFE8;
+    color: #0E1726;
+    font-family: 'DLatin', 'DBody', sans-serif;
+  }
+  .dots {
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(19, 27, 43, .16) 1px, transparent 1.2px);
+    background-size: 26px 26px;
+    opacity: .5;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 36%, rgba(0, 0, 0, .75) 0%, rgba(0, 0, 0, .28) 45%, transparent 78%);
+    mask-image: radial-gradient(ellipse at 50% 36%, rgba(0, 0, 0, .75) 0%, rgba(0, 0, 0, .28) 45%, transparent 78%);
+  }
+  .glow { position: absolute; border-radius: 50%; filter: blur(8px); pointer-events: none; }
+  .glow.one { width: 880px; height: 880px; left: -390px; top: 150px; background: radial-gradient(circle, rgba(122, 219, 255, .29), transparent 65%); }
+  .glow.two { width: 920px; height: 920px; right: -360px; top: 300px; background: radial-gradient(circle, rgba(255, 134, 113, .20), transparent 66%); }
+
+  .header { position: absolute; left: 90px; right: 90px; top: 66px; height: 210px; }
+  .eyebrow {
+    display: flex; align-items: center; gap: 12px;
+    font-weight: 600; font-size: 14px; letter-spacing: .24em; color: #6D7788;
+  }
+  .eyebrow i { width: 8px; height: 8px; border-radius: 50%; background: #FF705B; box-shadow: 0 0 0 5px rgba(255, 112, 91, .13); }
+  h1 { margin: 21px 0 0; font-family: 'DDisplay', sans-serif; font-weight: 800; font-size: 96px; line-height: .95; letter-spacing: .035em; color: #0E1726; }
+  .sub {
+    margin-top: 25px; font-family: 'DBody', sans-serif; font-size: 21px; line-height: 1.55;
+    letter-spacing: .015em; color: #5E6878;
+  }
+  .header-right {
+    position: absolute; right: 0; top: 6px; text-align: right;
+    font-weight: 600; font-size: 13px; line-height: 2; letter-spacing: .2em; color: #7C8595;
+  }
+  .header-right b { font-weight: 700; color: #3E4858; }
+
+  .cards { position: absolute; left: 90px; right: 90px; top: 300px; display: flex; gap: 40px; }
+  .card {
+    position: relative; width: 790px; height: 880px; padding: 28px 36px 28px;
+    border-radius: 34px; border: 1px solid rgba(14, 23, 38, .075);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .86), rgba(253, 251, 247, .95));
+    box-shadow: 0 32px 70px rgba(31, 38, 51, .085), inset 0 1px 0 rgba(255, 255, 255, .9);
+    overflow: hidden;
+  }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; height: 40px; }
+  .head-left { display: flex; align-items: baseline; gap: 15px; }
+  .num { font-weight: 600; font-size: 15px; letter-spacing: .08em; color: #8B93A2; }
+  .head-left h2 { margin: 0; font-family: 'DDisplay', sans-serif; font-weight: 800; font-size: 32px; line-height: 1; letter-spacing: .02em; color: #0F1827; }
+  .micro { padding-top: 5px; font-weight: 600; font-size: 12px; letter-spacing: .2em; color: #7D8696; white-space: nowrap; }
+  .art { display: flex; justify-content: center; margin-top: 10px; }
+  .art img { display: block; width: 480px; height: 480px; filter: drop-shadow(0 28px 30px rgba(12, 18, 29, .24)); }
+  .caption {
+    margin: 18px 0 0; font-family: 'DBody', sans-serif; font-size: 17px; line-height: 1.75;
+    letter-spacing: .01em; color: #5D6777;
+  }
+  .bottom { position: absolute; left: 36px; right: 36px; bottom: 28px; display: flex; align-items: flex-end; gap: 28px; height: 170px; }
+  .sizes { display: flex; align-items: flex-end; gap: 24px; }
+  .size { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .size .box { height: 144px; display: flex; align-items: flex-end; justify-content: center; }
+  .size img { display: block; }
+  .size span { font-weight: 600; font-size: 12px; letter-spacing: .08em; color: #8A92A1; }
+  .extra { margin-left: auto; display: flex; align-items: flex-end; }
+  .inverse-chip {
+    width: 164px; height: 164px; border-radius: 24px;
+    background: linear-gradient(160deg, #182131, #090E17);
+    box-shadow: 0 16px 30px rgba(9, 14, 23, .22), inset 0 1px 0 rgba(255, 255, 255, .08);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  }
+  .inverse-chip img { width: 72px; height: 72px; display: block; }
+  .inverse-chip .label { font-family: 'DBody', sans-serif; font-size: 14px; letter-spacing: .12em; color: #F5EFE3; }
+  .inverse-chip .submicro { font-weight: 600; font-size: 9px; letter-spacing: .2em; color: #8F9AAD; margin-top: -3px; }
+  .palette-chip {
+    width: 164px; height: 164px; padding: 14px 15px; border-radius: 24px;
+    background: #F3EFE7; border: 1px solid #E4DDD1;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .palette-chip .label { font-weight: 600; font-size: 9.5px; letter-spacing: .19em; color: #918877; }
+  .palette-rows { display: flex; flex-direction: column; gap: 6px; }
+  .prow { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 10.5px; letter-spacing: .05em; color: #5C6573; }
+  .prow i { display: block; width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38); }
+  .prow i.light { box-shadow: inset 0 0 0 1px rgba(14, 23, 38, .15); }
+  .footer {
+    position: absolute; left: 90px; right: 90px; bottom: 38px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 600; font-size: 12px; letter-spacing: .2em; color: #7A8392;
+  }
+  .footer .cn { font-family: 'DBody', sans-serif; font-size: 13px; letter-spacing: .14em; color: #6A7382; }
+</style>
+</head>
+<body>
+  <div class="dots"></div>
+  <div class="glow one"></div>
+  <div class="glow two"></div>
+
+  <header class="header">
+    <div class="eyebrow"><i></i>ICON STUDY · 2026</div>
+    <h1>双屏阅读图标</h1>
+    <div class="sub">阅读拆进两块书页，DUO 独立成第二行；同一剪影，两种表面。</div>
+    <div class="header-right">
+      <div>ONE MARK · TWO LINES</div>
+      <div><b>48 — 1024 PX</b></div>
+    </div>
+  </header>
+
+  <section class="cards">
+    <article class="card">
+      <div class="card-head">
+        <div class="head-left"><span class="num">01</span><h2>黑白剪影</h2></div>
+        <div class="micro">SILHOUETTE / MONO</div>
+      </div>
+      <div class="art"><img src="silhouette/icon-1024.png" alt="黑白剪影版图标"></div>
+      <p class="caption">两块屏幕各承载一个汉字，阅读就是图标；<br>DUO 独立成第二行，只有黑白两色，没有额外装饰。</p>
+      <div class="bottom">
+        <div class="sizes">
+          <div class="size"><div class="box"><img src="silhouette/icon-144.png" width="144" height="144" alt=""></div><span>144</span></div>
+          <div class="size"><div class="box"><img src="silhouette/icon-72.png" width="72" height="72" alt=""></div><span>72</span></div>
+          <div class="size"><div class="box"><img src="silhouette/icon-48.png" width="48" height="48" alt=""></div><span>48</span></div>
+        </div>
+        <div class="extra">
+          <div class="inverse-chip">
+            <img src="silhouette/icon-inverse-72.png" alt="反白变体">
+            <div class="label">反白</div>
+            <div class="submicro">INVERSE</div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <div class="head-left"><span class="num">02</span><h2>圆润卡通</h2></div>
+        <div class="micro">SOFT 3D / CLAY</div>
+      </div>
+      <div class="art"><img src="cartoon/icon-1024.png" alt="圆润卡通版图标"></div>
+      <p class="caption">同一字页结构换成浅蓝与蜜桃色的软糖材质；<br>深墨书页字、阳光黄 DUO，加一对极简小眼睛。</p>
+      <div class="bottom">
+        <div class="sizes">
+          <div class="size"><div class="box"><img src="cartoon/icon-144.png" width="144" height="144" alt=""></div><span>144</span></div>
+          <div class="size"><div class="box"><img src="cartoon/icon-72.png" width="72" height="72" alt=""></div><span>72</span></div>
+          <div class="size"><div class="box"><img src="cartoon/icon-48.png" width="48" height="48" alt=""></div><span>48</span></div>
+        </div>
+        <div class="extra">
+          <div class="palette-chip">
+            <div class="label">PALETTE</div>
+            <div class="palette-rows">
+              <div class="prow"><i style="background:#8BE5FF"></i>#8BE5FF</div>
+              <div class="prow"><i style="background:#FFBE9F"></i>#FFBE9F</div>
+              <div class="prow"><i style="background:#FFD45A"></i>#FFD45A</div>
+              <div class="prow"><i style="background:#14213A"></i>#14213A</div>
+              <div class="prow"><i style="background:#101A31"></i>#101A31</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <footer class="footer">
+    <span class="cn">阅读拆进书页 · DUO 独立成行</span>
+    <span>VECTOR MASTER · SVG</span>
+  </footer>
+</body>
+</html>

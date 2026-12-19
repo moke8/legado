@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RP DUO · 机身查看器</title>
+  <link rel="stylesheet" href="styles/rpduo.css">
+  <link rel="stylesheet" href="styles/screens.css">
+  <link rel="stylesheet" href="styles/poster.css">
+  <link rel="stylesheet" href="styles/device.css">
+</head>
+<body class="device-page">
+  <header class="ui-bar">
+    <div class="ui-mark" id="uiMark"></div>
+    <div class="ui-brand">RP DUO <span>机身查看器</span></div>
+    <nav class="scene-tabs" id="sceneTabs" aria-label="场景"></nav>
+    <button class="ghost-btn" id="deviceModeToggle" type="button">当前：官方底图</button>
+    <button class="ghost-btn" id="bgToggle" type="button">透明底：关</button>
+    <div class="ui-hint">1600 × 1400 · 官方底图 × H5 屏幕</div>
+  </header>
+  <div class="device-stage-scroll">
+    <div class="device-scale" id="deviceScale">
+      <main class="device-artboard" id="deviceArtboard">
+        <div class="studio-floor"></div>
+        <div class="studio-shadow"></div>
+        <div id="device" class="rpduo-viewport"></div>
+        <img id="devicePhoto" class="artboard-device" alt="RP DUO 双屏掌机">
+        <div class="artboard-note"><i></i>RP DUO · 双屏安卓掌机</div>
+      </main>
+    </div>
+  </div>
+  <script src="scripts/rpduo.js"></script>
+  <script src="scripts/device.js"></script>
+</body>
+</html>

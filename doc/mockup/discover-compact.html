@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 发现页紧凑列表方案（确认稿）</title>
+<style>
+:root{
+  --accent:#5B5BDC;
+  --ink:#1c2030;
+  --muted:#7d8498;
+  --line:#e4e7f1;
+  --bg:#f5f6fb;
+  --sans:"PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;background:radial-gradient(circle at 50% 0,#34425f 0,#1b202b 42%,#101218 100%);
+  color:#fff;font-family:var(--sans);padding:18px 16px 32px;
+}
+button{font:inherit}
+.page-head{max-width:900px;margin:0 auto 12px;text-align:center;display:flex;flex-direction:column;gap:5px}
+.brand{font-size:13px;font-weight:700;letter-spacing:.04em;color:#fff}
+.brand span{color:#e8507a}
+.head-title{font-size:19px;font-weight:700}
+.head-sub{font-size:12px;color:#afb5c8;line-height:1.6}
+.toolbar{max-width:900px;margin:0 auto 9px;display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
+.hint{font-size:11px;color:#9da4b8}
+.legend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:11px;color:#aeb4c8}
+.legend kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#f4f5fb;font-family:inherit}
+.screen{
+  width:min(900px,94vw);aspect-ratio:4/3;margin:0 auto;background:var(--bg);color:var(--ink);
+  border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.5);
+  padding:9px 10px 10px;display:flex;flex-direction:column;font-family:var(--sans);
+}
+.topbar{display:flex;align-items:center;gap:8px;padding:1px 2px 6px;min-height:32px;flex:0 0 auto}
+.title{font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.subtitle{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.count{font-size:10px;color:var(--accent);font-weight:700;background:#eceeff;border:1px solid #dfe2fb;border-radius:99px;padding:4px 8px;white-space:nowrap}
+.list-scroll{
+  flex:1;min-height:0;overflow-y:auto;padding:1px 2px 2px;scrollbar-width:thin;scrollbar-color:#cfd4e5 transparent;
+}
+.list-scroll::-webkit-scrollbar{width:5px}
+.list-scroll::-webkit-scrollbar-thumb{background:#cfd4e5;border-radius:99px}
+.source-row{
+  width:100%;height:50px;margin-bottom:5px;border-radius:12px;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;text-align:left;
+  transition:border-color .12s,box-shadow .12s,background .12s;
+}
+.source-row .sicon{width:29px;height:29px;flex:0 0 auto;border-radius:9px;display:flex;align-items:center;justify-content:center;background:#eef0ff;color:var(--accent)}
+.source-row .sicon svg{width:17px;height:17px}
+.source-row .stext{min-width:0;flex:1;text-align:left}
+.source-row .sname{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source-row .ssub{font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source-row .sexpanded{font-size:9.5px;line-height:1.2;color:var(--accent);background:#eceeff;border:1px solid #dfe2fb;border-radius:99px;padding:2px 5px;white-space:nowrap;flex:0 0 auto}
+.source-row .sexpanded:empty{display:none}
+.source-row .schevron{width:15px;height:15px;color:#9aa0b2;flex:0 0 auto;transition:transform .12s}
+.source-row.expanded .schevron{transform:rotate(90deg)}
+.source-row.active{border:2px solid var(--accent);box-shadow:0 0 0 2px rgba(91,91,220,.10);padding:5px 7px}
+.kinds-group{
+  margin:0 0 7px 16px;padding-left:6px;border-left:2px solid #dfe2fb;
+  display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;
+}
+.kind-row{
+  width:auto;flex:0 0 auto;min-height:31px;margin-bottom:0;border-radius:9px;border:1px solid #e6e8f3;background:#f8f9fe;
+  display:inline-flex;align-items:center;gap:5px;padding:5px 9px;cursor:pointer;white-space:nowrap;text-align:left;
+}
+.kind-row .kicon{width:18px;height:18px;flex:0 0 auto;border-radius:6px;background:#eceeff;color:var(--accent);display:flex;align-items:center;justify-content:center}
+.kind-row .kicon svg{width:11px;height:11px}
+.kind-row .ktitle{font-size:11.5px;font-weight:600;white-space:nowrap}
+.kind-row.active{border:2px solid var(--accent);background:#fff;box-shadow:0 0 0 2px rgba(91,91,220,.08);padding:4px 8px}
+.kind-row.active .ktitle{color:#33339a;font-weight:800}
+.notes{max-width:900px;margin:14px auto 0;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;font-size:11.5px;line-height:1.7;color:#c9cedc}
+.note{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px}
+.note b{display:block;color:#fff;margin-bottom:2px;font-size:12px}
+@media (max-width:620px){
+  body{padding:12px 8px 24px}
+  .screen{padding:7px;border-radius:18px}
+  .title{font-size:17px}
+  .subtitle{display:none}
+  .source-row{height:46px}
+  .kind-row{min-height:29px;padding:4px 8px}
+  .notes{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="head-title">发现页 · 紧凑列表方案确认稿</div>
+  <div class="head-sub">保持书源列表式；书源可以很多；二级分类完全展开，不设固定高度、不套内部滑动。</div>
+</header>
+
+<div class="toolbar">
+  <div class="legend">
+    <span><kbd>↑</kbd><kbd>↓</kbd> 在书源与分类之间连续移动</span>
+    <span><kbd>点击书源</kbd> 展开/收起</span>
+    <span><kbd>点击分类</kbd> 进入</span>
+  </div>
+  <span class="hint" id="hint">当前：书源层选中</span>
+</div>
+
+<main>
+  <section class="screen" aria-label="发现页紧凑列表">
+    <div class="topbar">
+      <div class="title">发现</div>
+      <div class="subtitle">从书源里发现下一本好书</div>
+      <div class="count">1286 个书源</div>
+    </div>
+
+    <div class="list-scroll" id="listScroll"></div>
+  </section>
+
+  <div class="notes">
+    <div class="note"><b>书源很多也保持列表式</b>书源仍是纵向列表，不再做成横向卡片条；每个书源行固定占满下屏宽度。列表行压缩到约 50dp 高，同屏能多显示书源；数千书源时仍用单一列表承载滚动。书源副标题只显示分组，不再写“可发现”。</div>
+    <div class="note"><b>二级分类完全展开</b>分类按标签宽度自动从左到右排列，放不下就自动换行（流式标签）；不设固定高度，也不再套内部 RecyclerView 滚动，整页一起上下滚动。</div>
+    <div class="note"><b>一级/二级连续切换</b>方向键上下在整条列表中连续移动，可以从书源行直接进入展开的分类行，也可以从分类行回到书源行。</div>
+    <div class="note"><b>激活状态</b>焦点在书源行时书源显示蓝框；焦点进入分类行后，该展开书源的激活框立即消失，只保留右侧“已展开”标记；回到书源行时恢复。</div>
+    <div class="note"><b>紧凑尺寸</b>书源行：约 50dp 高、29dp 图标、6–8dp 内边距；分类标签：约 31dp 高、按文字宽度自适应。短标签更窄，长标签更宽，自动换行利用整行宽度。</div>
+    <div class="note"><b>说明</b>H5 只渲染了前 80 个书源用于演示滚动和大量数据的感觉；Android 实现应是单一 RecyclerView/扁平适配器，而不是嵌套滚动。</div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const sourceData = [];
+  const sampleSources = [
+    ['大灰狼聚合', '聚合'], ['番茄小说', '番茄'], ['笔趣阁', '笔趣阁'], ['七猫小说', '七猫'],
+    ['起点中文', '起点'], ['晋江文学', '晋江'], ['黑马小说', '黑马'], ['书海阁', '书海阁'],
+    ['飘天文学', '飘天'], ['八一中文', '八一'], ['顶点小说', '顶点'], ['全本小说网', '全本']
+  ];
+  for (let i = 0; i < 80; i++) {
+    if (i < sampleSources.length) {
+      sourceData.push({ name: sampleSources[i][0], sub: sampleSources[i][1] });
+    } else {
+      // 示例数据唯一命名，避免出现两个同名书源
+      sourceData.push({ name: `示例书源 ${String(i + 1).padStart(2, '0')}`, sub: '示例分组' });
+    }
+  }
+  const kindData = ['玄幻', '都市', '历史', '科幻', '武侠', '女生', '排行榜', '新书', '完本', '免费', '修仙', '系统'];
+  const sourceIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/></svg>';
+  const kindIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>';
+  const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+
+  const listScroll = document.getElementById('listScroll');
+  const hint = document.getElementById('hint');
+
+  let expandedSource = 0;
+  let focus = { type: 'source', source: 0, kind: -1 };
+
+  function render() {
+    listScroll.innerHTML = '';
+    sourceData.forEach((s, i) => {
+      const src = document.createElement('button');
+      src.type = 'button';
+      src.className = 'source-row';
+      src.classList.toggle('expanded', i === expandedSource);
+      src.classList.toggle('active', focus.type === 'source' && i === focus.source);
+      src.innerHTML = '<span class="sicon">' + sourceIcon + '</span>' +
+        '<span class="stext"><span class="sname">' + s.name + '</span>' +
+        '<span class="ssub">' + s.sub + '</span></span>' +
+        '<span class="sexpanded">' + (i === expandedSource ? '已展开' : '') + '</span>' +
+        '<span class="schevron">' + chevron + '</span>';
+      src.addEventListener('click', () => {
+        expandedSource = i === expandedSource ? -1 : i;
+        focus = { type: 'source', source: i, kind: -1 };
+        render();
+      });
+      listScroll.appendChild(src);
+
+      if (i === expandedSource) {
+        const group = document.createElement('div');
+        group.className = 'kinds-group';
+        kindData.forEach((k, j) => {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'kind-row';
+          row.classList.toggle('active', focus.type === 'kind' && focus.kind === j);
+          row.innerHTML = '<span class="kicon">' + kindIcon + '</span><span class="ktitle">' + k + '</span>';
+          row.addEventListener('click', () => {
+            focus = { type: 'kind', source: expandedSource, kind: j };
+            render();
+          });
+          group.appendChild(row);
+        });
+        listScroll.appendChild(group);
+      }
+    });
+    const active = listScroll.querySelector('.active');
+    if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (focus.type === 'source') {
+      hint.textContent = '当前：书源层选中（书源行显示蓝框）';
+    } else {
+      hint.textContent = '当前：分类标签选中（书源行激活框已消失，只保留右侧已展开）';
+    }
+  }
+
+  function focusSource(index) {
+    if (!sourceData.length) return;
+    const next = Math.max(0, Math.min(sourceData.length - 1, index));
+    focus = { type: 'source', source: next, kind: -1 };
+    render();
+  }
+
+  function focusKind(index) {
+    if (!kindData.length) return;
+    const next = Math.max(0, Math.min(kindData.length - 1, index));
+    focus = { type: 'kind', source: expandedSource, kind: next };
+    render();
+  }
+
+  function moveSourceFocus(key) {
+    if (key === 'ArrowLeft') { focusSource(focus.source - 1); return; }
+    if (key === 'ArrowRight') { focusSource(focus.source + 1); return; }
+    if (key === 'ArrowDown') {
+      if (focus.source === expandedSource && kindData.length) {
+        focusKind(0);
+      } else {
+        focusSource(focus.source + 1);
+      }
+      return;
+    }
+    if (key === 'ArrowUp') {
+      if (focus.source === expandedSource + 1 && kindData.length) {
+        focusKind(kindData.length - 1);
+      } else {
+        focusSource(focus.source - 1);
+      }
+    }
+  }
+
+  function moveKindFocus(key) {
+    const kindEls = [...document.querySelectorAll('.kind-row')];
+    const current = kindEls[focus.kind];
+    if (!current) return;
+    const rect = current.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const rowTolerance = Math.max(1, rect.height / 2);
+    const candidates = kindEls.map((el, index) => {
+      if (index === focus.kind) return null;
+      const r = el.getBoundingClientRect();
+      return { index, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }).filter(Boolean);
+    let target = null;
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const dir = key === 'ArrowLeft' ? -1 : 1;
+      const sameRow = candidates.filter(c => Math.abs(c.y - centerY) <= rowTolerance &&
+        (c.x - centerX) * dir > 1);
+      sameRow.sort((a, b) => Math.abs(a.x - centerX) - Math.abs(b.x - centerX) ||
+        Math.abs(a.y - centerY) - Math.abs(b.y - centerY));
+      target = sameRow[0] || null;
+    } else {
+      const dir = key === 'ArrowUp' ? -1 : 1;
+      const vertical = candidates.filter(c => (c.y - centerY) * dir > 1);
+      if (vertical.length) {
+        const nearestY = dir < 0
+          ? Math.max(...vertical.map(c => c.y))
+          : Math.min(...vertical.map(c => c.y));
+        const row = vertical.filter(c => Math.abs(c.y - nearestY) <= rowTolerance);
+        row.sort((a, b) => Math.abs(a.x - centerX) - Math.abs(b.x - centerX));
+        target = row[0] || null;
+      }
+    }
+    if (target) {
+      focusKind(target.index);
+      return;
+    }
+    if (key === 'ArrowUp') {
+      focusSource(expandedSource >= 0 ? expandedSource : focus.source);
+    } else if (key === 'ArrowDown' && expandedSource >= 0 && expandedSource + 1 < sourceData.length) {
+      focusSource(expandedSource + 1);
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    if (focus.type === 'kind') {
+      moveKindFocus(e.key);
+    } else {
+      moveSourceFocus(e.key);
+    }
+    e.preventDefault();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

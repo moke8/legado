@@ -369,10 +369,20 @@ H5 原型只作为交互参考保留；Android 端已按原型完成下屏整体
 ### 11.5 构建与验证
 
 - Kotlin 编译通过：`./gradlew :app:compileAppDebugKotlin --console=plain ...`。
-- debug APK 构建成功：`app/build/outputs/apk/app/debug/legado_app_3.26.121902.apk`（约 31MB；SHA-256 `9b15e51916c08614a062843f4a617e4bf626fdfd1d255a6497fce71dad7c53ac`；构建耗时 8 分 6 秒）。
+- debug APK 构建成功：`app/build/outputs/apk/app/debug/legado_app_3.26.121903.apk`（约 33.3MB；SHA-256 `9638789b5e582ab30be5bfb10a0a753c427fabe311d1275aa2a966552c0e5216`；构建耗时 6 分 53 秒）。
 - 本轮交互调整：一级界面（书架/管理/设置、阅读下屏）留在下屏；二级/三级页面改为上屏覆盖层显示并由上屏接管手柄。A=确定，B=返回，X=更多菜单（替代长按），Y=书架多选/分组，Start 不再承担隐藏的页面操作。列表页新建/导入/恢复等操作进入 X 更多菜单。阅读下屏的字体/边距/信息/TTS/更多设置/定时/样式入口改为上屏原生页面。首页按 B 弹出退出确认（默认聚焦退出，A 退出，B 取消）。
 - 最新改动：一级标签增加“发现/订阅”；发现/订阅/管理/设置的全部管理页面回到下屏，只有阅读正文、书籍详情、订阅文章和统计预览留在上屏。发现列表在下屏，进入分类后下屏为 5 列×2 行书籍网格，上屏实时显示悬浮书籍预览与 A/X/B 提示。弹窗改为更小的居中毛玻璃卡片（模糊背景、小图标）；列表右上角按钮支持摇杆上下聚焦；发现书源 X 菜单恢复编辑/置顶/登录/搜索/刷新/删除。
 - 下屏创建安全修复：页面改为按需 inflate（WebView 等只在进入对应页面时加载），页面级异常显示在当前下屏页并可按 B 返回；下屏 Presentation 创建/显示失败会在上屏 Toast 显示具体异常（不再静默吞掉），Start 在下屏缺失时会重试创建下屏。
 - 修复阅读界面布局（`view_dual_page_appearance.xml`）工具按钮缺少 `layout_height` 导致的 `InflateException`。
 - 修复主题设置：先在宿主 Activity 中关闭下屏 Presentation，再应用主题并重建 Activity；恢复备份重建前也先关闭 Presentation，避免 `Window type mismatch`。
 - 仍需在 Retroid Pocket Duo 真机验证：H5 风格下屏布局在 4:3 下屏的实际排布、手柄导航焦点、文件选择器在副屏任务中的返回、WebView/软键盘、通知使用权与音乐卡片联动、各 JSON 编辑页的保存后刷新。
+
+## 12. 宣传渲染（2026-12-19）
+
+- 入口：[`doc/promo/index.html`](promo/index.html)（成品总览）。
+- 机身查看器：[`doc/promo/device.html`](promo/device.html)；宣传图渲染器：[`doc/promo/poster.html`](promo/poster.html)。
+- 成品：`doc/promo/renders/promo-{reading,shelf,discover,music}.png`（1440×1800，4:5）以及 `rpduo-device.png`（1600×1400，透明底）、`rpduo-studio.png`（棚拍底）。
+- 正式成图采用“用户提供的官方产品渲染底图 + H5 屏幕内容透视贴合”：官方底图保留真实材质与按键，`screen.html` / `compose-device.py` 把 H5 渲染的上下屏按透视贴进设备；书封、唱片、场景背景和 App 图标仍由 H5/SVG 绘制。
+- 纯 H5/CSS 3D 机身保留为可切换原型：`device.html` 和 `poster.html` 的工具栏可在“官方底图 / H5 绘制”之间切换；纯 H5 版为风格化原型，不再作为正式海报默认机身。
+- 详细说明、改文案/换场景/重新导出的方法见 [`doc/promo/README.md`](promo/README.md)。
+- 应用名按仓库信息使用 **阅读·DUO**，掌机名使用 **RP DUO / rpduo**；实机照片只用于观察界面，未放进仓库；正式投放前需确认官方渲染底图的使用授权。

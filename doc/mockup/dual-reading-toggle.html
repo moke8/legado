@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 双屏阅读切换（简易确认稿）</title>
+<style>
+:root{
+  --ink:#2e2b25;
+  --serif:"Noto Serif CJK SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:"PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --read-font:clamp(12px,1.45vw,19px);
+  --read-leading:1.95;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;background:radial-gradient(circle at 50% 0,#35425e 0,#1b1f2b 44%,#101218 100%);
+  color:#fff;font-family:var(--sans);padding:22px 18px 38px;
+}
+button{font:inherit}
+.page-head{max-width:860px;margin:0 auto 20px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.brand{font-size:13px;font-weight:700;letter-spacing:.04em;color:#fff}
+.brand span{color:#e8507a}
+.head-title{font-size:20px;font-weight:700}
+.head-sub{font-size:12px;color:#aeb4c8;line-height:1.7}
+.legend{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:11px;color:#aeb4c8}
+.legend kbd{
+  display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.18);color:#f4f5fb;font-family:inherit;
+}
+.stage{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:940px;margin:0 auto}
+#portStage{display:none}
+body.is-portrait #landStage{display:none}
+body.is-portrait #portStage{display:flex;animation:portIn .45s cubic-bezier(.2,.75,.2,1) both}
+@keyframes portIn{from{opacity:0;transform:scale(.94) rotate(-4deg)}to{opacity:1;transform:none}}
+.device{
+  width:100%;background:#0b0d12;border:1px solid rgba(255,255,255,.1);
+  border-radius:28px;padding:12px;box-shadow:0 24px 60px rgba(0,0,0,.46);
+  display:flex;align-items:center;justify-content:center;gap:12px;
+}
+.device.land{max-width:720px;flex-direction:column;gap:18px;padding:14px}
+.device.port{max-width:780px;flex-direction:row;align-items:center;gap:14px}
+.screen{border-radius:14px;overflow:hidden;background:#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.land .screen{width:100%}
+.land-top{aspect-ratio:16/9}
+.land-bottom{aspect-ratio:4/3;position:relative;color:#fff;font-family:var(--sans)}
+.hinge{display:flex;align-items:center;justify-content:center;gap:7px}
+.hinge.h{height:10px;width:100%}
+.hinge.v{height:70%;width:10px;flex-direction:column}
+.hinge i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.25)}
+.paper{
+  height:100%;overflow:hidden;background:#f5f0e4;color:var(--ink);
+  font-family:var(--serif);padding:clamp(16px,2.6vw,32px) clamp(16px,2.8vw,34px);
+  position:relative;
+}
+.paper p{
+  margin:0 0 .42em;font-size:var(--read-font);line-height:var(--read-leading);
+  text-align:justify;text-indent:2em;letter-spacing:.01em;
+}
+.land-top .paper{padding-bottom:36px}
+.port-left{height:min(62vh,520px);aspect-ratio:9/16}
+.port-right{height:min(62vh,520px);aspect-ratio:3/4}
+.port .paper{padding-bottom:46px}
+.page-foot{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:11px;letter-spacing:.2em;color:rgba(60,52,40,.45)}
+/* 下屏：正在阅读主页 */
+.reader-screen{position:absolute;inset:0;overflow:hidden;color:#fff;font-family:var(--sans)}
+.reader-bg{position:absolute;inset:0;background:
+  radial-gradient(circle at 30% 30%,#4a5963 0,#2f3d47 34%,#1b242c 74%),
+  linear-gradient(135deg,#25313b,#10161c)}
+.reader-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,16,.62) 0%,rgba(5,10,16,.1) 25%,rgba(5,10,16,.22) 68%,rgba(5,10,16,.82) 100%)}
+.reader-top{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:14px 16px 0}
+.icon-back{width:22px;height:22px;flex:0 0 auto}
+.top-title{font-size:16px;font-weight:700;white-space:nowrap}
+.dual-trigger{
+  margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;
+  border-radius:999px;border:1px solid rgba(255,255,255,.55);background:rgba(8,16,25,.46);
+  color:#fff;font-size:11px;cursor:pointer;white-space:nowrap;
+}
+.dual-trigger svg{width:14px;height:14px;flex:0 0 auto}
+.dual-trigger:hover{background:rgba(8,16,25,.7)}
+.page-info{font-size:11px;color:rgba(255,255,255,.85);white-space:nowrap}
+.book-card{position:relative;z-index:2;display:flex;gap:16px;padding:clamp(18px,4vw,34px) 18px 0;align-items:flex-start}
+.cover{
+  width:clamp(86px,15vw,150px);aspect-ratio:3/4;border-radius:8px;flex:0 0 auto;
+  background:linear-gradient(160deg,#8db5d0 0%,#e4edf2 38%,#7aa27e 72%,#31513d 100%);
+  box-shadow:0 8px 22px rgba(0,0,0,.45);padding:12px 10px;color:#fff;font-weight:700;
+  font-size:clamp(11px,1.5vw,17px);line-height:1.35;text-shadow:0 1px 4px rgba(0,0,0,.55);
+}
+.book-info{min-width:0;flex:1;padding-top:2px}
+.book-info h2{margin:0;font-size:clamp(16px,2.5vw,26px);line-height:1.3;font-weight:700}
+.author{margin-top:6px;font-size:clamp(10px,1.25vw,13px);color:rgba(255,255,255,.78)}
+.readtime{margin-top:12px;font-size:clamp(10px,1.25vw,13px);color:rgba(255,255,255,.88)}
+.progress-label{margin-top:14px;font-size:clamp(9px,1.1vw,11px);color:rgba(255,255,255,.65)}
+.progress-bar{height:4px;border-radius:99px;background:rgba(255,255,255,.22);margin-top:5px;overflow:hidden}
+.progress-bar i{display:block;height:100%;width:12%;background:#e8507a;border-radius:99px}
+.progress-text{margin-top:6px;font-size:clamp(9px,1.15vw,12px);color:rgba(255,255,255,.86)}
+.chapter-title{margin-top:2px;font-size:clamp(9px,1.1vw,11px);color:rgba(255,255,255,.72);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dots{position:absolute;left:0;right:0;bottom:82px;z-index:2;display:flex;justify-content:center;gap:7px}
+.dots i{width:20px;height:5px;border-radius:99px;background:rgba(255,255,255,.32)}
+.dots i.on{background:#fff}
+.func-bar{position:absolute;left:10px;right:10px;bottom:8px;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.func-btn{
+  border:0;border-radius:12px;background:#f4f5f7;color:#51515b;padding:7px 4px 5px;
+  display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;cursor:default;
+}
+.func-btn svg{width:19px;height:19px}
+.caption{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:11px;color:#9fa6ba;line-height:1.6;text-align:center}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#e6e8f2;
+  font-size:11px;cursor:pointer;
+}
+.pill:hover{background:rgba(255,255,255,.14)}
+.notes{max-width:860px;margin:24px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.note{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:13px 14px;font-size:11.5px;line-height:1.75;color:#c8ccda}
+.note b{display:block;color:#fff;margin-bottom:3px;font-size:12px}
+@media (max-width:620px){
+  body{padding:14px 10px 28px}
+  .device.land{padding:9px;border-radius:20px}
+  .device.port{gap:8px;padding:8px;border-radius:20px}
+  .port-left{height:min(56vh,420px)}
+  .port-right{height:min(56vh,420px)}
+  .notes{grid-template-columns:1fr}
+  .reader-top{padding:10px 10px 0;gap:6px}
+  .top-title{font-size:13px}
+  .page-info{font-size:9px}
+  .dual-trigger{font-size:9px;padding:5px 8px}
+  .book-card{gap:10px;padding:14px 10px 0}
+  .dots{bottom:64px}
+  .func-btn{font-size:8px;padding:5px 2px 4px}
+}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="head-title">「双屏阅读」切换 · 简易确认稿</div>
+  <div class="head-sub">上下屏模式：上屏正文，下屏「正在阅读」主页；点击右上角胶囊进入竖屏双屏阅读。</div>
+  <div class="legend">
+    <span><kbd>点击</kbd> 下屏右上角「双屏阅读」→ 竖屏双屏文字</span>
+    <span><kbd>B</kbd> / <kbd>Esc</kbd> / <kbd>Backspace</kbd> / 浏览器返回 → 上下屏模式</span>
+  </div>
+</header>
+
+<main>
+  <!-- ================= 上下屏模式 ================= -->
+  <section class="stage" id="landStage" aria-label="上下屏模式">
+    <div class="device land">
+      <div class="screen land-top">
+        <div class="paper">
+          <p>九月的阳光落在高三（7）班的课桌上，把空气里的粉笔灰照得清清楚楚。林越盯着黑板右上角那行倒计时，愣了足足半分钟。</p>
+          <p>上一秒他还在出租屋里对着账单发愁，下一秒，眼前就变成了十七岁的教室。同桌递来一张草稿纸，小声问他最后一道大题要不要抄。</p>
+          <p>他低头看了看自己的手，又摸了摸校服口袋里那部屏幕碎了一角的旧手机。屏幕亮起时，一条银行短信让他呼吸停了一拍——账户余额：100,000,000.00。</p>
+          <p>不是梦。林越把屏幕按灭，又点亮，数字还是那个数字。</p>
+          <p>他忽然想起，上辈子就是因为交不起那笔补习费，才错过了最后的机会。这一次，他不打算再让任何人替他做决定。</p>
+        </div>
+      </div>
+      <div class="hinge h"><i></i><i></i><i></i></div>
+      <div class="screen land-bottom">
+        <div class="reader-bg"></div>
+        <div class="reader-scrim"></div>
+        <div class="reader-top">
+          <svg class="icon-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+          <div class="top-title">正在阅读</div>
+          <button class="dual-trigger" id="btnDual" type="button" title="双屏阅读">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zM10.23 1.75c-.59-.59-1.54-.59-2.12 0L1.75 8.11c-.59.59-.59 1.54 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12L10.23 1.75zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.36zm-7.31.29C4.25 19.94 1.91 16.76 1.55 13H.05C.56 19.16 5.71 24 12 24l.66-.03-3.81-3.81-1.33 1.32z"/></svg>
+            <span>双屏阅读</span>
+          </button>
+          <div class="page-info">第 4 / 9 页</div>
+        </div>
+        <div class="book-card">
+          <div class="cover">带着一亿<br>现金，重生<br>回高中时代</div>
+          <div class="book-info">
+            <h2>带着一亿现金，重生回高中时代</h2>
+            <div class="author">番茄二月初二</div>
+            <div class="readtime">累计阅读 10 分钟</div>
+            <div class="progress-label">阅读进度</div>
+            <div class="progress-bar"><i></i></div>
+            <div class="progress-text">第 5 / 516 章 · 1%</div>
+            <div class="chapter-title">第5章 卡里真的有一亿现金</div>
+          </div>
+        </div>
+        <div class="dots"><i class="on"></i><i></i></div>
+        <div class="func-bar">
+          <button class="func-btn" type="button" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11"/></svg>
+            <span>目录</span>
+          </button>
+          <button class="func-btn" type="button" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="7" rx="1.6"/><rect x="17" y="13" width="4" height="7" rx="1.6"/></svg>
+            <span>朗读</span>
+          </button>
+          <button class="func-btn" type="button" tabindex="-1">
+            <span style="font-size:15px;line-height:19px;font-weight:700">Aa</span>
+            <span>界面</span>
+          </button>
+          <button class="func-btn" type="button" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-1.42 1.42-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V20h-2v-.09A1.7 1.7 0 0 0 11.4 18.3a1.7 1.7 0 0 0-1.87.34l-.06.06-1.42-1.42.06-.06A1.7 1.7 0 0 0 8.45 15a1.7 1.7 0 0 0-1.56-1.03H6.8v-2h.09A1.7 1.7 0 0 0 8.45 10.4a1.7 1.7 0 0 0-.34-1.87l-.06-.06 1.42-1.42.06.06A1.7 1.7 0 0 0 11.4 7.45a1.7 1.7 0 0 0 1.03-1.56V5.8h2v.09A1.7 1.7 0 0 0 15.46 7.45a1.7 1.7 0 0 0 1.87-.34l.06-.06 1.42 1.42-.06.06A1.7 1.7 0 0 0 18.41 10.4a1.7 1.7 0 0 0 1.56 1.03h.09v2h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>
+            <span>设置</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="caption">上下屏模式：上屏正文 · 下屏「正在阅读」书籍信息与控制</div>
+  </section>
+
+  <!-- ================= 竖屏双屏阅读 ================= -->
+  <section class="stage" id="portStage" aria-label="竖屏双屏阅读">
+    <div class="caption"><span>设备旋转 90° · 竖屏双屏阅读</span></div>
+    <div class="device port">
+      <!-- 设备横过来后，上屏成为左页 -->
+      <div class="screen port-left">
+        <div class="paper">
+          <p>九月的阳光落在高三（7）班的课桌上，把空气里的粉笔灰照得清清楚楚。林越盯着黑板右上角那行倒计时，愣了足足半分钟。</p>
+          <p>上一秒他还在出租屋里对着账单发愁，下一秒，眼前就变成了十七岁的教室。同桌递来一张草稿纸，小声问他最后一道大题要不要抄。</p>
+          <p>他低头看了看自己的手，又摸了摸校服口袋里那部屏幕碎了一角的旧手机。屏幕亮起时，一条银行短信让他呼吸停了一拍——账户余额：100,000,000.00。</p>
+          <p>不是梦。林越把屏幕按灭，又点亮，数字还是那个数字。</p>
+          <p>他忽然想起，上辈子就是因为交不起那笔补习费，才错过了最后的机会。这一次，他不打算再让任何人替他做决定。</p>
+          <div class="page-foot">— 4 —</div>
+        </div>
+      </div>
+      <div class="hinge v"><i></i><i></i><i></i></div>
+      <!-- 下屏成为右页 -->
+      <div class="screen port-right">
+        <div class="paper">
+          <p>校门口的梧桐树影铺了一地。林越从口袋里摸出那部旧手机，又看了一遍那条短信，确认自己没有看错。</p>
+          <p>他记得这一天。下午第一节是数学课，老师会发下上周的卷子；放学后，他会在巷子口遇见那个改变了他一生的人。</p>
+          <p>但今天，他决定先不去想那些。</p>
+          <p>林越把手机揣好，抬脚走进九月的阳光里。风吹过操场边的梧桐叶，沙沙作响，像是有什么东西正等着他重新开始。</p>
+          <p>巷子口的小卖部已经支起了遮阳棚，冰柜里的汽水冒着白气。老板娘抬头看了他一眼，笑着问：“今天怎么没背书包？”</p>
+          <p>林越也笑了笑，说：“先不回家，我去一趟银行。”老板娘愣了一下，他已经推开门走了出去。</p>
+          <div class="page-foot">— 5 —</div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">
+      <span>竖屏模式（设备旋转 90°）：上屏 = 主阅读区（当前页），下屏 = 下一页预览</span>
+      <button class="pill" id="btnBack" type="button">← 返回上下屏模式</button>
+    </div>
+  </section>
+
+  <div class="notes">
+    <div class="note"><b>入口</b>下屏「正在阅读」页右上角，与参考图一致的「双屏阅读」胶囊按钮；信息卡、底部四个按钮保持不变。</div>
+    <div class="note"><b>点击之后</b>两块屏幕旋转 90° 变成竖屏，两块屏都只显示正文；上屏作为主阅读区显示当前页，下屏作为下一页预览，隐藏信息卡、翻页圆点和底部按钮栏。</div>
+    <div class="note"><b>排版一致</b>上下屏共用同一套文字配置（字号、行距、字距、段距、缩进等完全一致）；因上下屏尺寸不同，同一页能容纳的字数可以不同。</div>
+    <div class="note"><b>返回</b>手柄 B、Esc、Backspace、浏览器返回或页面返回按钮，都会回到上下屏模式。</div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const body = document.body;
+  const btnDual = document.getElementById('btnDual');
+  const btnBack = document.getElementById('btnBack');
+  let historyPushed = false;
+
+  function enterPortrait() {
+    if (body.classList.contains('is-portrait')) return;
+    body.classList.add('is-portrait');
+    try {
+      history.pushState({ dualReadingPortrait: true }, '');
+      historyPushed = true;
+    } catch (e) {
+      historyPushed = false;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function exitPortrait(fromPopState) {
+    if (!body.classList.contains('is-portrait')) return;
+    body.classList.remove('is-portrait');
+    if (!fromPopState && historyPushed) {
+      historyPushed = false;
+      try { history.back(); } catch (e) {}
+    } else {
+      historyPushed = false;
+    }
+  }
+
+  btnDual.addEventListener('click', enterPortrait);
+  btnBack.addEventListener('click', function () { exitPortrait(false); });
+  window.addEventListener('popstate', function () { exitPortrait(true); });
+  window.addEventListener('keydown', function (event) {
+    if (!body.classList.contains('is-portrait')) return;
+    if (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'b' || event.key === 'B') {
+      event.preventDefault();
+      exitPortrait(false);
+    }
+  });
+})();
+</script>
+</body>
+</html>

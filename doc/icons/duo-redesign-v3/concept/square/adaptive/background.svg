@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="tileBg" x1="0" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#F7F5FF"/><stop offset="0.55" stop-color="#EEEBFF"/><stop offset="1" stop-color="#E2DDFF"/></linearGradient>
+    <radialGradient id="tileGlow" cx="0.23" cy="0.12" r="0.8"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.15"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="peri" x1="0.1" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#9791FF"/><stop offset="0.5" stop-color="#7B72FF"/><stop offset="1" stop-color="#5E53EE"/></linearGradient>
+    <linearGradient id="coral" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#FF9298"/><stop offset="0.55" stop-color="#FF727C"/><stop offset="1" stop-color="#FF5D6C"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC06D"/><stop offset="1" stop-color="#FF8E4C"/></linearGradient>
+    <filter id="sticker" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="15" stdDeviation="15" flood-color="#51449B" flood-opacity="0.20"/></filter>
+  <linearGradient id="duoGrad" gradientUnits="userSpaceOnUse" x1="244" y1="800" x2="536" y2="800"><stop offset="0" stop-color="#6B61F6"/><stop offset="0.55" stop-color="#D8589A"/><stop offset="1" stop-color="#FF7A6B"/></linearGradient>
+  </defs>
+  <rect width="108" height="108" fill="url(#tileBg)"/>
+  <rect width="108" height="108" fill="url(#tileGlow)"/>
+</svg>

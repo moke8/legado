@@ -84,3 +84,11 @@
 - `preview-shelf.png`、`preview-manage.png`：书架 / 管理页静态预览
 - `preview-reader.png`、`preview-reader-toc.png`、`preview-reader-tts.png`、`preview-reader-appearance.png`、`preview-reader-prefs.png`：阅读主界面与四个二级页面预览图
 - 预览图由本机浏览器截取，仅用于快速查看；实际交互以 `index.html` 为准
+
+## 双屏阅读切换简易确认稿
+
+- `dual-reading-toggle.html`：下屏右上角「双屏阅读」按钮，点击后切竖屏、两块屏幕都显示正文，返回回到上下屏模式。可与 `dual-read.html` / `dual-read-v2.html` 配合确认交互。
+
+## 发现页紧凑方案确认稿
+
+- `discover-compact.html`：下屏发现页紧凑布局（横向窄书源卡、4 列紧凑分类卡、层级激活切换）简易 H5。

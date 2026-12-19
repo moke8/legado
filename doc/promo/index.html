@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RP DUO · 阅读·DUO 宣传渲染</title>
+  <link rel="stylesheet" href="styles/rpduo.css">
+  <link rel="stylesheet" href="styles/gallery.css">
+</head>
+<body class="gallery-page">
+  <div class="gallery-wrap">
+    <header class="gallery-top">
+      <div class="gallery-brand">
+        <div class="mark" id="brandMark"></div>
+        <div>RP DUO<small>PROMO RENDER KIT</small></div>
+      </div>
+      <nav class="gallery-links" aria-label="页面">
+        <a class="gallery-btn" href="device.html">机身查看器</a>
+        <a class="gallery-btn" href="poster.html">H5 宣传图</a>
+        <a class="gallery-btn" href="README.md">渲染说明</a>
+      </nav>
+    </header>
+
+    <section class="gallery-hero">
+      <div class="gallery-eyebrow"><i></i>RP DUO × 阅读·DUO</div>
+      <h1>把双屏，画成一张想点开的海报。</h1>
+      <p>机身用官方产品渲染图保留真实材质，上下屏里的每一页、每个按钮、每本书由 H5 实时绘制后透视贴合。这里放着 4 张 1440×1800 宣传图，以及可复用的透明底机身 PNG。</p>
+      <div class="gallery-links">
+        <a class="gallery-btn primary" href="poster.html?scene=reading">打开海报渲染器</a>
+        <a class="gallery-btn" href="renders/rpduo-device.png" download>下载透明底机身</a>
+      </div>
+    </section>
+
+    <section class="gallery-section">
+      <div class="gallery-section-head">
+        <div>
+          <h2>宣传图</h2>
+          <p>4:5 · 1440×1800 PNG · 可用于应用商店、官网与社媒。</p>
+        </div>
+        <div class="index">01</div>
+      </div>
+      <div class="poster-grid">
+        <a class="poster-card" href="renders/promo-reading.png" target="_blank" rel="noopener">
+          <div class="meta"><b>双屏阅读</b><i></i>为双屏阅读而生</div>
+          <div class="shot"><img src="renders/preview-reading.jpg" alt="双屏阅读宣传图：上屏阅读，下屏目录、朗读、界面与设置" loading="lazy"></div>
+        </a>
+        <a class="poster-card" href="renders/promo-shelf.png" target="_blank" rel="noopener">
+          <div class="meta"><b>书架与详情</b><i></i>两块屏，各司其职</div>
+          <div class="shot"><img src="renders/preview-shelf.jpg" alt="书架宣传图：上屏书籍详情，下屏封面书架" loading="lazy"></div>
+        </a>
+        <a class="poster-card" href="renders/promo-discover.png" target="_blank" rel="noopener">
+          <div class="meta"><b>发现好书</b><i></i>好故事，一眼入迷</div>
+          <div class="shot"><img src="renders/preview-discover.jpg" alt="发现宣传图：上屏书籍详情，下屏新书榜" loading="lazy"></div>
+        </a>
+        <a class="poster-card" href="renders/promo-music.png" target="_blank" rel="noopener">
+          <div class="meta"><b>阅读之外</b><i></i>翻开书，也放下唱片</div>
+          <div class="shot"><img src="renders/preview-music.jpg" alt="音乐宣传图：上屏阅读，下屏黑胶唱片播放器" loading="lazy"></div>
+        </a>
+      </div>
+    </section>
+
+    <section class="gallery-section">
+      <div class="gallery-section-head">
+        <div>
+          <h2>机身素材</h2>
+          <p>1600×1400 · 官方底图 × H5 屏幕 · 透明底与棚拍底各一份。</p>
+        </div>
+        <div class="index">02</div>
+      </div>
+      <div class="device-grid">
+        <figure class="device-card">
+          <div class="frame checker"><img src="renders/rpduo-device.png" alt="透明底 RP DUO 机身"></div>
+          <figcaption><b>透明底机身</b><a href="renders/rpduo-device.png" download>PNG ↓</a></figcaption>
+        </figure>
+        <figure class="device-card">
+          <div class="frame"><img src="renders/rpduo-studio.png" alt="棚拍底 RP DUO 机身"></div>
+          <figcaption><b>棚拍底机身</b><a href="renders/rpduo-studio.png" download>PNG ↓</a></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="gallery-section">
+      <div class="gallery-section-head">
+        <div>
+          <h2>这套 H5 能做什么</h2>
+          <p>换内容、换场景、重新出图，都不需要打开设计软件。</p>
+        </div>
+        <div class="index">03</div>
+      </div>
+      <div class="feature-strip">
+        <div class="feature-box"><b>官方底图 × H5 屏幕</b><p>官方渲染图保留真实材质与按键；上下屏由 H5 绘制后按透视贴入，换内容不用重做 3D。</p></div>
+        <div class="feature-box"><b>真实 DOM 屏幕</b><p>上下屏是独立 HTML 屏幕，文字、图片与排版随时能改，导出的屏幕依然清晰。</p></div>
+        <div class="feature-box"><b>双重机身模式</b><p>device.html 可切到「H5 绘制」，查看纯 CSS 3D 壳；海报页也能在官方底图与 H5 壳之间切换。</p></div>
+        <div class="feature-box"><b>一键再导出</b><p>scripts/render.sh 自动渲染屏幕板、合成机身，并输出全部 6 张 PNG（含透明底机身）。</p></div>
+      </div>
+    </section>
+
+    <div class="gallery-note">
+      <span>阅读·DUO · 原生双屏阅读器 · 为 RP DUO 而做</span>
+      <a href="poster.html?scene=reading">进入 H5 渲染器 →</a>
+    </div>
+  </div>
+  <script src="scripts/rpduo.js"></script>
+  <script>
+    document.getElementById('brandMark').innerHTML = RPDUO.appIcon();
+  </script>
+</body>
+</html>

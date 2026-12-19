@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1600px; height: 1000px; overflow: hidden; }
+  body {
+    font-family: 'Noto Sans', 'DejaVu Sans', sans-serif;
+    color: #eaf3ff;
+    background:
+      radial-gradient(700px 520px at 18% 22%, rgba(38, 166, 255, .16), transparent 68%),
+      radial-gradient(720px 540px at 86% 88%, rgba(255, 92, 72, .13), transparent 68%),
+      radial-gradient(600px 500px at 75% 8%, rgba(122, 92, 255, .12), transparent 70%),
+      #080c14;
+    position: relative;
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(146, 193, 255, .055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(146, 193, 255, .055) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse at 50% 45%, #000 25%, transparent 78%);
+  }
+  .hero {
+    position: absolute; left: 92px; top: 138px; width: 700px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .hero::before {
+    content: ''; position: absolute; width: 590px; height: 590px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(76, 184, 255, .14), rgba(255, 112, 89, .07) 48%, transparent 70%);
+    filter: blur(24px);
+  }
+  .hero img {
+    position: relative; width: 650px; height: 650px; display: block;
+    filter: drop-shadow(0 42px 46px rgba(0, 0, 0, .48));
+  }
+  .meta { position: absolute; left: 840px; top: 132px; width: 690px; }
+  .eyebrow {
+    display: flex; align-items: center; gap: 13px;
+    font-size: 14px; letter-spacing: .26em; font-weight: 600; color: #8fdfff;
+  }
+  .eyebrow i { width: 9px; height: 9px; border-radius: 50%; background: #77e7ff; box-shadow: 0 0 16px #77e7ff; }
+  h1 { margin: 26px 0 0; font-size: 78px; line-height: 1.02; letter-spacing: -.035em; font-weight: 700; color: #f5f9ff; }
+  h1 em { font-style: normal; font-weight: 300; color: #93a9c9; }
+  .tagline { margin-top: 20px; font-size: 22px; letter-spacing: .24em; font-weight: 600; color: #bfefff; }
+  .sub { margin-top: 24px; font-size: 21px; line-height: 1.65; color: #9daec8; max-width: 640px; }
+  .sub b { color: #ff9c82; font-weight: 600; }
+  .rule { height: 1px; margin: 40px 0 32px; background: linear-gradient(90deg, rgba(137, 210, 255, .45), rgba(255, 147, 117, .3), transparent); }
+  .label { font-size: 12px; letter-spacing: .22em; font-weight: 600; color: #6f86a6; }
+  .palette { display: flex; gap: 14px; margin-top: 14px; }
+  .swatch { width: 88px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); position: relative; }
+  .swatch span { position: absolute; left: 0; right: 0; bottom: -27px; text-align: center; font-size: 11px; color: #7f93b0; }
+  .size-row { display: flex; gap: 22px; margin-top: 20px; align-items: flex-end; }
+  .size { display: flex; flex-direction: column; gap: 11px; align-items: center; }
+  .size small { font-size: 11px; color: #8195b2; letter-spacing: .04em; }
+  .size img { display: block; border-radius: 22%; }
+  .check { margin-top: 48px; display: flex; gap: 28px; }
+  .panel { flex: 1; border-radius: 22px; padding: 24px 26px 22px; min-height: 202px; }
+  .panel.dark { background: linear-gradient(160deg, #101827, #080c15); border: 1px solid rgba(143, 194, 255, .13); }
+  .panel.light { background: linear-gradient(160deg, #f7f9fd, #e5ebf3); border: 1px solid rgba(255, 255, 255, .7); }
+  .panel .label { color: #93a8c5; }
+  .panel.light .label { color: #687b94; }
+  .panel .size-row { margin-top: 18px; gap: 20px; }
+  .panel.light .size small { color: #677a91; }
+  .footer {
+    position: absolute; left: 840px; right: 68px; bottom: 42px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; letter-spacing: .14em; color: #5f7593;
+  }
+  .footer span:last-child { color: #8b7d9e; }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="hero">
+    <img src="icon-1024.png" alt="Dual-screen reading icon">
+  </div>
+
+  <main class="meta">
+    <div class="eyebrow"><i></i>APP ICON · 2026</div>
+    <h1>Legado <em>DUO</em></h1>
+    <div class="tagline">DUAL-SCREEN READING</div>
+    <p class="sub">Two glowing screen-pages form one open book.<br><b>Cool cyan meets warm coral</b> on deep-space navy, with a bookmark as the reading cue.</p>
+    <div class="rule"></div>
+    <div class="label">PALETTE</div>
+    <div class="palette">
+      <div class="swatch" style="background:#77e7ff"><span>#77E7FF</span></div>
+      <div class="swatch" style="background:#ff7e66"><span>#FF7E66</span></div>
+      <div class="swatch" style="background:#0a1426"><span>#0A1426</span></div>
+      <div class="swatch" style="background:#ff547e"><span>#FF547E</span></div>
+      <div class="swatch" style="background:#8a6bff"><span>#8A6BFF</span></div>
+    </div>
+
+    <div class="check">
+      <section class="panel dark">
+        <div class="label">ON DARK</div>
+        <div class="size-row">
+          <div class="size"><img src="icon-192.png" width="112" height="112"><small>192</small></div>
+          <div class="size"><img src="icon-192.png" width="64" height="64"><small>64</small></div>
+          <div class="size"><img src="icon-48.png" width="40" height="40"><small>48</small></div>
+        </div>
+      </section>
+      <section class="panel light">
+        <div class="label">ON LIGHT</div>
+        <div class="size-row">
+          <div class="size"><img src="icon-192.png" width="112" height="112"><small>192</small></div>
+          <div class="size"><img src="icon-192.png" width="64" height="64"><small>64</small></div>
+          <div class="size"><img src="icon-48.png" width="40" height="40"><small>48</small></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="footer">
+    <span>TWO SCREEN-PAGES, ONE OPEN BOOK</span>
+    <span>VECTOR MASTER · SVG</span>
+  </div>
+</body>
+</html>
