@@ -1476,23 +1476,28 @@ class DualReaderPresentation(
         val lower = DisplayMetrics()
         presentationDisplay.getMetrics(lower)
         val upper = Resources.getSystem().displayMetrics
-        val lowerDpi = lower.xdpi.takeIf { it.isFinite() && it > 0f }
-            ?: lower.densityDpi.toFloat()
-        val upperDpi = upper.xdpi.takeIf { it.isFinite() && it > 0f }
-            ?: upper.densityDpi.toFloat()
-        return (lowerDpi / upperDpi).coerceIn(0.5f, 2.5f)
+        // 上屏文字由 app 资源的 scaledDensity 换算成 px；下屏预览使用同一
+        // 字号配置时，必须按实际屏幕的 scaledDensity 比例换算，不能使用
+        // 部分设备上报不准确的 xdpi，否则下屏文字和行距会明显变大。
+        val lowerDensity = lower.scaledDensity.takeIf { it.isFinite() && it > 0f }
+            ?: (lower.densityDpi / 160f)
+        val upperDensity = upper.scaledDensity.takeIf { it.isFinite() && it > 0f }
+            ?: (upper.densityDpi / 160f)
+        return (lowerDensity / upperDensity).coerceIn(0.5f, 2.5f)
     }
 
     fun updatePortraitPreview() {
         if (!portraitMode || mangaMode) return
+        val previous = !portraitReverse
         val text = if (portraitReverse) {
             // 设备向左旋转：上屏在左、当前页在上屏，下屏在右显示下一页。
             buildNextPagePreviewText()
         } else {
             // 设备向右旋转：下屏在左，左侧应显示上一页，上屏在右显示当前页。
+            // 下屏比上屏矮，上一页显示不下时应显示页尾，才能和右屏当前页衔接。
             buildPreviousPagePreviewText()
         }
-        portraitPreviewView.setPreviewText(text)
+        portraitPreviewView.setPreviewText(text, alignBottom = previous)
     }
 
     private fun buildPreviousPagePreviewText(): String {

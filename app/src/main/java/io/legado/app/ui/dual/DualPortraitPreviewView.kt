@@ -14,7 +14,6 @@ import android.view.MotionEvent
 import android.view.View
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
-import io.legado.app.utils.dpToPx
 import kotlin.math.abs
 
 /**
@@ -37,6 +36,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
     private var paddingRightPx = 0
     private var paddingBottomPx = 0
     private var textScale = 1f
+    private var alignBottom = false
     var onTurnPage: ((Boolean) -> Unit)? = null
 
     private val gestureDetector = GestureDetector(
@@ -89,18 +89,20 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         rebuild()
     }
 
-    fun setPreviewText(text: String) {
-        if (previewText == text) return
+    fun setPreviewText(text: String, alignBottom: Boolean = false) {
+        if (previewText == text && this.alignBottom == alignBottom) return
         previewText = text
+        this.alignBottom = alignBottom
         rebuild()
     }
 
     fun refreshStyle() {
         val config = ReadBookConfig.durConfig
-        paddingLeftPx = ReadBookConfig.paddingLeft.dpToPx()
-        paddingTopPx = ReadBookConfig.paddingTop.dpToPx()
-        paddingRightPx = ReadBookConfig.paddingRight.dpToPx()
-        paddingBottomPx = ReadBookConfig.paddingBottom.dpToPx()
+        val density = resources.displayMetrics.density
+        paddingLeftPx = (ReadBookConfig.paddingLeft * density).toInt()
+        paddingTopPx = (ReadBookConfig.paddingTop * density).toInt()
+        paddingRightPx = (ReadBookConfig.paddingRight * density).toInt()
+        paddingBottomPx = (ReadBookConfig.paddingBottom * density).toInt()
         val bg = config.curBgDrawable(width, height)
         bg.alpha = (ReadBookConfig.bgAlpha.coerceIn(0, 100) * 255 / 100)
         background = bg
@@ -176,7 +178,13 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             width - paddingRightPx,
             height - paddingBottomPx
         )
-        canvas.translate(paddingLeftPx.toFloat(), paddingTopPx.toFloat())
+        val availableHeight = (height - paddingTopPx - paddingBottomPx).coerceAtLeast(0)
+        val offsetY = if (alignBottom && textLayout.height > availableHeight) {
+            (availableHeight - textLayout.height).toFloat()
+        } else {
+            0f
+        }
+        canvas.translate(paddingLeftPx.toFloat(), paddingTopPx + offsetY)
         textLayout.draw(canvas)
         canvas.restore()
     }
