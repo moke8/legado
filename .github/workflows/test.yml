@@ -1,9 +1,6 @@
 name: Test Build
 
 on:
-  push:
-    tags:
-      - '**'
   workflow_dispatch:
 
 concurrency:

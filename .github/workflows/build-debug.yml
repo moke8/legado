@@ -1,9 +1,6 @@
 name: Build Debug APK
 
 on:
-  push:
-    tags:
-      - '**'
   workflow_dispatch:
 
 permissions:
