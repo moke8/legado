@@ -701,6 +701,11 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     private fun updateVideoForCurrentChapter() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { updateVideoForCurrentChapter() }
+            return
+        }
+        if (isFinishing || isDestroyed) return
         if (ReadBook.book?.isImage == true) {
             if (videoPlayer != null) stopVideoPlayback()
             return
