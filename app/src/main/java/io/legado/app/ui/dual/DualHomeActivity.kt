@@ -280,9 +280,9 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
         val navigation = shelf?.captureNavigationState()
         if (navigation != null) pendingShelfNavigation = navigation
         DualShelfNavigationMemory.pending = pendingShelfNavigation
-        if (!keepShelfOnPause) {
-            dismissShelf()
-        }
+        // 阅读时保留下屏状态是为了返回后恢复；Presentation 本身必须关闭。
+        // 否则从阅读界面按 Home 后，宿主 Activity 的下屏书架仍会占用副屏。
+        dismissShelf()
         super.onPause()
     }
 
