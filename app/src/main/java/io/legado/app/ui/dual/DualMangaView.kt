@@ -53,6 +53,11 @@ class DualMangaController(private val context: Context) {
     private var nextUrls: List<String> = emptyList()
     private var currentBitmaps: List<Bitmap> = emptyList()
     private var nextBitmaps: List<Bitmap> = emptyList()
+    // 横屏滚动流：当前页 + 已经向下拼接的后续页。
+    private var streamUrls: List<String> = emptyList()
+    private var streamBitmaps: List<Bitmap> = emptyList()
+    private var streamAppendedNext = false
+    private var streamTurnPending = false
     private var upperWidth = 0
     private var upperHeight = 0
     private var lowerWidth = 0
@@ -93,6 +98,10 @@ class DualMangaController(private val context: Context) {
         nextUrls = emptyList()
         currentBitmaps = emptyList()
         nextBitmaps = emptyList()
+        streamUrls = emptyList()
+        streamBitmaps = emptyList()
+        streamAppendedNext = false
+        streamTurnPending = false
         resetTransform()
         invalidateViews()
     }
@@ -106,6 +115,15 @@ class DualMangaController(private val context: Context) {
         val next = if (enabled) Orientation.PORTRAIT else Orientation.LANDSCAPE
         if (orientation == next) return
         orientation = next
+        if (enabled) {
+            streamUrls = emptyList()
+            streamBitmaps = emptyList()
+        } else {
+            streamUrls = currentUrls
+            streamBitmaps = currentBitmaps
+        }
+        streamAppendedNext = false
+        streamTurnPending = false
         resetTransform()
         invalidateViews()
     }
@@ -123,14 +141,32 @@ class DualMangaController(private val context: Context) {
     fun setPages(book: Book, currentUrls: List<String>, nextUrls: List<String>) {
         this.book = book
         isActive = true
+        val oldNextUrls = this.nextUrls
         val pageChanged = currentUrls != this.currentUrls
+        // 横屏自动滚到下一页时，下一批 currentUrls 就是上一批的 nextUrls。
+        // 只有在这种自动翻页链路中，才保留已经拼好的长图流，不重置滚动位置。
+        val continuingStream = !isPortraitMode() &&
+            streamTurnPending && currentUrls.isNotEmpty() && currentUrls == oldNextUrls
+        // 无论继续拼页，还是普通翻页，开始处理新的一页后都要清除待处理状态。
+        streamTurnPending = false
         this.currentUrls = currentUrls
         this.nextUrls = nextUrls
-        if (pageChanged) {
+        val resetStream = pageChanged && !continuingStream
+        if (resetStream) {
             resetTransform()
             currentBitmaps = emptyList()
             nextBitmaps = emptyList()
+            streamUrls = currentUrls
+            streamBitmaps = emptyList()
+            streamAppendedNext = false
             invalidateViews()
+        } else if (continuingStream) {
+            streamAppendedNext = false
+        } else if (nextUrls != oldNextUrls) {
+            streamAppendedNext = false
+        } else if (!pageChanged && !isPortraitMode() && streamBitmaps.isEmpty()) {
+            streamUrls = currentUrls
+            streamBitmaps = currentBitmaps
         }
         loadJob?.cancel()
         val request = ++requestId
@@ -147,6 +183,10 @@ class DualMangaController(private val context: Context) {
             }
             if (request != requestId) return@launch
             currentBitmaps = loadedCurrent
+            if (!isPortraitMode() && (resetStream || streamBitmaps.isEmpty())) {
+                streamUrls = currentUrls
+                streamBitmaps = loadedCurrent
+            }
             invalidateViews()
             val loadedNext = withContext(Dispatchers.IO) {
                 val result = ArrayList<Bitmap>()
@@ -194,18 +234,31 @@ class DualMangaController(private val context: Context) {
 
     private fun isPortraitMode() = orientation == Orientation.PORTRAIT
 
+    /** 以主屏宽度作为虚拟画布参考宽度；副屏按自己的宽度缩放显示，避免横向被裁切。 */
     private fun layoutWidth(): Float {
-        return maxOf(upperWidth, lowerWidth, 1).toFloat()
+        return when {
+            upperWidth > 0 -> upperWidth.toFloat()
+            lowerWidth > 0 -> lowerWidth.toFloat()
+            else -> 1f
+        }
+    }
+
+    private fun lowerScale(): Float {
+        if (upperWidth <= 0 || lowerWidth <= 0) return 1f
+        return lowerWidth.toFloat() / upperWidth.toFloat()
     }
 
     private fun combinedHeight(): Float {
-        return (upperHeight + lowerHeight).coerceAtLeast(1).toFloat()
+        return (upperHeight + lowerHeight / lowerScale().coerceAtLeast(0.01f))
+            .coerceAtLeast(1f)
     }
 
     private fun baseContentHeight(): Float {
-        if (currentBitmaps.isEmpty()) return 0f
+        val bitmaps = if (isPortraitMode()) currentBitmaps
+        else streamBitmaps.ifEmpty { currentBitmaps }
+        if (bitmaps.isEmpty()) return 0f
         val width = layoutWidth()
-        return currentBitmaps.sumOf { bitmap ->
+        return bitmaps.sumOf { bitmap ->
             bitmap.height.toDouble() * width / bitmap.width.coerceAtLeast(1).toDouble()
         }.toFloat()
     }
@@ -298,10 +351,11 @@ class DualMangaController(private val context: Context) {
         if (!isActive || isPortraitMode()) return
         panY += delta
         clampTransform()
+        maybeAppendNextPage()
         invalidateViews()
     }
 
-    fun onDrag(distanceX: Float, distanceY: Float) {
+    fun onDrag(distanceX: Float, distanceY: Float, screenIndex: Int) {
         if (!isActive) return
         if (isPortraitMode()) {
             if (zoom > 1f) {
@@ -309,13 +363,17 @@ class DualMangaController(private val context: Context) {
             }
             return
         }
+        val scale = if (screenIndex == 1) lowerScale() else 1f
+        val dx = distanceX / scale.coerceAtLeast(0.01f)
+        val dy = distanceY / scale.coerceAtLeast(0.01f)
         if (zoom > 1f) {
-            panX += distanceX
-            panY += distanceY
+            panX += dx
+            panY += dy
         } else {
-            panY += distanceY
+            panY += dy
         }
         clampTransform()
+        maybeAppendNextPage()
         invalidateViews()
     }
 
@@ -337,21 +395,48 @@ class DualMangaController(private val context: Context) {
             invalidateViews()
             return
         }
-        val focusVirtualY = focusY + if (screenIndex == 1) upperHeight.toFloat() else 0f
-        val contentX = (panX + focusX) / oldZoom
-        val contentY = (panY + focusVirtualY) / oldZoom
+        val scale = if (screenIndex == 1) lowerScale() else 1f
+        val focusRefX = focusX / scale.coerceAtLeast(0.01f)
+        val focusRefY = if (screenIndex == 1) {
+            upperHeight + focusY / scale.coerceAtLeast(0.01f)
+        } else {
+            focusY
+        }
+        val contentX = (panX + focusRefX) / oldZoom
+        val contentY = (panY + focusRefY) / oldZoom
         zoom = newZoom
-        panX = contentX * newZoom - focusX
-        panY = contentY * newZoom - focusVirtualY
+        panX = contentX * newZoom - focusRefX
+        panY = contentY * newZoom - focusRefY
         clampTransform()
         invalidateViews()
     }
 
     private fun turnPage(next: Boolean) {
         if (!isActive) return
+        streamTurnPending = false
         resetTransform()
         invalidateViews()
         onTurnPage?.invoke(next)
+    }
+
+    /**
+     * 横屏滚到当前页底部时，把下一页/下一章首屏拼到长图流末尾；
+     * 同时推进原来的阅读页，保证目录、进度和章节加载仍由阅读器维护。
+     */
+    private fun maybeAppendNextPage() {
+        if (!isActive || isPortraitMode() || streamTurnPending ||
+            streamAppendedNext || nextUrls.isEmpty() || nextBitmaps.isEmpty()
+        ) {
+            return
+        }
+        if (streamBitmaps.isEmpty() || panY < maxPanY() - 0.5f) return
+        streamUrls = streamUrls + nextUrls
+        streamBitmaps = streamBitmaps + nextBitmaps
+        streamAppendedNext = true
+        streamTurnPending = true
+        clampTransform()
+        invalidateViews()
+        onTurnPage?.invoke(true)
     }
 
     fun draw(canvas: Canvas, view: DualMangaView) {
@@ -372,21 +457,24 @@ class DualMangaController(private val context: Context) {
             return
         }
         val width = layoutWidth()
+        val screenScale = if (view.screenIndex == 1) lowerScale() else 1f
         val screenTop = if (view.screenIndex == 1) upperHeight.toFloat() else 0f
+        val bitmaps = streamBitmaps.ifEmpty { currentBitmaps }
+        if (bitmaps.isEmpty()) return
         val rect = RectF()
         var baseTop = 0f
         canvas.save()
         canvas.clipRect(0f, 0f, view.width.toFloat(), view.height.toFloat())
-        currentBitmaps.forEach { bitmap ->
+        bitmaps.forEach { bitmap ->
             val baseHeight = bitmap.height.toDouble() * width /
                 bitmap.width.coerceAtLeast(1).toDouble()
-            val drawTop = baseTop * zoom - panY - screenTop
-            val drawHeight = (baseHeight * zoom).toFloat()
+            val drawTop = (baseTop * zoom - panY - screenTop) * screenScale
+            val drawHeight = (baseHeight * zoom * screenScale).toFloat()
             if (drawTop + drawHeight > 0f && drawTop < view.height.toFloat()) {
                 rect.set(
-                    -panX,
+                    -panX * screenScale,
                     drawTop,
-                    -panX + width * zoom,
+                    (-panX + width * zoom) * screenScale,
                     drawTop + drawHeight
                 )
                 canvas.drawBitmap(bitmap, null, rect, null)
@@ -497,7 +585,7 @@ class DualMangaView @JvmOverloads constructor(
                 distanceY: Float
             ): Boolean {
                 if (scaling || scaleDetector.isInProgress) return false
-                controller?.onDrag(distanceX, distanceY)
+                controller?.onDrag(distanceX, distanceY, screenIndex)
                 return true
             }
 

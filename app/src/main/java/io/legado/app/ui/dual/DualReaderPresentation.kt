@@ -789,7 +789,7 @@ class DualReaderPresentation(
             homeBinding.root.setBackgroundColor(Color.TRANSPARENT)
             homeBinding.vpReaderCards.visibility = View.GONE
             homeBinding.llReaderPageDots.visibility = View.GONE
-            homeBinding.tvHomeTitle.visibility = View.GONE
+            homeBinding.tvHomeTitle.visibility = View.INVISIBLE
             homeBinding.tvHomePageInfo.visibility = View.GONE
             homeBinding.tvNotificationTip.visibility = View.GONE
         } else {
@@ -819,7 +819,7 @@ class DualReaderPresentation(
             if (showOverlay) View.VISIBLE else View.GONE
         homeBinding.vpReaderCards.visibility = View.GONE
         homeBinding.llReaderPageDots.visibility = View.GONE
-        homeBinding.tvHomeTitle.visibility = View.GONE
+        homeBinding.tvHomeTitle.visibility = View.INVISIBLE
         homeBinding.tvHomePageInfo.visibility = View.GONE
         homeBinding.tvNotificationTip.visibility = View.GONE
         homeTouchLayer.visibility = View.GONE
