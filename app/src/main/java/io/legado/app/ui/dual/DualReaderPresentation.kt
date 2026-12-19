@@ -1,6 +1,10 @@
 package io.legado.app.ui.dual
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Presentation
+import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -18,14 +22,18 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,19 +51,21 @@ import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.databinding.DialogReadBookStyleBinding
 import io.legado.app.databinding.ViewDualReaderBinding
 import io.legado.app.databinding.ViewDualReaderCardBookBinding
 import io.legado.app.databinding.ViewDualReaderCardMusicBinding
 import io.legado.app.databinding.ViewDualReaderHomeBinding
 import io.legado.app.databinding.ViewDualReaderSettingsBinding
 import io.legado.app.databinding.ViewDualReaderStyleBinding
+import io.legado.app.databinding.ViewDualReaderStyleConfigBinding
 import io.legado.app.databinding.ViewDualReaderTocBinding
 import io.legado.app.databinding.ViewDualReaderTtsBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.glide.BlurTransformation
 import io.legado.app.lib.theme.bottomBackground
+import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.view.ThemeRadioNoButton
 import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.model.BookCover
 import io.legado.app.model.ReadBook
@@ -81,7 +91,8 @@ import kotlin.math.roundToInt
 class DualReaderPresentation(
     private val host: ReadBookActivity,
     display: Display,
-    private val callback: Callback
+    private val callback: Callback,
+    private val mangaController: DualMangaController? = null
 ) : Presentation(host, display, R.style.DualScreenPresentation) {
 
     interface Callback {
@@ -115,6 +126,9 @@ class DualReaderPresentation(
         fun isAutoPageEnabled(): Boolean
         fun onRequestReadTime()
         fun onOpenNotificationAccess()
+        fun onEnterDualPortraitReading()
+        fun onExitDualPortraitReading()
+        fun onDualPortraitOrientationBlocked() {}
     }
 
     private enum class Page { HOME, TOC, TTS, STYLE, SETTINGS }
@@ -129,6 +143,7 @@ class DualReaderPresentation(
     )
 
     private val binding = ViewDualReaderBinding.inflate(LayoutInflater.from(context))
+    private val binaryPrompt by lazy { DualBinaryPrompt(context, binding.root) }
     private val homeBinding = ViewDualReaderHomeBinding.inflate(
         LayoutInflater.from(context), binding.pageContainer, false
     )
@@ -141,10 +156,16 @@ class DualReaderPresentation(
     private val styleBinding = ViewDualReaderStyleBinding.inflate(
         LayoutInflater.from(context), binding.pageContainer, false
     )
-    private val styleConfigBinding = DialogReadBookStyleBinding.inflate(LayoutInflater.from(context))
+    private val styleConfigBinding = ViewDualReaderStyleConfigBinding.inflate(LayoutInflater.from(context))
     private val settingsBinding = ViewDualReaderSettingsBinding.inflate(
         LayoutInflater.from(context), binding.pageContainer, false
     )
+    private val portraitPreviewView = DualPortraitPreviewView(context)
+    private val mangaView = DualMangaView(context).apply {
+        screenIndex = 1
+        controller = mangaController
+    }
+    private val homeTouchLayer = View(context)
 
     private val chapterAdapter = DualChapterAdapter { chapter ->
         callback.onChapterSelected(chapter.index)
@@ -187,8 +208,13 @@ class DualReaderPresentation(
     private var pendingMusicAutoSwitch = false
     private var musicUiPlaying: Boolean? = null
     private var musicScrimRequest = 0
+    private var vinylAnimator: ObjectAnimator? = null
 
     private var page = Page.HOME
+    private var portraitMode = false
+    private var portraitOrientationCheck: Runnable? = null
+    private var mangaMode = false
+    private var mangaControlsVisible = false
 
     var bookUrl: String? = null
         private set
@@ -206,11 +232,33 @@ class DualReaderPresentation(
         setCancelable(false)
         setCanceledOnTouchOutside(false)
         setContentView(binding.root)
+        binding.pageContainer.addView(
+            mangaView,
+            0,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        mangaView.visibility = View.GONE
+        mangaController?.onControlsChanged = { visible ->
+            mangaControlsVisible = visible
+            updateMangaChrome()
+        }
         binding.pageContainer.addView(homeBinding.root)
         binding.pageContainer.addView(tocBinding.root)
         binding.pageContainer.addView(ttsBinding.root)
         binding.pageContainer.addView(styleBinding.root)
         binding.pageContainer.addView(settingsBinding.root)
+        binding.pageContainer.addView(
+            portraitPreviewView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        portraitPreviewView.visibility = View.GONE
+        portraitPreviewView.onTurnPage = { next -> callback.onTurnPage(next) }
         styleBinding.styleHost.addView(
             styleConfigBinding.root,
             FrameLayout.LayoutParams(
@@ -227,7 +275,63 @@ class DualReaderPresentation(
     }
 
     private fun setupHome() = homeBinding.run {
+        root.setOnClickListener {
+            if (mangaMode) mangaController?.toggleControls()
+        }
+        val homeGestureDetector = GestureDetector(
+            context,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent): Boolean = true
+
+                override fun onFling(
+                    e1: MotionEvent?,
+                    e2: MotionEvent,
+                    velocityX: Float,
+                    velocityY: Float
+                ): Boolean {
+                    if (kotlin.math.abs(velocityX) > kotlin.math.abs(velocityY) &&
+                        kotlin.math.abs(velocityX) > 300f
+                    ) {
+                        callback.onTurnPage(velocityX < 0)
+                        return true
+                    }
+                    return false
+                }
+
+                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                    if (width <= 0) return false
+                    when {
+                        e.x < width / 3f -> callback.onTurnPage(false)
+                        e.x > width * 2f / 3f -> callback.onTurnPage(true)
+                        else -> return true
+                    }
+                    return true
+                }
+            }
+        )
+        homeTouchLayer.isClickable = true
+        homeTouchLayer.setBackgroundColor(Color.TRANSPARENT)
+        homeTouchLayer.setOnTouchListener { _, event ->
+            homeGestureDetector.onTouchEvent(event)
+            true
+        }
+        root.addView(
+            homeTouchLayer,
+            1,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        homeTouchLayer.visibility = View.GONE
         btnHomeBack.setOnClickListener { callback.onBack() }
+        btnDualReading.setOnClickListener {
+            if (mangaMode && portraitMode) {
+                callback.onExitDualPortraitReading()
+            } else {
+                callback.onEnterDualPortraitReading()
+            }
+        }
         btnReaderToc.setOnClickListener { showPage(Page.TOC) }
         btnReaderReadAloud.setOnClickListener { showPage(Page.TTS) }
         btnReaderStyle.setOnClickListener { showPage(Page.STYLE) }
@@ -249,6 +353,10 @@ class DualReaderPresentation(
     }
 
     private fun updateReaderCardChrome() {
+        if (mangaMode) {
+            updateMangaChrome()
+            return
+        }
         val pageIndex = homeBinding.vpReaderCards.currentItem
         val hasMusicPage = cardAdapter.itemCount > 1
         val musicPage = pageIndex == 1 && hasMusicPage
@@ -256,6 +364,8 @@ class DualReaderPresentation(
         homeBinding.llHomeButtons.visibility = if (musicPage) View.GONE else View.VISIBLE
         homeBinding.llReaderPageDots.visibility =
             if (hasMusicPage) View.VISIBLE else View.GONE
+        homeTouchLayer.visibility =
+            if (page == Page.HOME && !musicPage) View.VISIBLE else View.GONE
         val density = resources.displayMetrics.density
         val activeWidth = (22f * density).toInt()
         val inactiveWidth = (7f * density).toInt()
@@ -340,6 +450,30 @@ class DualReaderPresentation(
         btnMoreReadSettings.setOnClickListener { callback.onOpenMoreSettings() }
     }
 
+    private fun applyStyleTextColors(view: View, textColor: Int) {
+        when (view) {
+            is ThemeRadioNoButton -> {
+                val checkedText = if (ColorUtils.isColorLight(context.accentColor)) {
+                    Color.BLACK
+                } else {
+                    Color.WHITE
+                }
+                view.setTextColor(
+                    ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                        intArrayOf(checkedText, textColor)
+                    )
+                )
+            }
+            is TextView -> view.setTextColor(textColor)
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyStyleTextColors(view.getChildAt(i), textColor)
+            }
+        }
+    }
+
     private fun setupStyle() = styleConfigBinding.run {
         styleBinding.btnStyleBack.setOnClickListener { showPage(Page.HOME) }
         styleBinding.btnStyleAdd.setOnClickListener {
@@ -349,15 +483,19 @@ class DualReaderPresentation(
             postEvent(EventBus.UP_CONFIG, arrayListOf(1, 2, 5))
             callback.onOpenBgTextConfig()
         }
-        // 界面设置页与其他下屏阅读页保持同一种页面背景，不再使用底部背景色覆盖。
-        val bg = context.getColor(R.color.background)
-        val isLight = ColorUtils.isColorLight(bg)
-        val textColor = context.getPrimaryTextColor(isLight)
+        // 界面设置页与其他下屏阅读页保持同一种页面背景，文字固定使用浅色页面上的深色。
+        val textColor = Color.parseColor("#DE000000")
         styleBinding.btnStyleBack.setColorFilter(textColor)
+        applyStyleTextColors(styleConfigBinding.root, textColor)
+        applyStyleTextColors(styleBinding.root, textColor)
         styleBinding.tvStyleTitle.setTextColor(textColor)
         tvPageAnim.setTextColor(textColor)
         tvBgTs.setTextColor(textColor)
         tvShareLayout.setTextColor(textColor)
+        dsbTextSize.setContentColor(textColor)
+        dsbTextLetterSpacing.setContentColor(textColor)
+        dsbLineSize.setContentColor(textColor)
+        dsbParagraphSpacing.setContentColor(textColor)
         dsbTextSize.valueFormat = { (it + 5).toString() }
         dsbTextLetterSpacing.valueFormat = { ((it - 50) / 100f).toString() }
         dsbLineSize.valueFormat = { ((it - 10) / 10f).toString() }
@@ -427,6 +565,10 @@ class DualReaderPresentation(
 
     /** 原版 ReadStyleDialog 的第二个页面（边距、信息等）修改配置后刷新。 */
     fun upStyleState() {
+        if (portraitMode && !mangaMode) {
+            portraitPreviewView.refreshStyle()
+            updatePortraitPreview()
+        }
         if (page == Page.STYLE) upStyleValues()
     }
 
@@ -474,6 +616,7 @@ class DualReaderPresentation(
             }
         }
         if (page == Page.TTS) upTtsState()
+        if (portraitMode) updatePortraitPreview()
     }
 
     fun updateReadTime(millis: Long) {
@@ -492,22 +635,29 @@ class DualReaderPresentation(
     }
 
     private fun updateHomePage() {
+        if (mangaMode) {
+            updateMangaChrome()
+            return
+        }
         updateHomePageHeader()
         renderBookCard()
     }
 
-    private fun updateHomePageHeader() = homeBinding.run {
-        val pageSize = ReadBook.curTextChapter?.pageSize ?: 0
-        val pageIndex = ReadBook.durPageIndex
-        if (pageSize > 0 && pageIndex >= 0) {
-            tvHomePageInfo.text = context.getString(
-                R.string.dual_page_progress,
-                (pageIndex + 1).coerceIn(1, pageSize),
-                pageSize
-            )
-            tvHomePageInfo.visibility = View.VISIBLE
-        } else {
-            tvHomePageInfo.visibility = View.GONE
+    private fun updateHomePageHeader() {
+        if (mangaMode) return
+        homeBinding.run {
+            val pageSize = ReadBook.curTextChapter?.pageSize ?: 0
+            val pageIndex = ReadBook.durPageIndex
+            if (pageSize > 0 && pageIndex >= 0) {
+                tvHomePageInfo.text = context.getString(
+                    R.string.dual_page_progress,
+                    (pageIndex + 1).coerceIn(1, pageSize),
+                    pageSize
+                )
+                tvHomePageInfo.visibility = View.VISIBLE
+            } else {
+                tvHomePageInfo.visibility = View.GONE
+            }
         }
     }
 
@@ -576,11 +726,90 @@ class DualReaderPresentation(
 
     private fun showPageSilently(target: Page) {
         page = target
-        homeBinding.root.visibility = if (target == Page.HOME) View.VISIBLE else View.GONE
-        tocBinding.root.visibility = if (target == Page.TOC) View.VISIBLE else View.GONE
-        ttsBinding.root.visibility = if (target == Page.TTS) View.VISIBLE else View.GONE
-        styleBinding.root.visibility = if (target == Page.STYLE) View.VISIBLE else View.GONE
-        settingsBinding.root.visibility = if (target == Page.SETTINGS) View.VISIBLE else View.GONE
+        if (mangaMode) {
+            tocBinding.root.visibility =
+                if (target == Page.TOC) View.VISIBLE else View.GONE
+            ttsBinding.root.visibility =
+                if (target == Page.TTS) View.VISIBLE else View.GONE
+            styleBinding.root.visibility =
+                if (target == Page.STYLE) View.VISIBLE else View.GONE
+            settingsBinding.root.visibility =
+                if (target == Page.SETTINGS) View.VISIBLE else View.GONE
+            portraitPreviewView.visibility = View.GONE
+            updateMangaChrome()
+            return
+        }
+        homeBinding.root.visibility =
+            if (!portraitMode && target == Page.HOME) View.VISIBLE else View.GONE
+        tocBinding.root.visibility =
+            if (!portraitMode && target == Page.TOC) View.VISIBLE else View.GONE
+        ttsBinding.root.visibility =
+            if (!portraitMode && target == Page.TTS) View.VISIBLE else View.GONE
+        styleBinding.root.visibility =
+            if (!portraitMode && target == Page.STYLE) View.VISIBLE else View.GONE
+        settingsBinding.root.visibility =
+            if (!portraitMode && target == Page.SETTINGS) View.VISIBLE else View.GONE
+        portraitPreviewView.visibility = if (portraitMode) View.VISIBLE else View.GONE
+        if (portraitMode) portraitPreviewView.bringToFront()
+        if (target == Page.HOME) updateReaderCardChrome()
+    }
+
+    /**
+     * 漫画双屏模式：下屏不再显示封面/书名/进度，横屏时控制 UI 默认隐藏，
+     * 点击漫画视图切换显示。
+     */
+    fun isMangaHome(): Boolean = mangaMode && page == Page.HOME
+
+    fun setMangaMode(enabled: Boolean) {
+        if (mangaMode == enabled) {
+            if (enabled) updateMangaChrome()
+            return
+        }
+        mangaMode = enabled
+        mangaView.visibility = if (enabled) View.VISIBLE else View.GONE
+        if (enabled) {
+            // 漫画模式不显示音乐卡片、音乐页指示器和通知权限提示。
+            musicHandler.removeCallbacks(musicPollRunnable)
+            clearMusic()
+            mangaControlsVisible = false
+            mangaController?.setControlsVisible(false)
+            homeBinding.root.setBackgroundColor(Color.TRANSPARENT)
+            homeBinding.vpReaderCards.visibility = View.GONE
+            homeBinding.llReaderPageDots.visibility = View.GONE
+            homeBinding.tvHomeTitle.visibility = View.GONE
+            homeBinding.tvHomePageInfo.visibility = View.GONE
+            homeBinding.tvNotificationTip.visibility = View.GONE
+        } else {
+            mangaControlsVisible = false
+            homeBinding.root.setBackgroundColor(androidx.core.content.ContextCompat.getColor(context, R.color.background))
+            homeBinding.vpReaderCards.visibility = View.VISIBLE
+            homeBinding.llReaderPageDots.visibility = View.VISIBLE
+            homeBinding.tvHomeTitle.visibility = View.VISIBLE
+            updateHomePageHeader()
+            updateReaderCardChrome()
+            updateHomePage()
+            musicHandler.removeCallbacks(musicPollRunnable)
+            musicHandler.post(musicPollRunnable)
+        }
+        showPageSilently(page)
+    }
+
+    private fun updateMangaChrome() {
+        if (!mangaMode) return
+        val home = page == Page.HOME
+        val showOverlay = home && mangaControlsVisible
+        mangaView.visibility = if (home) View.VISIBLE else View.GONE
+        homeBinding.root.visibility = if (showOverlay) View.VISIBLE else View.GONE
+        homeBinding.llHomeHeader.visibility =
+            if (showOverlay) View.VISIBLE else View.GONE
+        homeBinding.llHomeButtons.visibility =
+            if (showOverlay) View.VISIBLE else View.GONE
+        homeBinding.vpReaderCards.visibility = View.GONE
+        homeBinding.llReaderPageDots.visibility = View.GONE
+        homeBinding.tvHomeTitle.visibility = View.GONE
+        homeBinding.tvHomePageInfo.visibility = View.GONE
+        homeBinding.tvNotificationTip.visibility = View.GONE
+        homeTouchLayer.visibility = View.GONE
     }
 
     private fun showPage(target: Page) {
@@ -681,6 +910,12 @@ class DualReaderPresentation(
             .contains(context.packageName)
 
     private fun updateMusicState() {
+        if (mangaMode) {
+            if (homeBinding.tvNotificationTip.visibility != View.GONE) {
+                homeBinding.tvNotificationTip.visibility = View.GONE
+            }
+            return
+        }
         val granted = hasNotificationAccess()
         val tipVisibility = if (granted) View.GONE else View.VISIBLE
         if (homeBinding.tvNotificationTip.visibility != tipVisibility) {
@@ -794,6 +1029,8 @@ class DualReaderPresentation(
     }
 
     private fun clearMusic() {
+        vinylAnimator?.cancel()
+        vinylAnimator = null
         musicScrimRequest++
         musicController = null
         musicTrack = null
@@ -964,9 +1201,40 @@ class DualReaderPresentation(
         request.into(view)
     }
 
+    private fun updateVinylRotation() {
+        val view = musicCardBinding?.vinylRecord
+        val animator = vinylAnimator
+        if (view == null) {
+            animator?.cancel()
+            vinylAnimator = null
+            return
+        }
+        if (musicPlaying) {
+            if (animator != null && animator.isStarted && !animator.isPaused &&
+                animator.target === view
+            ) {
+                return
+            }
+            animator?.cancel()
+            val start = view.rotation
+            vinylAnimator = ObjectAnimator.ofFloat(view, View.ROTATION, start, start + 360f).apply {
+                duration = 14000L
+                interpolator = LinearInterpolator()
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
+        } else if (animator != null) {
+            val rotation = view.rotation
+            animator.cancel()
+            view.rotation = rotation
+            vinylAnimator = null
+        }
+    }
+
     private fun updateMusicProgress() {
         val binding = musicCardBinding ?: return
         updateMusicText()
+        updateVinylRotation()
         if (musicUiPlaying != musicPlaying) {
             binding.btnMusicPlayPause.setImageResource(
                 if (musicPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp
@@ -1024,10 +1292,15 @@ class DualReaderPresentation(
         super.onStart()
         hideSystemBars()
         musicHandler.removeCallbacks(musicPollRunnable)
-        musicHandler.post(musicPollRunnable)
+        if (!mangaMode) {
+            musicHandler.post(musicPollRunnable)
+        }
     }
 
     override fun onStop() {
+        cancelPortraitOrientationCheck()
+        vinylAnimator?.cancel()
+        vinylAnimator = null
         musicHandler.removeCallbacks(musicPollRunnable)
         if (page == Page.STYLE) {
             ReadBookConfig.save()
@@ -1090,7 +1363,99 @@ class DualReaderPresentation(
         }
     }
 
+    fun showReadingExitPrompt(bookName: String, onAdd: () -> Unit, onLater: () -> Unit) {
+        binaryPrompt.show(
+            title = context.getString(R.string.dual_add_shelf_prompt_title),
+            summary = context.getString(R.string.dual_add_shelf_prompt_summary, bookName),
+            aLabel = context.getString(R.string.add_to_bookshelf),
+            bLabel = context.getString(R.string.dual_add_shelf_later),
+            onA = onAdd,
+            onB = onLater
+        )
+    }
+
+    fun setPortraitReadingMode(enabled: Boolean) {
+        if (portraitMode == enabled) {
+            if (enabled) updatePortraitPreview()
+            return
+        }
+        portraitMode = enabled
+        applyPortraitWindowOrientation(enabled)
+        mangaController?.setPortraitMode(enabled)
+        if (enabled) {
+            showPageSilently(page)
+            if (!mangaMode) {
+                portraitPreviewView.refreshStyle()
+                updatePortraitPreview()
+            }
+            schedulePortraitOrientationCheck()
+        } else {
+            cancelPortraitOrientationCheck()
+            showPage(Page.HOME)
+        }
+    }
+
+    private fun schedulePortraitOrientationCheck() {
+        cancelPortraitOrientationCheck()
+        val check = Runnable {
+            portraitOrientationCheck = null
+            if (!portraitMode) return@Runnable
+            if (binding.root.width > binding.root.height) {
+                callback.onDualPortraitOrientationBlocked()
+            }
+        }
+        portraitOrientationCheck = check
+        binding.root.postDelayed(check, 900L)
+    }
+
+    private fun cancelPortraitOrientationCheck() {
+        portraitOrientationCheck?.let { binding.root.removeCallbacks(it) }
+        portraitOrientationCheck = null
+    }
+
+    private fun applyPortraitWindowOrientation(portrait: Boolean) {
+        val w = window ?: return
+        val attrs = w.attributes
+        attrs.screenOrientation = if (portrait) {
+            // 副屏同样跟随方向传感器选择正向/反向竖屏
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        w.attributes = attrs
+    }
+
+    fun updatePortraitPreview() {
+        if (!portraitMode || mangaMode) return
+        portraitPreviewView.setPreviewText(buildNextPagePreviewText())
+    }
+
+    private fun buildNextPagePreviewText(): String {
+        val chapter = ReadBook.curTextChapter ?: return ""
+        val current = ReadBook.durPageIndex.coerceAtLeast(0)
+        val builder = StringBuilder()
+        for (i in (current + 1)..chapter.lastIndex) {
+            chapter.getPage(i)?.text?.let { builder.append(it) }
+            if (builder.length >= 6000) break
+        }
+        if (builder.length < 6000) {
+            ReadBook.nextTextChapter?.let { next ->
+                for (i in 0 until next.pageSize) {
+                    next.getPage(i)?.text?.let { builder.append(it) }
+                    if (builder.length >= 6000) break
+                }
+            }
+        }
+        return builder.toString().trimStart()
+    }
+
+    val isReadingExitPromptShowing: Boolean
+        get() = binaryPrompt.isShowing
+
     fun handleKey(event: KeyEvent): Boolean {
+        if (binaryPrompt.isShowing) {
+            return binaryPrompt.handleKey(event)
+        }
         if (callback.isUpperConfigActive()) {
             return callback.handleUpperConfigKey(event)
         }
@@ -1106,6 +1471,57 @@ class DualReaderPresentation(
             else -> rawCode
         }
         val down = event.action == KeyEvent.ACTION_DOWN
+        val controller = mangaController
+        if (mangaMode && page == Page.HOME && controller != null) {
+            val isDirection = rawCode == KeyEvent.KEYCODE_DPAD_UP ||
+                rawCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+                rawCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                rawCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
+                rawCode == KeyEvent.KEYCODE_PAGE_UP ||
+                rawCode == KeyEvent.KEYCODE_PAGE_DOWN
+            if (isDirection) {
+                if (down) {
+                    controller.handleDirection(rawCode, event.repeatCount)
+                }
+                return true
+            }
+        }
+        if (portraitMode) {
+            if (DualKeyBindings.matches(context, DualKeyBindings.BACK, rawCode) ||
+                rawCode == KeyEvent.KEYCODE_BACK
+            ) {
+                if (down && event.repeatCount == 0) callback.onExitDualPortraitReading()
+                return true
+            }
+            if (down && event.repeatCount == 0) {
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_LEFT,
+                    KeyEvent.KEYCODE_PAGE_UP -> {
+                        callback.onTurnPage(false)
+                        return true
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_PAGE_DOWN -> {
+                        callback.onTurnPage(true)
+                        return true
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_UP,
+                    KeyEvent.KEYCODE_BUTTON_L1 -> {
+                        callback.onPrevChapter()
+                        return true
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_DOWN,
+                    KeyEvent.KEYCODE_BUTTON_R1 -> {
+                        callback.onNextChapter()
+                        return true
+                    }
+                }
+            }
+            return false
+        }
         when (page) {
             Page.HOME -> when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT,

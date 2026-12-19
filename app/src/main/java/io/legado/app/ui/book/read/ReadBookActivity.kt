@@ -3,6 +3,7 @@ package io.legado.app.ui.book.read
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -45,6 +46,7 @@ import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isEpub
+import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isLocalTxt
 import io.legado.app.help.book.isMobi
@@ -91,6 +93,7 @@ import io.legado.app.ui.book.read.page.ContentTextView
 import io.legado.app.ui.book.read.page.ReadView
 import io.legado.app.ui.book.read.page.entities.PageDirection
 import io.legado.app.ui.book.read.page.entities.TextPage
+import io.legado.app.ui.book.read.page.entities.column.ImageColumn
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.ui.book.read.page.provider.LayoutProgressListener
 import io.legado.app.ui.book.searchContent.SearchContentActivity
@@ -100,6 +103,7 @@ import io.legado.app.ui.book.toc.TocActivityResult
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.dict.DictDialog
+import io.legado.app.ui.dual.DualMangaController
 import io.legado.app.ui.dual.DualReaderPresentation
 import io.legado.app.ui.dual.DualShelfPresentation
 import io.legado.app.ui.dual.DualScreenHelper
@@ -125,6 +129,7 @@ import io.legado.app.utils.invisible
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isTrue
 import io.legado.app.utils.launch
+import io.legado.app.utils.longToastOnUi
 import io.legado.app.utils.navigationBarGravity
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.observeEventSticky
@@ -248,6 +253,12 @@ class ReadBookActivity : BaseReadBookActivity(),
     private val nextPageDebounce by lazy { Debounce { keyPage(PageDirection.NEXT) } }
     private val prevPageDebounce by lazy { Debounce { keyPage(PageDirection.PREV) } }
     private var bookChanged = false
+    private var dualPortraitMode = false
+    private var dualPortraitRestoreOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var dualPortraitOrientationReminderShown = false
+    private var dualPortraitOrientationCheck: Runnable? = null
+    private var dualMangaActive = false
+    private val dualMangaController by lazy { DualMangaController(applicationContext) }
     private var pageChanged = false
     private val handler by lazy { buildMainHandler() }
     private val screenOffRunnable by lazy { Runnable { keepScreenOn(false) } }
@@ -289,10 +300,23 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.cursorRight.setColorFilter(accentColor)
         binding.cursorLeft.setOnTouchListener(this)
         binding.cursorRight.setOnTouchListener(this)
+        binding.dualMangaView.apply {
+            screenIndex = 0
+            controller = dualMangaController
+        }
+        dualMangaController.onTurnPage = { next ->
+            if (dualMangaActive) {
+                keyPage(if (next) PageDirection.NEXT else PageDirection.PREV)
+            }
+        }
         window.setBackgroundDrawable(null)
         upScreenTimeOut()
         ReadBook.register(this)
         onBackPressedDispatcher.addCallback(this) {
+            if (dualPortraitMode) {
+                exitDualPortraitReading()
+                return@addCallback
+            }
             if (isShowingSearchResult) {
                 exitSearchMenu()
                 restoreLastBookProcess()
@@ -369,7 +393,11 @@ class ReadBookActivity : BaseReadBookActivity(),
                         }
 
                         override fun onBack() {
-                            onBackPressedDispatcher.onBackPressed()
+                            if (dualPortraitMode) {
+                                exitDualPortraitReading()
+                            } else {
+                                onBackPressedDispatcher.onBackPressed()
+                            }
                         }
 
                         override fun isUpperConfigActive(): Boolean = dualConfigActive
@@ -464,7 +492,20 @@ class ReadBookActivity : BaseReadBookActivity(),
                         override fun onOpenNotificationAccess() {
                             this@ReadBookActivity.openDualNotificationAccess()
                         }
-                    }
+
+                        override fun onEnterDualPortraitReading() {
+                            this@ReadBookActivity.enterDualPortraitReading()
+                        }
+
+                        override fun onExitDualPortraitReading() {
+                            this@ReadBookActivity.exitDualPortraitReading()
+                        }
+
+                        override fun onDualPortraitOrientationBlocked() {
+                            this@ReadBookActivity.showDualPortraitForceLandscapeReminder()
+                        }
+                    },
+                    dualMangaController
                 )
             } catch (e: Exception) {
                 AppLog.put("创建下屏阅读面板失败", e)
@@ -478,6 +519,12 @@ class ReadBookActivity : BaseReadBookActivity(),
                     dualChaptersBookUrl = null
                     dualChaptersExpected = -1
                     dualChaptersRequest++
+                    if (dualMangaActive) {
+                        dualMangaActive = false
+                        binding.dualMangaView.visibility = View.GONE
+                        binding.readView.visibility = View.VISIBLE
+                        dualMangaController.clear()
+                    }
                 }
             }
             try {
@@ -493,12 +540,30 @@ class ReadBookActivity : BaseReadBookActivity(),
             presentation = created
         }
         val current = presentation ?: return
+        val manga = book.isImage
+        dualMangaActive = manga
+        binding.dualMangaView.visibility = if (manga) View.VISIBLE else View.GONE
+        binding.readView.visibility = if (manga) View.INVISIBLE else View.VISIBLE
+        dualMangaController.setPortraitMode(dualPortraitMode)
+        current.setMangaMode(manga)
+        if (manga) {
+            dualMangaController.setPages(
+                book,
+                mangaPageImageSources(0),
+                mangaPageImageSources(1)
+            )
+        } else {
+            dualMangaController.clear()
+        }
         current.update(
             book,
             ReadBook.durChapterIndex,
             ReadBook.curTextChapter?.title ?: book.durChapterTitle,
             ReadBook.chapterSize
         )
+        if (dualPortraitMode) {
+            current.setPortraitReadingMode(true)
+        }
         if (dualReadTimeBookUrl != book.bookUrl) {
             dualReadTimeBookUrl = book.bookUrl
             loadDualReadTime(book, current)
@@ -565,6 +630,12 @@ class ReadBookActivity : BaseReadBookActivity(),
         dualReadTimeBookUrl = null
         val presentation = dualReaderPresentation ?: return
         dualReaderPresentation = null
+        if (dualMangaActive) {
+            dualMangaActive = false
+            binding.dualMangaView.visibility = View.GONE
+            binding.readView.visibility = View.VISIBLE
+            dualMangaController.clear()
+        }
         try {
             presentation.dismiss()
         } catch (e: Exception) {
@@ -574,6 +645,21 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private fun updateDualReaderPanel() {
         if (dualPanelResumed) showDualReaderPanel()
+    }
+
+    private fun mangaPageImageSources(offset: Int): List<String> {
+        val chapter = ReadBook.curTextChapter ?: return emptyList()
+        var pageIndex = ReadBook.durPageIndex + offset
+        var targetChapter = chapter
+        if (pageIndex >= chapter.pageSize) {
+            targetChapter = ReadBook.nextTextChapter ?: return emptyList()
+            pageIndex -= chapter.pageSize
+        }
+        if (pageIndex < 0) return emptyList()
+        val page = targetChapter.getPage(pageIndex) ?: return emptyList()
+        return page.lines.flatMap { line ->
+            line.columns.filterIsInstance<ImageColumn>().map { it.src }
+        }
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
@@ -606,6 +692,15 @@ class ReadBookActivity : BaseReadBookActivity(),
         super.onConfigurationChanged(newConfig)
         upSystemUiVisibility()
         binding.readView.upStatusBar()
+        if (dualPortraitMode) {
+            if (newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) {
+                cancelDualPortraitOrientationCheck()
+            }
+            binding.readView.post {
+                dualReaderPresentation?.upStyleState()
+                dualReaderPresentation?.updatePortraitPreview()
+            }
+        }
     }
 
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
@@ -650,7 +745,6 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun onPause() {
         closeDualConfig()
         dualPanelResumed = false
-        dismissDualReaderPanel()
         super.onPause()
         autoPageStop()
         backupJob?.cancel()
@@ -670,6 +764,12 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         justInitData = false
         networkChangedListener.unRegister()
+    }
+
+    override fun onStop() {
+        // 退出阅读时等宿主下屏先恢复，再撤掉阅读面板，避免下屏短暂露出桌面。
+        dismissDualReaderPanel()
+        super.onStop()
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -1021,6 +1121,20 @@ class ReadBookActivity : BaseReadBookActivity(),
             return false
         }
         val keyCode = event.keyCode
+        if (dualMangaActive && panel.isMangaHome()) {
+            val isDirection = keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+                keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+                keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
+                keyCode == KeyEvent.KEYCODE_PAGE_UP ||
+                keyCode == KeyEvent.KEYCODE_PAGE_DOWN
+            if (isDirection) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    dualMangaController.handleDirection(keyCode, event.repeatCount)
+                }
+                return true
+            }
+        }
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
@@ -2043,6 +2157,25 @@ class ReadBookActivity : BaseReadBookActivity(),
             return super.finish()
         }
 
+        val panel = dualReaderPresentation
+        if (panel != null && panel.isShowing) {
+            if (panel.isReadingExitPromptShowing) return
+            panel.showReadingExitPrompt(
+                bookName = book.name,
+                onAdd = {
+                    ReadBook.book?.removeType(BookType.notShelf)
+                    ReadBook.book?.save()
+                    ReadBook.inBookshelf = true
+                    setResult(RESULT_OK)
+                    finishDirect()
+                },
+                onLater = {
+                    viewModel.removeFromBookshelf { finishDirect() }
+                }
+            )
+            return
+        }
+
         if (!AppConfig.showAddToShelfAlert) {
             viewModel.removeFromBookshelf { super.finish() }
         } else {
@@ -2059,7 +2192,66 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
+    private fun enterDualPortraitReading() {
+        if (dualPortraitMode) return
+        val panel = dualReaderPresentation ?: return
+        dualPortraitMode = true
+        dualPortraitOrientationReminderShown = false
+        dualPortraitRestoreOrientation = requestedOrientation
+        // 竖屏双屏阅读由系统方向传感器决定正向/反向竖屏，避免设备从另一侧旋转时画面倒置。
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        panel.setPortraitReadingMode(true)
+        panel.updatePortraitPreview()
+        scheduleDualPortraitOrientationCheck()
+    }
+
+    private fun exitDualPortraitReading() {
+        if (!dualPortraitMode) return
+        dualPortraitMode = false
+        cancelDualPortraitOrientationCheck()
+        dualPortraitOrientationReminderShown = false
+        requestedOrientation = if (DualScreenHelper.otherDisplay(this) != null) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            dualPortraitRestoreOrientation
+        }
+        dualReaderPresentation?.setPortraitReadingMode(false)
+    }
+
+    private fun scheduleDualPortraitOrientationCheck() {
+        cancelDualPortraitOrientationCheck()
+        val check = Runnable {
+            dualPortraitOrientationCheck = null
+            if (!dualPortraitMode || isFinishing || isDestroyed) return@Runnable
+            val portrait = resources.configuration.orientation ==
+                Configuration.ORIENTATION_PORTRAIT ||
+                window.decorView.height > window.decorView.width
+            if (!portrait) {
+                showDualPortraitForceLandscapeReminder()
+            }
+        }
+        dualPortraitOrientationCheck = check
+        window.decorView.postDelayed(check, 900L)
+    }
+
+    private fun cancelDualPortraitOrientationCheck() {
+        dualPortraitOrientationCheck?.let { window.decorView.removeCallbacks(it) }
+        dualPortraitOrientationCheck = null
+    }
+
+    private fun showDualPortraitForceLandscapeReminder() {
+        if (!dualPortraitMode || dualPortraitOrientationReminderShown) return
+        dualPortraitOrientationReminderShown = true
+        longToastOnUi(R.string.dual_portrait_force_landscape_hint)
+    }
+
+    private fun finishDirect() {
+        super.finish()
+    }
+
     override fun onDestroy() {
+        cancelDualPortraitOrientationCheck()
+        dualMangaController.release()
         closeDualConfig()
         dismissDualReaderPanel()
         super.onDestroy()

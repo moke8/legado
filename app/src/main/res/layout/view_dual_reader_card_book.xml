@@ -22,11 +22,12 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="16dp">
+        android:padding="16dp"
+        android:paddingBottom="56dp">
 
         <io.legado.app.ui.widget.image.CoverImageView
             android:id="@+id/ivReaderCover"
-            android:layout_width="112dp"
+            android:layout_width="150dp"
             android:layout_height="wrap_content"
             android:elevation="8dp"
             android:scaleType="centerCrop"

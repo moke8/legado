@@ -50,6 +50,27 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/btnDualReading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_dual_reader_dual_button"
+            android:clickable="true"
+            android:drawableStart="@drawable/ic_dual_read_rotate"
+            android:drawablePadding="5dp"
+            android:focusable="false"
+            android:gravity="center_vertical"
+            android:includeFontPadding="false"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
+            android:text="@string/dual_portrait_reading"
+            android:textColor="#FFFFFFFF"
+            android:textSize="12sp" />
+
+        <TextView
             android:id="@+id/tvHomePageInfo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
