@@ -1671,4 +1671,10 @@ Start
     <string name="dual_music_now_playing">Now playing</string>
     <string name="dual_music_side_detail">SIDE A · %1$s</string>
     <string name="dual_music_side">SIDE A</string>
+    <string name="dual_video_loading">Loading video…</string>
+    <string name="dual_video_paused">Paused</string>
+    <string name="dual_video_playing">Playing</string>
+    <string name="dual_video_ended">Playback ended</string>
+    <string name="dual_video_error">Video playback failed</string>
+    <string name="dual_video_hint">Tap or press X to play/pause, long press for menu</string>
 </resources>

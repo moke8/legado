@@ -27,6 +27,10 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.net.toUri
 import androidx.core.view.get
 import androidx.core.view.size
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.lifecycle.lifecycleScope
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.BuildConfig
@@ -59,6 +63,7 @@ import io.legado.app.help.book.update
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ReadTipConfig
+import io.legado.app.help.exoplayer.ExoPlayerHelper
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.source.getSourceType
 import io.legado.app.help.storage.Backup
@@ -307,6 +312,15 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var dualChaptersRequest = 0
     private var dualReadTimeJob: Job? = null
     private var dualReadTimeBookUrl: String? = null
+    private var videoPlayer: ExoPlayer? = null
+    private var videoUrl: String? = null
+    private var videoStatusHideJob: Runnable? = null
+    private var videoPausedByLifecycle = false
+    private var videoHintShown = false
+    private val videoUrlRegex = Regex(
+        """https?://[^\s"'<>]+\.m3u8(?:\?[^\s"'<>]*)?""",
+        RegexOption.IGNORE_CASE
+    )
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
@@ -316,6 +330,11 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.cursorRight.setColorFilter(accentColor)
         binding.cursorLeft.setOnTouchListener(this)
         binding.cursorRight.setOnTouchListener(this)
+        binding.videoContainer.setOnClickListener { toggleVideoPlayback() }
+        binding.videoContainer.setOnLongClickListener {
+            showMenuBar()
+            true
+        }
         binding.dualMangaView.apply {
             screenIndex = 0
             controller = dualMangaController
@@ -538,7 +557,8 @@ class ReadBookActivity : BaseReadBookActivity(),
                     if (dualMangaActive) {
                         dualMangaActive = false
                         binding.dualMangaView.visibility = View.GONE
-                        binding.readView.visibility = View.VISIBLE
+                        binding.readView.visibility =
+                            if (videoPlayer != null) View.INVISIBLE else View.VISIBLE
                         dualMangaController.clear()
                     }
                 }
@@ -559,7 +579,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         val manga = book.isImage
         dualMangaActive = manga
         binding.dualMangaView.visibility = if (manga) View.VISIBLE else View.GONE
-        binding.readView.visibility = if (manga) View.INVISIBLE else View.VISIBLE
+        binding.readView.visibility =
+            if (manga || videoPlayer != null) View.INVISIBLE else View.VISIBLE
         dualMangaController.setPortraitMode(dualPortraitMode)
         current.setMangaMode(manga)
         if (manga) {
@@ -651,7 +672,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (dualMangaActive) {
             dualMangaActive = false
             binding.dualMangaView.visibility = View.GONE
-            binding.readView.visibility = View.VISIBLE
+            binding.readView.visibility =
+                if (videoPlayer != null) View.INVISIBLE else View.VISIBLE
             dualMangaController.clear()
         }
         try {
@@ -663,6 +685,134 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private fun updateDualReaderPanel() {
         if (dualPanelResumed) showDualReaderPanel()
+    }
+
+    private fun findVideoUrl(): String? {
+        if (ReadBook.book?.isImage == true) return null
+        val chapter = ReadBook.curTextChapter ?: return null
+        val text = buildString {
+            val count = minOf(chapter.pageSize, 8)
+            for (i in 0 until count) {
+                chapter.getPage(i)?.text?.let { append(it).append('\n') }
+            }
+        }.replace("\\/", "/").replace("&amp;", "&")
+        return videoUrlRegex.find(text)?.value?.trimEnd(')', ']', '}', ',', '，', '。', '”', '"')
+    }
+
+    private fun updateVideoForCurrentChapter() {
+        if (ReadBook.book?.isImage == true) {
+            if (videoPlayer != null) stopVideoPlayback()
+            return
+        }
+        val url = findVideoUrl()
+        if (url == null) {
+            if (videoPlayer != null) stopVideoPlayback()
+            return
+        }
+        if (url == videoUrl && videoPlayer != null) return
+        startVideoPlayback(url)
+    }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun startVideoPlayback(url: String) {
+        stopVideoPlayback()
+        binding.videoContainer.visibility = View.VISIBLE
+        binding.readView.visibility = View.INVISIBLE
+        videoUrl = url
+        videoHintShown = false
+        showVideoStatus(getString(R.string.dual_video_loading), false)
+        val headers: Map<String, String> = runCatching {
+            ReadBook.bookSource?.getHeaderMap(true) ?: emptyMap<String, String>()
+        }.getOrDefault(emptyMap())
+        val player = ExoPlayerHelper.createHttpExoPlayer(this)
+        videoPlayer = player
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (videoPlayer !== player) return
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> {
+                        if (!player.isPlaying) {
+                            showVideoStatus(getString(R.string.dual_video_loading), false)
+                        }
+                    }
+
+                    Player.STATE_READY -> {
+                        if (!videoHintShown) {
+                            videoHintShown = true
+                            showVideoStatus(
+                                getString(R.string.dual_video_hint),
+                                true,
+                                3000
+                            )
+                        }
+                    }
+
+                    Player.STATE_ENDED -> {
+                        showVideoStatus(getString(R.string.dual_video_ended), false)
+                    }
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (videoPlayer !== player) return
+                showVideoStatus(getString(R.string.dual_video_error), false)
+            }
+        })
+        player.setVideoTextureView(binding.videoTexture)
+        player.setMediaItem(ExoPlayerHelper.createMediaItem(url, headers))
+        player.playWhenReady = true
+        player.prepare()
+    }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun stopVideoPlayback() {
+        val player = videoPlayer
+        videoPlayer = null
+        player?.release()
+        videoUrl = null
+        videoPausedByLifecycle = false
+        videoHintShown = false
+        videoStatusHideJob?.let { handler.removeCallbacks(it) }
+        videoStatusHideJob = null
+        binding.videoContainer.visibility = View.GONE
+        binding.tvVideoStatus.visibility = View.GONE
+        if (!dualMangaActive) {
+            binding.readView.visibility = View.VISIBLE
+        }
+    }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun toggleVideoPlayback() {
+        val player = videoPlayer ?: return
+        if (player.isPlaying) {
+            player.pause()
+            showVideoStatus(getString(R.string.dual_video_paused), true)
+        } else {
+            if (player.playbackState == Player.STATE_ENDED) {
+                player.seekTo(0L)
+            }
+            player.play()
+            showVideoStatus(getString(R.string.dual_video_playing), true)
+        }
+    }
+
+    private fun showVideoStatus(
+        text: String,
+        autoHide: Boolean,
+        durationMs: Long = 1800L
+    ) {
+        videoStatusHideJob?.let { handler.removeCallbacks(it) }
+        videoStatusHideJob = null
+        binding.tvVideoStatus.text = text
+        binding.tvVideoStatus.visibility = View.VISIBLE
+        if (autoHide) {
+            val hide = Runnable {
+                videoStatusHideJob = null
+                binding.tvVideoStatus.visibility = View.GONE
+            }
+            videoStatusHideJob = hide
+            handler.postDelayed(hide, durationMs)
+        }
     }
 
     private fun mangaPageImageSources(offset: Int): List<String> {
@@ -732,6 +882,10 @@ class ReadBookActivity : BaseReadBookActivity(),
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onResume() {
         super.onResume()
+        if (videoPausedByLifecycle) {
+            videoPausedByLifecycle = false
+            videoPlayer?.play()
+        }
         ReadBook.readStartTime = System.currentTimeMillis()
         if (bookChanged) {
             bookChanged = false
@@ -763,6 +917,12 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onPause() {
+        videoPlayer?.let {
+            if (it.isPlaying) {
+                videoPausedByLifecycle = true
+                it.pause()
+            }
+        }
         closeDualConfig()
         dualPanelResumed = false
         super.onPause()
@@ -1220,6 +1380,18 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (dualConfigActive) return handleDualConfigKey(event)
+        if (videoPlayer != null && event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 && !menuLayoutIsVisible
+        ) {
+            val videoKey = event.keyCode == KeyEvent.KEYCODE_BUTTON_X ||
+                event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                (event.keyCode == KeyEvent.KEYCODE_BUTTON_A &&
+                    dualReaderPresentation?.isShowing != true)
+            if (videoKey) {
+                toggleVideoPlayback()
+                return true
+            }
+        }
         if (handleDualPanelKey(event)) return true
         val keyCode = event.keyCode
         val action = event.action
@@ -1573,6 +1745,7 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 内容加载完成
      */
     override fun contentLoadFinish() {
+        updateVideoForCurrentChapter()
         if (intent.getBooleanExtra("readAloud", false)) {
             intent.removeExtra("readAloud")
             ReadBook.readAloud()
@@ -1594,6 +1767,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 upSeekBarProgress()
             }
             loadStates = false
+            updateVideoForCurrentChapter()
             success?.invoke()
             updateDualReaderPanel()
         }
@@ -1609,6 +1783,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             upSeekBarProgress()
         }
         loadStates = false
+        updateVideoForCurrentChapter()
         updateDualReaderPanel()
     }
 
@@ -2333,6 +2508,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onDestroy() {
+        stopVideoPlayback()
         unregisterDualDisplayListener()
         cancelDualPortraitOrientationCheck()
         dualMangaController.release()
