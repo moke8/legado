@@ -81,6 +81,7 @@ import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.addType
 import io.legado.app.help.book.isLocal
+import io.legado.app.help.book.isNotShelf
 import io.legado.app.help.book.removeType
 import io.legado.app.help.book.simulatedTotalChapterNum
 import io.legado.app.help.config.AppConfig
@@ -3945,10 +3946,17 @@ class DualShelfPresentation(
         configureListPage(title = context.getString(R.string.dual_more_rows_read_records))
         setListRows(emptyList(), context.getString(R.string.dual_loading))
         loadIo({
-            appDb.readRecordDao.allShow
-        }, { records ->
-            val rows = records.map { record ->
-                val book = books.firstOrNull { it.name == record.bookName }
+            val records = appDb.readRecordDao.allShow
+            val booksByName = appDb.bookDao.all.groupBy { it.name }
+            records.map { record ->
+                val candidates = booksByName[record.bookName].orEmpty()
+                // 阅读记录可能来自未加入书架的书（包括漫画），不能只查当前书架。
+                val book = candidates.firstOrNull { !it.isNotShelf }
+                    ?: candidates.maxByOrNull { it.durChapterTime }
+                record to book
+            }
+        }, { entries ->
+            val rows = entries.map { (record, book) ->
                 DualRowItem(
                     id = record.bookName,
                     title = record.bookName,
@@ -3972,12 +3980,19 @@ class DualShelfPresentation(
         configureListPage(title = context.getString(R.string.dual_more_rows_bookmarks))
         setListRows(emptyList(), context.getString(R.string.dual_loading))
         loadIo({
-            appDb.bookmarkDao.all
-        }, { marks ->
-            val rows = marks.map { mark ->
-                val book = books.firstOrNull {
-                    it.name == mark.bookName && it.author == mark.bookAuthor
-                }
+            val marks = appDb.bookmarkDao.all
+            val booksByName = appDb.bookDao.all.groupBy { it.name }
+            marks.map { mark ->
+                val candidates = booksByName[mark.bookName].orEmpty()
+                val book = candidates.firstOrNull {
+                    it.author == mark.bookAuthor && !it.isNotShelf
+                } ?: candidates.firstOrNull { it.author == mark.bookAuthor }
+                    ?: candidates.firstOrNull { !it.isNotShelf }
+                    ?: candidates.firstOrNull()
+                mark to book
+            }
+        }, { entries ->
+            val rows = entries.map { (mark, book) ->
                 DualRowItem(
                     id = mark.time.toString(),
                     title = mark.bookName,
@@ -4380,7 +4395,8 @@ class DualShelfPresentation(
             }
 
             Page.READ_RECORDS, Page.BOOKMARKS -> {
-                (item.payload as? Book)?.let { host.onShelfBookActivated(it) }
+                val book = item.payload as? Book ?: return
+                host.onShelfBookActivated(book, inBookshelf = !book.isNotShelf)
             }
 
             Page.THEME -> {
