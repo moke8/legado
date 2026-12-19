@@ -299,6 +299,7 @@ class DualReaderPresentation(
                 }
 
                 override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                    val width = homeBinding.root.width
                     if (width <= 0) return false
                     when {
                         e.x < width / 3f -> callback.onTurnPage(false)
