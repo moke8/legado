@@ -42,6 +42,31 @@ object ExoPlayerHelper {
         return MediaItem.Builder().setUri(formatUrl).build()
     }
 
+    /**
+     * 视频/HLS 播放器。
+     *
+     * 不使用 createMediaItem 把请求头 JSON 拼到 URI 上：
+     * 1. URI 末尾带额外内容会让 Media3 无法按 .m3u8 识别 HLS；
+     * 2. HLS 播放列表中的相对分片地址会以带附加内容的 URI 作为基准，导致分片地址错误。
+     * 这里把请求头直接设置到 OkHttp 数据源，URL 原样交给 HLS 解析器。
+     */
+    fun createVideoPlayer(
+        context: Context,
+        headers: Map<String, String>
+    ): ExoPlayer {
+        val client = okHttpClient.newBuilder()
+            .callTimeout(0, TimeUnit.SECONDS)
+            .build()
+        val dataSourceFactory = OkHttpDataSource.Factory(client)
+            .setDefaultRequestProperties(headers)
+        val mediaSourceFactory = DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(dataSourceFactory)
+            .setLiveTargetOffsetMs(5000)
+        return ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
+    }
+
     fun createHttpExoPlayer(context: Context): ExoPlayer {
         return ExoPlayer.Builder(context).setLoadControl(
             DefaultLoadControl.Builder().setBufferDurationsMs(

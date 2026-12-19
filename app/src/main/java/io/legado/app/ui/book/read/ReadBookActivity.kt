@@ -28,6 +28,7 @@ import androidx.core.net.toUri
 import androidx.core.view.get
 import androidx.core.view.size
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -741,7 +742,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         val headers: Map<String, String> = runCatching {
             ReadBook.bookSource?.getHeaderMap(true) ?: emptyMap<String, String>()
         }.getOrDefault(emptyMap())
-        val player = ExoPlayerHelper.createHttpExoPlayer(this)
+        val player = ExoPlayerHelper.createVideoPlayer(this, headers)
         videoPlayer = player
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -772,11 +773,21 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             override fun onPlayerError(error: PlaybackException) {
                 if (videoPlayer !== player) return
-                showVideoStatus(getString(R.string.dual_video_error), false)
+                val detail = error.errorCodeName.ifBlank { error.localizedMessage.orEmpty() }
+                showVideoStatus(
+                    if (detail.isBlank()) getString(R.string.dual_video_error)
+                    else "${getString(R.string.dual_video_error)}: $detail",
+                    false
+                )
             }
         })
         player.setVideoTextureView(binding.videoTexture)
-        player.setMediaItem(ExoPlayerHelper.createMediaItem(url, headers))
+        player.setMediaItem(
+            MediaItem.Builder()
+                .setUri(url)
+                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .build()
+        )
         player.playWhenReady = true
         player.prepare()
         dualReaderPresentation?.setVideoMode(true)
