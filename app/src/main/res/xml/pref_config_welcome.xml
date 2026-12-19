@@ -29,7 +29,7 @@
         <io.legado.app.lib.prefs.SwitchPreference
             android:defaultValue="true"
             android:key="welcomeShowText"
-            android:summary="@string/welcome_text"
+            android:summary="@string/welcome_tagline"
             android:title="@string/show_welcome_text"
             app:allowDividerAbove="false"
             app:allowDividerBelow="false"
@@ -64,7 +64,7 @@
         <io.legado.app.lib.prefs.SwitchPreference
             android:defaultValue="true"
             android:key="welcomeShowTextDark"
-            android:summary="@string/welcome_text"
+            android:summary="@string/welcome_tagline"
             android:title="@string/show_welcome_text"
             app:allowDividerAbove="false"
             app:allowDividerBelow="false"

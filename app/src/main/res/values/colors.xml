@@ -21,6 +21,7 @@
     <color name="background_prefs">#7fffffff</color>
 
     <color name="transparent">#00000000</color>
+    <color name="splash_bg">#0C0A19</color>
 
     <color name="transparent10">#10000000</color>
     <color name="transparent20">#20000000</color>
