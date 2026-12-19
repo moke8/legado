@@ -389,6 +389,10 @@ class DualShelfPresentation(
     private var exploreBooks: List<SearchBook> = emptyList()
     private var exploreSelectedIndex = 0
     private var exploreRestoreIndex = -1
+    private var exploreNextPage: Int? = null
+    private var exploreLoadingMore = false
+    private var exploreNextLoadRow = 2
+    private var exploreRequest = 0
     private var discoverExpandedUrl: String? = null
     private var discoverExpandedPart: BookSourcePart? = null
     private var discoverExpandedSource: BookSource? = null
@@ -3233,6 +3237,9 @@ class DualShelfPresentation(
         val source = exploreSource
         val url = exploreUrl
         if (source == null || url.isNullOrBlank()) {
+            exploreRequest++
+            exploreNextPage = null
+            exploreLoadingMore = false
             explorePageBinding.tvExploreTitle.text = context.getString(R.string.dual_hub_discover_title)
             explorePageBinding.tvExploreSummary.text = ""
             exploreAdapter.submit(emptyList())
@@ -3241,6 +3248,13 @@ class DualShelfPresentation(
             explorePageBinding.rvExploreGrid.visibility = View.INVISIBLE
             return
         }
+        exploreRequest++
+        val request = exploreRequest
+        exploreNextPage = null
+        exploreLoadingMore = false
+        exploreNextLoadRow = 2
+        exploreBooks = emptyList()
+        exploreSelectedIndex = 0
         explorePageBinding.tvExploreTitle.text =
             exploreKindTitle.ifBlank { source.bookSourceName }
         explorePageBinding.tvExploreSummary.text = source.bookSourceName
@@ -3249,10 +3263,12 @@ class DualShelfPresentation(
         explorePageBinding.tvExploreEmpty.visibility = View.VISIBLE
         explorePageBinding.rvExploreGrid.visibility = View.INVISIBLE
         loadIo({
-            WebBook.exploreBookAwait(source, url, 1)
-        }, { results ->
-            if (page != Page.EXPLORE_BOOKS) return@loadIo
-            val list = results.take(10)
+            // 预加载两屏四行；如果书源每页 10 条，则取到 30 条，向上凑整。
+            val target = maxOf(gridSpanCount() * 4, 24)
+            fetchExploreBookPages(source, url, 1, target)
+        }, { (list, nextPage) ->
+            if (page != Page.EXPLORE_BOOKS || request != exploreRequest) return@loadIo
+            exploreNextPage = nextPage
             val restoreIndex = exploreRestoreIndex
             exploreRestoreIndex = -1
             val selectedIndex = if (restoreIndex in list.indices) restoreIndex else 0
@@ -3270,13 +3286,87 @@ class DualShelfPresentation(
                 updateExplorePreview()
             }
         }, {
-            if (page != Page.EXPLORE_BOOKS) return@loadIo
+            if (page != Page.EXPLORE_BOOKS || request != exploreRequest) return@loadIo
+            exploreLoadingMore = false
+            exploreNextPage = null
             exploreBooks = emptyList()
             exploreAdapter.submit(emptyList())
             explorePageBinding.tvExploreEmpty.text =
                 context.getString(R.string.dual_fetch_failed, it.localizedMessage ?: "")
             explorePageBinding.tvExploreEmpty.visibility = View.VISIBLE
             explorePageBinding.rvExploreGrid.visibility = View.INVISIBLE
+        })
+    }
+
+    /**
+     * 按目标条数抓取书源分页，不足一页也保留整页结果，避免 10 条/页的书源卡在 10 条。
+     * 返回 (新增书籍, 下一页页码)；下一页为 null 表示已经没有更多页。
+     */
+    private suspend fun fetchExploreBookPages(
+        source: BookSource,
+        url: String,
+        startPage: Int,
+        targetCount: Int
+    ): Pair<ArrayList<SearchBook>, Int?> {
+        val result = ArrayList<SearchBook>()
+        var page = startPage
+        var nextPage: Int? = startPage
+        var fetchedPages = 0
+        while (result.size < targetCount && fetchedPages < 12) {
+            val pageResults = WebBook.exploreBookAwait(source, url, page)
+            if (pageResults.isEmpty()) {
+                nextPage = null
+                break
+            }
+            val fresh = pageResults.filter { candidate ->
+                result.none { existing ->
+                    existing.bookUrl == candidate.bookUrl ||
+                        (existing.name == candidate.name && existing.author == candidate.author)
+                }
+            }
+            if (fresh.isEmpty()) {
+                nextPage = null
+                break
+            }
+            result.addAll(fresh)
+            page++
+            fetchedPages++
+            nextPage = page
+        }
+        return result to nextPage
+    }
+
+    private fun maybeLoadMoreExploreBooks() {
+        if (page != Page.EXPLORE_BOOKS || exploreLoadingMore) return
+        val nextPage = exploreNextPage ?: return
+        val source = exploreSource ?: return
+        val url = exploreUrl ?: return
+        if (exploreBooks.isEmpty()) return
+        val span = gridSpanCount()
+        val row = exploreSelectedIndex.coerceAtLeast(0) / span
+        if (row < exploreNextLoadRow) return
+        val request = exploreRequest
+        val baseBooks = exploreBooks
+        val selectedIndex = exploreSelectedIndex
+        val target = maxOf(span * 2, 12)
+        exploreLoadingMore = true
+        loadIo({
+            fetchExploreBookPages(source, url, nextPage, target)
+        }, { (added, newNext) ->
+            if (page != Page.EXPLORE_BOOKS || request != exploreRequest) return@loadIo
+            exploreLoadingMore = false
+            exploreNextPage = newNext
+            exploreNextLoadRow += 2
+            if (added.isNotEmpty()) {
+                exploreBooks = baseBooks + added
+                exploreSelectedIndex = selectedIndex.coerceIn(0, exploreBooks.lastIndex)
+                exploreAdapter.submit(exploreBooks, exploreSelectedIndex)
+                updateExplorePreview()
+                maybeLoadMoreExploreBooks()
+            }
+        }, {
+            if (page != Page.EXPLORE_BOOKS || request != exploreRequest) return@loadIo
+            exploreLoadingMore = false
         })
     }
 
@@ -3350,6 +3440,7 @@ class DualShelfPresentation(
         exploreSelectedIndex = next
         explorePageBinding.rvExploreGrid.scrollToPosition(next)
         updateExplorePreview()
+        maybeLoadMoreExploreBooks()
     }
 
     private fun handleExploreGridClick(index: Int) {
