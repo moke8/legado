@@ -238,6 +238,9 @@ class DualReaderPresentation(
         setCancelable(false)
         setCanceledOnTouchOutside(false)
         setContentView(binding.root)
+        binding.root.isFocusable = false
+        binding.root.isFocusableInTouchMode = false
+        binding.root.defaultFocusHighlightEnabled = false
         binding.pageContainer.addView(
             mangaView,
             0,
@@ -1381,7 +1384,8 @@ class DualReaderPresentation(
             aLabel = context.getString(R.string.add_to_bookshelf),
             bLabel = context.getString(R.string.dual_add_shelf_later),
             onA = onAdd,
-            onB = onLater
+            onB = onLater,
+            onCancel = {}
         )
     }
 

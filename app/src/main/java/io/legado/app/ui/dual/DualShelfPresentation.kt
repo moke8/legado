@@ -413,6 +413,9 @@ class DualShelfPresentation(
         setCancelable(false)
         setCanceledOnTouchOutside(false)
         setContentView(binding.root)
+        binding.root.isFocusable = false
+        binding.root.isFocusableInTouchMode = false
+        binding.root.defaultFocusHighlightEnabled = false
         setupModalChooser()
         if (!embeddedUpper) {
             setupNav()
@@ -581,7 +584,8 @@ class DualShelfPresentation(
             aLabel = context.getString(R.string.exit),
             bLabel = context.getString(R.string.cancel),
             onA = { host.onShelfExitConfirmed() },
-            onB = { host.onUpperSecondaryClosed() }
+            onB = { host.onUpperSecondaryClosed() },
+            onCancel = { host.onUpperSecondaryClosed() }
         )
     }
 
@@ -1776,7 +1780,8 @@ class DualShelfPresentation(
             aLabel = context.getString(R.string.exit),
             bLabel = context.getString(R.string.cancel),
             onA = { host.onShelfExitConfirmed() },
-            onB = {}
+            onB = {},
+            onCancel = {}
         )
     }
 

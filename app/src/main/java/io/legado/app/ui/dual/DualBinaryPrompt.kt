@@ -12,7 +12,7 @@ import io.legado.app.databinding.ViewDualBinaryPromptBinding
 /**
  * 双屏共用的两键确认提示。
  * 左右键在 A/B 两个按钮之间切换聚焦，A 键执行当前聚焦的按钮（等同于触摸它），
- * B 键仍直接执行次操作/取消。
+ * B 键取消当前操作并隐藏弹窗，不执行 B 按钮对应的选项。
  */
 class DualBinaryPrompt(
     private val context: Context,
@@ -23,6 +23,7 @@ class DualBinaryPrompt(
     )
     private var onA: (() -> Unit)? = null
     private var onB: (() -> Unit)? = null
+    private var onCancel: (() -> Unit)? = null
     private var focusOnA = true
 
     val isShowing: Boolean
@@ -44,7 +45,8 @@ class DualBinaryPrompt(
         aLabel: String,
         bLabel: String,
         onA: () -> Unit,
-        onB: () -> Unit
+        onB: () -> Unit,
+        onCancel: (() -> Unit)? = null
     ) {
         binding.tvBinaryTitle.text = title
         binding.tvBinarySummary.text = summary
@@ -54,6 +56,7 @@ class DualBinaryPrompt(
         binding.btnBinaryB.text = bLabel
         this.onA = onA
         this.onB = onB
+        this.onCancel = onCancel
         focusOnA = true
         updateButtonFocus()
         binding.binaryOverlay.visibility = View.VISIBLE
@@ -64,6 +67,7 @@ class DualBinaryPrompt(
         binding.binaryOverlay.visibility = View.GONE
         onA = null
         onB = null
+        onCancel = null
     }
 
     fun handleKey(event: KeyEvent): Boolean {
@@ -102,7 +106,7 @@ class DualBinaryPrompt(
 
             KeyEvent.KEYCODE_BUTTON_B,
             KeyEvent.KEYCODE_BACK -> {
-                if (event.repeatCount == 0) confirmB()
+                if (event.repeatCount == 0) cancel()
             }
         }
         return true
@@ -143,6 +147,14 @@ class DualBinaryPrompt(
     private fun confirmB() {
         if (!isShowing) return
         val callback = onB
+        hide()
+        callback?.invoke()
+    }
+
+    /** 硬件 B / 返回键：取消弹窗，不执行 B 选项。 */
+    private fun cancel() {
+        if (!isShowing) return
+        val callback = onCancel
         hide()
         callback?.invoke()
     }

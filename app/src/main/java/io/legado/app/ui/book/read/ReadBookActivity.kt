@@ -1124,6 +1124,11 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (!dualPanelResumed) return false
         val panel = dualReaderPresentation ?: return false
         if (!panel.isShowing) return false
+        // 弹窗显示时，左右键/确认键/返回键都必须先交给弹窗，
+        // 不能让左右键被配置成翻页键后抢走上屏。
+        if (panel.isReadingExitPromptShowing) {
+            return panel.handleKey(event)
+        }
         if (menuLayoutIsVisible || isShowingSearchResult || binding.readView.isTextSelected) {
             return false
         }
