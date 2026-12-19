@@ -55,27 +55,14 @@ jobs:
           echo "Release version: $VERSION ($VERSION_CODE)"
 
       - name: Configure signing
-        env:
-          RELEASE_KEY_STORE: ${{ secrets.RELEASE_KEY_STORE }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
+          # 与 Build Debug APK、Test Build 使用同一张证书，保证可以覆盖安装和更新。
           echo -e "\n" >> gradle.properties
-          if [ -n "$RELEASE_KEY_STORE" ]; then
-            echo "RELEASE_STORE_FILE=./key.jks" >> gradle.properties
-            echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> gradle.properties
-            echo "RELEASE_STORE_PASSWORD=$RELEASE_STORE_PASSWORD" >> gradle.properties
-            echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD" >> gradle.properties
-            echo "$RELEASE_KEY_STORE" | base64 --decode > app/key.jks
-          else
-            # Fork 未配置正式签名 secrets 时，沿用仓库已有的测试签名。
-            cp .github/workflows/legado.jks app/legado.jks
-            echo "RELEASE_STORE_FILE=./legado.jks" >> gradle.properties
-            echo "RELEASE_KEY_ALIAS=legado" >> gradle.properties
-            echo "RELEASE_STORE_PASSWORD=gedoor_legado" >> gradle.properties
-            echo "RELEASE_KEY_PASSWORD=gedoor_legado" >> gradle.properties
-          fi
+          cp .github/workflows/legado.jks app/legado.jks
+          echo "RELEASE_STORE_FILE=./legado.jks" >> gradle.properties
+          echo "RELEASE_KEY_ALIAS=legado" >> gradle.properties
+          echo "RELEASE_STORE_PASSWORD=gedoor_legado" >> gradle.properties
+          echo "RELEASE_KEY_PASSWORD=gedoor_legado" >> gradle.properties
 
       - name: Set release version
         env:
