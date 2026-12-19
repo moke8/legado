@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.ViewConfiguration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -455,6 +456,11 @@ class DualMangaView @JvmOverloads constructor(
         }
 
     private var scaling = false
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var tapDownX = 0f
+    private var tapDownY = 0f
+    private var tapMoved = false
+    private var tapMultiTouch = false
     private val scaleDetector = ScaleGestureDetector(
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -483,11 +489,6 @@ class DualMangaView @JvmOverloads constructor(
         context,
         object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = true
-
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                controller?.toggleControls()
-                return true
-            }
 
             override fun onScroll(
                 e1: MotionEvent?,
@@ -537,7 +538,44 @@ class DualMangaView @JvmOverloads constructor(
         controller?.draw(canvas, this)
     }
 
+    override fun performClick(): Boolean {
+        super.performClick()
+        controller?.toggleControls()
+        return true
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                tapDownX = event.x
+                tapDownY = event.y
+                tapMoved = false
+                tapMultiTouch = false
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                tapMultiTouch = true
+                tapMoved = true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (abs(event.x - tapDownX) > touchSlop ||
+                    abs(event.y - tapDownY) > touchSlop
+                ) {
+                    tapMoved = true
+                }
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (!tapMoved && !tapMultiTouch && !scaling &&
+                    !scaleDetector.isInProgress
+                ) {
+                    performClick()
+                }
+            }
+
+            MotionEvent.ACTION_CANCEL -> tapMoved = true
+        }
         scaleDetector.onTouchEvent(event)
         gestureDetector.onTouchEvent(event)
         return true

@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
@@ -15,6 +16,7 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.View
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -255,6 +257,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var bookChanged = false
     private var dualPortraitMode = false
     private var dualPortraitRestoreOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var dualPortraitReverse = false
     private var dualPortraitOrientationReminderShown = false
     private var dualPortraitOrientationCheck: Runnable? = null
     private var dualMangaActive = false
@@ -563,6 +566,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         )
         if (dualPortraitMode) {
             current.setPortraitReadingMode(true)
+            current.setPortraitOrientation(dualPortraitReverse)
+            updateDualPortraitDirection(current)
         }
         if (dualReadTimeBookUrl != book.bookUrl) {
             dualReadTimeBookUrl = book.bookUrl
@@ -696,7 +701,9 @@ class ReadBookActivity : BaseReadBookActivity(),
             if (newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) {
                 cancelDualPortraitOrientationCheck()
             }
+            updateDualPortraitDirection()
             binding.readView.post {
+                updateDualPortraitDirection()
                 dualReaderPresentation?.upStyleState()
                 dualReaderPresentation?.updatePortraitPreview()
             }
@@ -2197,10 +2204,12 @@ class ReadBookActivity : BaseReadBookActivity(),
         val panel = dualReaderPresentation ?: return
         dualPortraitMode = true
         dualPortraitOrientationReminderShown = false
+        dualPortraitReverse = false
         dualPortraitRestoreOrientation = requestedOrientation
         // 竖屏双屏阅读由系统方向传感器决定正向/反向竖屏，避免设备从另一侧旋转时画面倒置。
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         panel.setPortraitReadingMode(true)
+        panel.setPortraitOrientation(false)
         panel.updatePortraitPreview()
         scheduleDualPortraitOrientationCheck()
     }
@@ -2208,6 +2217,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     private fun exitDualPortraitReading() {
         if (!dualPortraitMode) return
         dualPortraitMode = false
+        dualPortraitReverse = false
         cancelDualPortraitOrientationCheck()
         dualPortraitOrientationReminderShown = false
         requestedOrientation = if (DualScreenHelper.otherDisplay(this) != null) {
@@ -2216,6 +2226,42 @@ class ReadBookActivity : BaseReadBookActivity(),
             dualPortraitRestoreOrientation
         }
         dualReaderPresentation?.setPortraitReadingMode(false)
+    }
+
+    /**
+     * 上屏使用 SENSOR_PORTRAIT 自己旋转；这里把上屏实际 display rotation
+     * 映射回副屏窗口需要的固定 PORTRAIT / REVERSE_PORTRAIT，避免下屏不跟随。
+     */
+    private fun updateDualPortraitDirection(panel: DualReaderPresentation? = dualReaderPresentation) {
+        if (!dualPortraitMode) return
+        val display = windowManager.defaultDisplay
+        val naturalLandscape = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            display.mode.physicalWidth > display.mode.physicalHeight
+        } else {
+            // Android 6 以下拿不到稳定的 natural mode；按当前显示方向兜底。
+            display.width > display.height
+        }
+        val rotation = display.rotation
+        val reverse = if (naturalLandscape) {
+            val reverseDefault = runCatching {
+                val res = Resources.getSystem()
+                val id = res.getIdentifier("config_reverseDefaultRotation", "bool", "android")
+                id != 0 && res.getBoolean(id)
+            }.getOrDefault(false)
+            when (rotation) {
+                Surface.ROTATION_90 -> !reverseDefault
+                Surface.ROTATION_270 -> reverseDefault
+                else -> return
+            }
+        } else {
+            when (rotation) {
+                Surface.ROTATION_0 -> false
+                Surface.ROTATION_180 -> true
+                else -> return
+            }
+        }
+        dualPortraitReverse = reverse
+        panel?.setPortraitOrientation(reverse)
     }
 
     private fun scheduleDualPortraitOrientationCheck() {

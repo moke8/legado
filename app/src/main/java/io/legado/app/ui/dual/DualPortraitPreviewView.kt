@@ -36,6 +36,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
     private var paddingTopPx = 0
     private var paddingRightPx = 0
     private var paddingBottomPx = 0
+    private var textScale = 1f
     var onTurnPage: ((Boolean) -> Unit)? = null
 
     private val gestureDetector = GestureDetector(
@@ -77,6 +78,17 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         return true
     }
 
+    /**
+     * 下屏和上屏的实际 PPI 可能不同。字体大小按 PPI 比例修正后，
+     * 两块屏幕上的字看起来才是同一物理大小。
+     */
+    fun setTextScale(scale: Float) {
+        val newScale = scale.coerceIn(0.5f, 2.5f)
+        if (textScale == newScale) return
+        textScale = newScale
+        rebuild()
+    }
+
     fun setPreviewText(text: String) {
         if (previewText == text) return
         previewText = text
@@ -110,9 +122,10 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         val sourcePaint = ChapterProvider.contentPaint
         val textPaint = TextPaint(sourcePaint).apply {
             color = ReadBookConfig.durConfig.curTextColor()
+            textSize = sourcePaint.textSize * textScale
         }
         val spanned = buildIndentedText(previewText, textPaint)
-        val extraLineSpacing = ChapterProvider.contentPaintTextHeight *
+        val extraLineSpacing = ChapterProvider.contentPaintTextHeight * textScale *
             ChapterProvider.lineSpacingExtra
         layout = StaticLayout.Builder.obtain(
             spanned, 0, spanned.length, textPaint, availableWidth

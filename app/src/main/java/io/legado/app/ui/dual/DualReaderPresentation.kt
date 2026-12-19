@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.app.Presentation
 import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
+import android.content.res.Resources
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -21,6 +22,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.DisplayMetrics
 import android.view.Display
 import android.view.GestureDetector
 import android.view.KeyEvent
@@ -142,6 +144,7 @@ class DualReaderPresentation(
         val duration: Long
     )
 
+    private val presentationDisplay: Display = display
     private val binding = ViewDualReaderBinding.inflate(LayoutInflater.from(context))
     private val binaryPrompt by lazy { DualBinaryPrompt(context, binding.root) }
     private val homeBinding = ViewDualReaderHomeBinding.inflate(
@@ -160,7 +163,9 @@ class DualReaderPresentation(
     private val settingsBinding = ViewDualReaderSettingsBinding.inflate(
         LayoutInflater.from(context), binding.pageContainer, false
     )
-    private val portraitPreviewView = DualPortraitPreviewView(context)
+    private val portraitPreviewView = DualPortraitPreviewView(context).apply {
+        setTextScale(previewTextScale())
+    }
     private val mangaView = DualMangaView(context).apply {
         screenIndex = 1
         controller = mangaController
@@ -212,6 +217,7 @@ class DualReaderPresentation(
 
     private var page = Page.HOME
     private var portraitMode = false
+    private var portraitReverse = false
     private var portraitOrientationCheck: Runnable? = null
     private var mangaMode = false
     private var mangaControlsVisible = false
@@ -763,7 +769,10 @@ class DualReaderPresentation(
 
     fun setMangaMode(enabled: Boolean) {
         if (mangaMode == enabled) {
-            if (enabled) updateMangaChrome()
+            if (enabled) {
+                mangaControlsVisible = mangaController?.controlsVisible == true
+                updateMangaChrome()
+            }
             return
         }
         mangaMode = enabled
@@ -811,6 +820,7 @@ class DualReaderPresentation(
         homeBinding.tvHomePageInfo.visibility = View.GONE
         homeBinding.tvNotificationTip.visibility = View.GONE
         homeTouchLayer.visibility = View.GONE
+        portraitPreviewView.visibility = View.GONE
     }
 
     private fun showPage(target: Page) {
@@ -1375,6 +1385,15 @@ class DualReaderPresentation(
         )
     }
 
+    /** 由宿主根据上屏当前旋转方向设置，保证下屏跟随上屏。 */
+    fun setPortraitOrientation(reverse: Boolean) {
+        if (portraitReverse == reverse) return
+        portraitReverse = reverse
+        if (portraitMode) {
+            applyPortraitWindowOrientation(true)
+        }
+    }
+
     fun setPortraitReadingMode(enabled: Boolean) {
         if (portraitMode == enabled) {
             if (enabled) updatePortraitPreview()
@@ -1418,12 +1437,26 @@ class DualReaderPresentation(
         val w = window ?: return
         val attrs = w.attributes
         attrs.screenOrientation = if (portrait) {
-            // 副屏同样跟随方向传感器选择正向/反向竖屏
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            if (portraitReverse) {
+                ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
         } else {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         w.attributes = attrs
+    }
+
+    private fun previewTextScale(): Float {
+        val lower = DisplayMetrics()
+        presentationDisplay.getMetrics(lower)
+        val upper = Resources.getSystem().displayMetrics
+        val lowerDpi = lower.xdpi.takeIf { it.isFinite() && it > 0f }
+            ?: lower.densityDpi.toFloat()
+        val upperDpi = upper.xdpi.takeIf { it.isFinite() && it > 0f }
+            ?: upper.densityDpi.toFloat()
+        return (lowerDpi / upperDpi).coerceIn(0.5f, 2.5f)
     }
 
     fun updatePortraitPreview() {
