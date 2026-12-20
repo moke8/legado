@@ -596,6 +596,11 @@ class DualReaderPresentation(
             FrameLayout.LayoutParams(playSize, playSize, android.view.Gravity.CENTER)
     }
 
+    override fun onDisplayChanged() {
+        super.onDisplayChanged()
+        applyVideoLayoutSizes()
+    }
+
     private fun setupStyle() = styleConfigBinding.run {
         styleBinding.btnStyleBack.setOnClickListener { showPage(Page.HOME) }
         styleBinding.btnStyleAdd.setOnClickListener {

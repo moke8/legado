@@ -27,6 +27,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.core.view.get
 import androidx.core.view.size
 import androidx.media3.common.MediaItem
@@ -439,6 +440,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         val active = DualScreenHelper.isSupportedDevice(this)
         if (lastDualScreenActive != active) {
             lastDualScreenActive = active
+            WindowCompat.setDecorFitsSystemWindows(window, !active)
             binding.readView.upStyle()
             upSystemUiVisibility()
         }
