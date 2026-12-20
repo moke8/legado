@@ -9,6 +9,7 @@
 - 打开 [`index.html`](index.html)：成品总览，点击图片可看原图。
 - 打开 [`device.html`](device.html)：机身查看器，默认显示「官方底图 × H5 屏幕」，可切换阅读 / 书架 / 发现 / 音乐四种状态，也可切透明底。
 - 打开 [`poster.html`](poster.html)：宣传图渲染器，默认使用官方底图；工具栏可在「当前：官方底图 / 当前：H5 绘制」之间切换。
+- 打开 [`media-poster.html`](media-poster.html)：3:4 竖版品牌海报「四重夜曲」，以同一张机身渲染图呈现漫画 / 小说 / 视频 / 追番四种内容形态。
 - 成品在 [`renders/`](renders/)。
 
 ## 成品清单
@@ -19,10 +20,17 @@
 | [`renders/promo-shelf.png`](renders/promo-shelf.png) | 书架与详情：上屏书籍详情，下屏封面书架 | 1440×1800 |
 | [`renders/promo-discover.png`](renders/promo-discover.png) | 发现好书：上屏书籍详情，下屏新书榜 | 1440×1800 |
 | [`renders/promo-music.png`](renders/promo-music.png) | 阅读之外：上屏阅读，下屏黑胶唱片播放器 | 1440×1800 |
+| [`renders/promo-fourfold.png`](renders/promo-fourfold.png) | 品牌海报「四重夜曲」：漫画 / 小说 / 视频 / 追番，四种叙事一块双屏 | 1440×1920 |
 | [`renders/rpduo-device.png`](renders/rpduo-device.png) | 透明底机身（官方底图 × H5 屏幕），可直接合成 | 1600×1400 |
 | [`renders/rpduo-studio.png`](renders/rpduo-studio.png) | 棚拍底机身 | 1600×1400 |
 
-`renders/preview-*.jpg` 是给总览页用的 720×900 缩略预览，不用于投放。
+`renders/preview-*.jpg` 是 720×900（四张场景图）和 720×960（四重夜曲）的预览图，不用于投放。
+
+## 3:4 品牌海报
+
+![四重夜曲 3:4 海报](renders/preview-fourfold.jpg)
+
+[`media-poster.html`](media-poster.html) 是独立的 3:4 竖版海报，复用同一张透明机身渲染图，以四列色场、四种纹样和四个编号索引，呈现漫画、小说、视频、追番四种内容形态。视觉手记见 [`design/fourfold-nocturne.md`](design/fourfold-nocturne.md)。
 
 ## 两条机身路线
 
@@ -63,6 +71,7 @@ export PLAYWRIGHT_BROWSERS_PATH=/path/to/ms-playwright
 node scripts/render-screens.cjs     # 重新渲染 8 张屏幕板
 python3 scripts/compose-device.py   # 把屏幕贴进官方机身底图
 node scripts/render.cjs             # 导出海报 + 机身
+node scripts/render-media-poster.cjs # 导出 3:4 品牌海报
 ```
 
 `scripts/compose-device.py` 需要能 import `PIL` 和 `numpy`；按实际环境设置 `PYTHONPATH`。
@@ -71,6 +80,7 @@ node scripts/render.cjs             # 导出海报 + 机身
 
 - `poster.html?export=1&scene=reading|shelf|discover|music` → 1440×1800 整页（官方底图）
 - `poster.html?export=1&scene=reading&device=css` → 同上，但使用纯 H5 机身
+- `media-poster.html` → 1440×1920 四重夜曲海报
 - `device.html?export=1&scene=reading` → 1600×1400 棚拍底（官方底图）
 - `device.html?export=1&scene=reading&bg=transparent` → 1600×1400 透明底（官方底图）
 - `device.html?export=1&scene=reading&device=css` → 纯 H5 机身版本
@@ -83,6 +93,7 @@ node scripts/render.cjs             # 导出海报 + 机身
 - **改上、下屏界面**：`scripts/rpduo.js` 里的 `topBookDetail`、`topReader`、`topDiscover`、`bottomShelf`、`bottomDiscover`、`bottomReading`、`bottomMusic`。改完屏幕 UI 后要重新运行 `render-screens.cjs` 和 `compose-device.py`，或直接运行 `bash scripts/render.sh`，否则海报里仍是旧的屏幕板。
 - **改书封、唱片、App 图标**：`BOOKS`、`coverSVG()`、`albumSVG()`、`appIcon()`。
 - **改海报背景**：`scripts/poster.js` 里的 `artReading / artShelf / artDiscover / artMusic`，以及 `styles/poster.css`。
+- **改四重夜曲海报**：`media-poster.html` 和 `styles/media-poster.css`；文案、四列标签与四种纹样都在里面。
 - **改官方机身底图**：替换 `assets/device/official-render.webp`，并在 `scripts/compose-device.py` 里调整 `CROP` 与 `QUADS` 的屏幕四角坐标，再重新合成。
 - **改 H5 机身角度、比例**：`styles/poster.css` 或 `styles/device.css` 里 `.rpduo-viewport` 的 `--rpduo-scale / --rpduo-rz / --rpduo-ry / --rpduo-dx / --rpduo-dy`。
 - **改官方机身在海报里的位置、大小**：`styles/poster.css` 里 `.scene-card .device-photo` 的 `height` 和 `transform`。
@@ -95,9 +106,10 @@ doc/promo/
 ├── index.html                 成品总览
 ├── device.html                机身查看器（官方底图 / H5 绘制）
 ├── poster.html                宣传图渲染器
+├── media-poster.html          3:4 品牌海报「四重夜曲」
 ├── screen.html                单块屏幕板的渲染页
 ├── assets/
-│   ├── fonts/                 内置思源黑体 / 宋体（Noto Sans/Serif SC）
+│   ├── fonts/                 内置思源黑体 / 宋体（Noto Sans/Serif SC）与 DM Mono
 │   └── device/
 │       ├── official-render.webp      官方机身底图（用户提供）
 │       ├── screens/                  8 张 2x 屏幕板（H5 渲染）
@@ -110,12 +122,16 @@ doc/promo/
 │   ├── render-screens.cjs     导出上下屏屏幕板
 │   ├── compose-device.py      去底、旧屏幕覆盖、屏幕透视贴入
 │   ├── render.cjs             Playwright 批量导出
+│   ├── render-media-poster.cjs 3:4 品牌海报导出
 │   ├── make-previews.py       生成总览页用的 720×900 预览
 │   └── render.sh              当前构建机的一键导出脚本
+├── design/
+│   └── fourfold-nocturne.md   「四重夜曲」视觉设计手记
 └── styles/
     ├── rpduo.css              H5 机身 3D 样式
     ├── screens.css            上下屏 UI 样式
     ├── poster.css             海报样式
+    ├── media-poster.css       3:4 品牌海报样式
     ├── device.css             机身查看器样式
     └── gallery.css            总览页样式
 ```

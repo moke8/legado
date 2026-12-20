@@ -14,3 +14,9 @@ for scene in ("reading", "shelf", "discover", "music"):
         RENDERS / f"preview-{scene}.jpg", quality=88, optimize=True
     )
     print(f"wrote renders/preview-{scene}.jpg")
+
+image = Image.open(RENDERS / "promo-fourfold.png").convert("RGB")
+image.resize((720, 960), Image.Resampling.LANCZOS).save(
+    RENDERS / "preview-fourfold.jpg", quality=88, optimize=True
+)
+print("wrote renders/preview-fourfold.jpg")

@@ -13,4 +13,5 @@ export PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}/home/dev/projects/common/tools/pi
 node scripts/render-screens.cjs
 python3 scripts/compose-device.py
 node scripts/render.cjs
+node scripts/render-media-poster.cjs
 python3 scripts/make-previews.py
