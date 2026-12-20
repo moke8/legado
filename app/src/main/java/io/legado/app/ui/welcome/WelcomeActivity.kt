@@ -133,7 +133,9 @@ open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>() {
             return
         }
         val mainIntent = Intent(this, MainActivity::class.java)
-        if (DualScreenHelper.isKnownDualDevice()) {
+        if (DualScreenHelper.isKnownDualDevice() ||
+            DualScreenHelper.hasAdditionalDisplay(this)
+        ) {
             mainIntent.putExtra(DualScreenHelper.EXTRA_WAIT_FOR_DUAL, true)
         }
         startActivity(mainIntent)

@@ -122,6 +122,17 @@ object DualScreenHelper {
         }
     }
 
+    fun hasAdditionalDisplay(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+            ?: return false
+        return dm.displays.any {
+            it.displayId != Display.DEFAULT_DISPLAY &&
+                it.isValid &&
+                (it.flags and Display.FLAG_PRIVATE) == 0
+        }
+    }
+
     fun bottomDisplay(context: Context): Display? = findDisplays(context)?.bottom
 
     /**

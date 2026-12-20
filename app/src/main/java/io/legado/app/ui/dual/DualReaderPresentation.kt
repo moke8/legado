@@ -872,6 +872,18 @@ class DualReaderPresentation(
         with(binding) {
             tvReaderTitle.text = book.name
             tvReaderAuthor.text = book.author
+            val metrics = context.resources.displayMetrics
+            val coverWidth = (metrics.widthPixels * 0.235f)
+                .toInt()
+                .coerceIn(
+                    (110f * metrics.density).toInt(),
+                    (180f * metrics.density).toInt()
+                )
+            val coverParams = ivReaderCover.layoutParams
+            if (coverParams != null && coverParams.width != coverWidth) {
+                coverParams.width = coverWidth
+                ivReaderCover.layoutParams = coverParams
+            }
             if (loadedBookCoverBinding !== binding || loadedBookCoverUrl != book.bookUrl) {
                 loadedBookCoverBinding = binding
                 loadedBookCoverUrl = book.bookUrl
