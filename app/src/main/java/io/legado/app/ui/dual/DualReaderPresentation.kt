@@ -224,6 +224,7 @@ class DualReaderPresentation(
     private var musicPageShown = false
     private var lastMusicPlaying = false
     private var pendingMusicAutoSwitch = false
+    private var musicSwipeTriggered = false
     private var musicUiPlaying: Boolean? = null
     private var musicScrimRequest = 0
     private var vinylAnimator: ObjectAnimator? = null
@@ -319,7 +320,28 @@ class DualReaderPresentation(
         val homeGestureDetector = GestureDetector(
             context,
             object : GestureDetector.SimpleOnGestureListener() {
-                override fun onDown(e: MotionEvent): Boolean = true
+                override fun onDown(e: MotionEvent): Boolean {
+                    musicSwipeTriggered = false
+                    return true
+                }
+
+                override fun onScroll(
+                    e1: MotionEvent?,
+                    e2: MotionEvent,
+                    distanceX: Float,
+                    distanceY: Float
+                ): Boolean {
+                    // 有音乐页时，横向左滑优先切到音乐播放器，不再翻页。
+                    if (musicPageShown && !musicSwipeTriggered &&
+                        distanceX > 48f * context.resources.displayMetrics.density &&
+                        kotlin.math.abs(distanceX) > kotlin.math.abs(distanceY)
+                    ) {
+                        musicSwipeTriggered = true
+                        homeBinding.vpReaderCards.setCurrentItem(1, true)
+                        return true
+                    }
+                    return false
+                }
 
                 override fun onFling(
                     e1: MotionEvent?,
@@ -330,7 +352,14 @@ class DualReaderPresentation(
                     if (kotlin.math.abs(velocityX) > kotlin.math.abs(velocityY) &&
                         kotlin.math.abs(velocityX) > 300f
                     ) {
-                        callback.onTurnPage(velocityX < 0)
+                        if (musicPageShown) {
+                            if (velocityX < 0f && !musicSwipeTriggered) {
+                                musicSwipeTriggered = true
+                                homeBinding.vpReaderCards.setCurrentItem(1, true)
+                            }
+                        } else {
+                            callback.onTurnPage(velocityX < 0)
+                        }
                         return true
                     }
                     return false
