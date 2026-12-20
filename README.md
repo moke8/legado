@@ -21,9 +21,9 @@ Legado is a free and open source novel reader for Android.
 
 ### 最新正式版本
 
-- 版本：`v3.26.122013`
-- [下载正式版 APK](https://github.com/moke8/legado/releases/download/v3.26.122013/legado_app_3.26.122013.apk)
-- [查看 Release 说明](https://github.com/moke8/legado/releases/tag/v3.26.122013)
+- 版本：`v3.26.122015`
+- [下载正式版 APK](https://github.com/moke8/legado/releases/download/v3.26.122015/legado_app_3.26.122013.apk)
+- [查看 Release 说明](https://github.com/moke8/legado/releases/tag/v3.26.122015)
 
 ### 双屏版特性
 
