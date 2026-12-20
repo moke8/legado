@@ -1676,5 +1676,5 @@ Start
     <string name="dual_video_playing">Playing</string>
     <string name="dual_video_ended">Playback ended</string>
     <string name="dual_video_error">Video playback failed</string>
-    <string name="dual_video_hint">Tap or press X to play/pause, long press for menu</string>
+    <string name="dual_video_hint">下屏控制播放，长按上屏视频画面 2× 倍速</string>
 </resources>

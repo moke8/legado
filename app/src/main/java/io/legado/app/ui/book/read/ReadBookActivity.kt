@@ -20,6 +20,8 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -30,7 +32,9 @@ import androidx.core.view.size
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.lifecycle.lifecycleScope
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
@@ -318,6 +322,22 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var videoStatusHideJob: Runnable? = null
     private var videoPausedByLifecycle = false
     private var videoHintShown = false
+    private var videoAspectRatio = 0f
+    private var videoFillScreen = false
+    private var videoFixedSpeed = 1f
+    private var videoAutoNext = true
+    private var videoBoostActive = false
+    private var videoEndedHandled = false
+    private var videoBuffering = false
+    private var videoErrorText: String? = null
+    private val videoLongPressRunnable = Runnable { startVideoLongPressBoost() }
+    private val videoProgressRunnable = object : Runnable {
+        override fun run() {
+            if (videoPlayer == null) return
+            updateDualVideoState()
+            handler.postDelayed(this, 500L)
+        }
+    }
     private val videoUrlRegex = Regex(
         """https?://[^\s"'<>]+\.m3u8(?:\?[^\s"'<>]*)?""",
         RegexOption.IGNORE_CASE
@@ -331,10 +351,24 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.cursorRight.setColorFilter(accentColor)
         binding.cursorLeft.setOnTouchListener(this)
         binding.cursorRight.setOnTouchListener(this)
-        binding.videoContainer.setOnClickListener { toggleVideoPlayback() }
-        binding.videoContainer.setOnLongClickListener {
-            showMenuBar()
+        // 上屏视频画面只负责显示与长按临时 2× 倍速；单击不切换播放/暂停。
+        binding.videoContainer.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.removeCallbacks(videoLongPressRunnable)
+                    view.postDelayed(videoLongPressRunnable, 450L)
+                }
+
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> {
+                    view.removeCallbacks(videoLongPressRunnable)
+                    stopVideoLongPressBoost()
+                }
+            }
             true
+        }
+        binding.videoContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyVideoAspectLayout()
         }
         binding.dualMangaView.apply {
             screenIndex = 0
@@ -429,6 +463,42 @@ class ReadBookActivity : BaseReadBookActivity(),
                             if (!canControl()) return
                             val index = ReadBook.durChapterIndex
                             if (index < ReadBook.chapterSize - 1) viewModel.openChapter(index + 1)
+                        }
+
+                        override fun onVideoPlayPause() {
+                            if (canControl()) toggleVideoPlayback()
+                        }
+
+                        override fun onVideoSeekTo(positionMs: Long) {
+                            if (canControl()) seekVideoTo(positionMs)
+                        }
+
+                        override fun onVideoSeekBy(deltaMs: Long) {
+                            if (canControl()) seekVideoBy(deltaMs)
+                        }
+
+                        override fun onVideoPrevEpisode() {
+                            if (!canControl()) return
+                            val index = ReadBook.durChapterIndex
+                            if (index > 0) viewModel.openChapter(index - 1)
+                        }
+
+                        override fun onVideoNextEpisode() {
+                            if (!canControl()) return
+                            val index = ReadBook.durChapterIndex
+                            if (index < ReadBook.chapterSize - 1) viewModel.openChapter(index + 1)
+                        }
+
+                        override fun onVideoRatioToggle(fill: Boolean) {
+                            if (canControl()) setVideoFill(fill)
+                        }
+
+                        override fun onVideoSpeedCycle() {
+                            if (canControl()) cycleVideoSpeed()
+                        }
+
+                        override fun onVideoAutoNextToggle(enabled: Boolean) {
+                            if (canControl()) setVideoAutoNext(enabled)
                         }
 
                         override fun onBack() {
@@ -604,6 +674,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             ReadBook.curTextChapter?.title ?: book.durChapterTitle,
             ReadBook.chapterSize
         )
+        if (videoPlayer != null) updateDualVideoState()
         if (dualPortraitMode) {
             current.setPortraitReadingMode(true)
             current.setPortraitOrientation(dualPortraitReverse)
@@ -734,6 +805,11 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.readView.visibility = View.INVISIBLE
         videoUrl = url
         videoHintShown = false
+        videoAspectRatio = 0f
+        videoBoostActive = false
+        videoBuffering = true
+        videoErrorText = null
+        videoEndedHandled = false
         showVideoStatus(getString(R.string.dual_video_loading), false)
         val headers: Map<String, String> = runCatching {
             ReadBook.bookSource?.getHeaderMap(true) ?: emptyMap<String, String>()
@@ -745,12 +821,14 @@ class ReadBookActivity : BaseReadBookActivity(),
                 if (videoPlayer !== player) return
                 when (playbackState) {
                     Player.STATE_BUFFERING -> {
+                        videoBuffering = true
                         if (!player.isPlaying) {
                             showVideoStatus(getString(R.string.dual_video_loading), false)
                         }
                     }
 
                     Player.STATE_READY -> {
+                        videoBuffering = false
                         if (!videoHintShown) {
                             videoHintShown = true
                             showVideoStatus(
@@ -762,19 +840,45 @@ class ReadBookActivity : BaseReadBookActivity(),
                     }
 
                     Player.STATE_ENDED -> {
+                        videoBuffering = false
                         showVideoStatus(getString(R.string.dual_video_ended), false)
+                        if (videoAutoNext && !videoEndedHandled) {
+                            videoEndedHandled = true
+                            val nextIndex = ReadBook.durChapterIndex + 1
+                            if (nextIndex < ReadBook.chapterSize) {
+                                viewModel.openChapter(nextIndex)
+                            }
+                        }
                     }
                 }
+                updateDualVideoState(player)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (videoPlayer !== player) return
+                updateDualVideoState(player)
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoPlayer !== player) return
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    videoAspectRatio = videoSize.width.toFloat() / videoSize.height
+                    applyVideoAspectLayout()
+                }
+                updateDualVideoState(player)
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 if (videoPlayer !== player) return
+                videoBuffering = false
                 val detail = error.errorCodeName.ifBlank { error.localizedMessage.orEmpty() }
-                showVideoStatus(
-                    if (detail.isBlank()) getString(R.string.dual_video_error)
-                    else "${getString(R.string.dual_video_error)}: $detail",
-                    false
-                )
+                videoErrorText = if (detail.isBlank()) {
+                    getString(R.string.dual_video_error)
+                } else {
+                    "${getString(R.string.dual_video_error)}: $detail"
+                }
+                showVideoStatus(videoErrorText.orEmpty(), false)
+                updateDualVideoState(player)
             }
         })
         player.setVideoTextureView(binding.videoTexture)
@@ -784,13 +888,26 @@ class ReadBookActivity : BaseReadBookActivity(),
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
                 .build()
         )
+        player.setPlaybackParameters(PlaybackParameters(videoFixedSpeed))
         player.playWhenReady = true
         player.prepare()
+        applyVideoAspectLayout()
         dualReaderPresentation?.setVideoMode(true)
+        updateDualVideoState(player)
+        updateDualReaderPanel()
+        handler.removeCallbacks(videoProgressRunnable)
+        handler.post(videoProgressRunnable)
     }
 
     @SuppressLint("UnsafeOptInUsageError")
     private fun stopVideoPlayback() {
+        handler.removeCallbacks(videoProgressRunnable)
+        binding.videoContainer.removeCallbacks(videoLongPressRunnable)
+        videoBoostActive = false
+        videoBuffering = false
+        videoErrorText = null
+        videoEndedHandled = false
+        videoAspectRatio = 0f
         dualReaderPresentation?.setVideoMode(false)
         val player = videoPlayer
         videoPlayer = null
@@ -802,24 +919,131 @@ class ReadBookActivity : BaseReadBookActivity(),
         videoStatusHideJob = null
         binding.videoContainer.visibility = View.GONE
         binding.tvVideoStatus.visibility = View.GONE
+        binding.videoTexture.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
         if (!dualMangaActive) {
             binding.readView.visibility = View.VISIBLE
         }
     }
 
-    @SuppressLint("UnsafeOptInUsageError")
     private fun toggleVideoPlayback() {
         val player = videoPlayer ?: return
-        if (player.isPlaying) {
+        if (player.playWhenReady) {
             player.pause()
             showVideoStatus(getString(R.string.dual_video_paused), true)
         } else {
             if (player.playbackState == Player.STATE_ENDED) {
                 player.seekTo(0L)
+                videoEndedHandled = false
             }
             player.play()
             showVideoStatus(getString(R.string.dual_video_playing), true)
         }
+        updateDualVideoState(player)
+    }
+
+    private fun seekVideoBy(deltaMs: Long) {
+        val player = videoPlayer ?: return
+        val duration = player.duration.takeIf { it > 0L } ?: 0L
+        var target = (player.currentPosition + deltaMs).coerceAtLeast(0L)
+        if (duration > 0L) target = target.coerceAtMost(duration)
+        player.seekTo(target)
+        updateDualVideoState(player)
+    }
+
+    private fun seekVideoTo(positionMs: Long) {
+        val player = videoPlayer ?: return
+        val duration = player.duration.takeIf { it > 0L } ?: 0L
+        var target = positionMs.coerceAtLeast(0L)
+        if (duration > 0L) target = target.coerceAtMost(duration)
+        player.seekTo(target)
+        updateDualVideoState(player)
+    }
+
+    private fun setVideoFill(fill: Boolean) {
+        if (videoFillScreen == fill) return
+        videoFillScreen = fill
+        applyVideoAspectLayout()
+        updateDualVideoState()
+    }
+
+    private fun cycleVideoSpeed() {
+        val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+        val index = speeds.indexOfFirst { kotlin.math.abs(it - videoFixedSpeed) < 0.01f }
+        videoFixedSpeed = speeds[(index + 1).mod(speeds.size)]
+        applyVideoPlaybackSpeed()
+        updateDualVideoState()
+    }
+
+    private fun setVideoAutoNext(enabled: Boolean) {
+        videoAutoNext = enabled
+        updateDualVideoState()
+    }
+
+    private fun applyVideoPlaybackSpeed() {
+        val speed = if (videoBoostActive) 2.0f else videoFixedSpeed
+        videoPlayer?.setPlaybackParameters(PlaybackParameters(speed))
+    }
+
+    private fun startVideoLongPressBoost() {
+        if (videoPlayer == null) return
+        videoBoostActive = true
+        applyVideoPlaybackSpeed()
+        showVideoStatus("2.0× 倍速", true, 900)
+        updateDualVideoState()
+    }
+
+    private fun stopVideoLongPressBoost() {
+        if (!videoBoostActive) return
+        videoBoostActive = false
+        applyVideoPlaybackSpeed()
+        updateDualVideoState()
+    }
+
+    private fun applyVideoAspectLayout() {
+        val container = binding.videoContainer
+        val texture = binding.videoTexture
+        val width = container.width
+        val height = container.height
+        if (width <= 0 || height <= 0) return
+        val params = if (!videoFillScreen && videoAspectRatio > 0f) {
+            val containerAspect = width.toFloat() / height
+            var textureWidth = width
+            var textureHeight = height
+            if (videoAspectRatio > containerAspect) {
+                textureHeight = (width / videoAspectRatio).toInt().coerceAtLeast(1)
+            } else {
+                textureWidth = (height * videoAspectRatio).toInt().coerceAtLeast(1)
+            }
+            FrameLayout.LayoutParams(textureWidth, textureHeight, Gravity.CENTER)
+        } else {
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+        }
+        texture.layoutParams = params
+    }
+
+    private fun updateDualVideoState(player: ExoPlayer? = videoPlayer) {
+        val currentPlayer = player ?: return
+        val duration = currentPlayer.duration.takeIf { it > 0L } ?: 0L
+        val playing = currentPlayer.playWhenReady &&
+            currentPlayer.playbackState != Player.STATE_ENDED
+        dualReaderPresentation?.updateVideoState(
+            playing = playing,
+            positionMs = currentPlayer.currentPosition,
+            durationMs = duration,
+            speed = videoFixedSpeed,
+            boosting = videoBoostActive,
+            fill = videoFillScreen,
+            autoNext = videoAutoNext,
+            buffering = videoBuffering,
+            error = videoErrorText
+        )
     }
 
     private fun showVideoStatus(
@@ -994,6 +1218,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onPause() {
+        stopVideoLongPressBoost()
         videoPlayer?.let {
             if (it.isPlaying) {
                 videoPausedByLifecycle = true
@@ -1457,6 +1682,21 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (dualConfigActive) return handleDualConfigKey(event)
+        if (videoPlayer != null && event.action == KeyEvent.ACTION_DOWN &&
+            !menuLayoutIsVisible
+        ) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_L1 -> {
+                    seekVideoBy(-10_000L)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_R1 -> {
+                    seekVideoBy(10_000L)
+                    return true
+                }
+            }
+        }
         if (videoPlayer != null && event.action == KeyEvent.ACTION_DOWN &&
             event.repeatCount == 0 && !menuLayoutIsVisible
         ) {

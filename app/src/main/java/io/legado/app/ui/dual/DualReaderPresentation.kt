@@ -35,6 +35,7 @@ import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.WindowCompat
@@ -62,6 +63,7 @@ import io.legado.app.databinding.ViewDualReaderStyleBinding
 import io.legado.app.databinding.ViewDualReaderStyleConfigBinding
 import io.legado.app.databinding.ViewDualReaderTocBinding
 import io.legado.app.databinding.ViewDualReaderTtsBinding
+import io.legado.app.databinding.ViewDualReaderVideoBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.glide.BlurTransformation
@@ -79,6 +81,7 @@ import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefBoolean
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -129,6 +132,15 @@ class DualReaderPresentation(
         fun onEnterDualPortraitReading()
         fun onExitDualPortraitReading()
         fun onDualPortraitOrientationBlocked() {}
+
+        fun onVideoPlayPause() {}
+        fun onVideoSeekTo(positionMs: Long) {}
+        fun onVideoSeekBy(deltaMs: Long) {}
+        fun onVideoPrevEpisode() {}
+        fun onVideoNextEpisode() {}
+        fun onVideoRatioToggle(fill: Boolean) {}
+        fun onVideoSpeedCycle() {}
+        fun onVideoAutoNextToggle(enabled: Boolean) {}
     }
 
     private enum class Page { HOME, TOC, TTS, STYLE, SETTINGS }
@@ -159,6 +171,9 @@ class DualReaderPresentation(
     )
     private val styleConfigBinding = ViewDualReaderStyleConfigBinding.inflate(LayoutInflater.from(context))
     private val settingsBinding = ViewDualReaderSettingsBinding.inflate(
+        LayoutInflater.from(context), binding.pageContainer, false
+    )
+    private val videoBinding = ViewDualReaderVideoBinding.inflate(
         LayoutInflater.from(context), binding.pageContainer, false
     )
     private val portraitPreviewView = DualPortraitPreviewView(context).apply {
@@ -220,6 +235,17 @@ class DualReaderPresentation(
     private var mangaMode = false
     private var mangaControlsVisible = false
     private var videoMode = false
+    private var videoPlaying = false
+    private var videoPosition = 0L
+    private var videoDuration = 0L
+    private var videoSpeed = 1f
+    private var videoBoosting = false
+    private var videoFill = false
+    private var videoAutoNext = true
+    private var videoBuffering = false
+    private var videoError: String? = null
+    private var videoSeeking = false
+    private var loadedVideoCoverUrl: String? = null
 
     var bookUrl: String? = null
         private set
@@ -258,6 +284,8 @@ class DualReaderPresentation(
         binding.pageContainer.addView(ttsBinding.root)
         binding.pageContainer.addView(styleBinding.root)
         binding.pageContainer.addView(settingsBinding.root)
+        binding.pageContainer.addView(videoBinding.root)
+        videoBinding.root.visibility = View.GONE
         binding.pageContainer.addView(
             portraitPreviewView,
             FrameLayout.LayoutParams(
@@ -280,6 +308,7 @@ class DualReaderPresentation(
         setupTts()
         setupStyle()
         setupSettings()
+        setupVideo()
         showPageSilently(Page.HOME)
     }
 
@@ -368,6 +397,7 @@ class DualReaderPresentation(
             updateMangaChrome()
             return
         }
+        if (videoMode) return
         val pageIndex = homeBinding.vpReaderCards.currentItem
         val hasMusicPage = cardAdapter.itemCount > 1
         val musicPage = pageIndex == 1 && hasMusicPage
@@ -479,6 +509,36 @@ class DualReaderPresentation(
                 applyStyleTextColors(view.getChildAt(i), textColor)
             }
         }
+    }
+
+    private fun setupVideo() = videoBinding.run {
+        btnVideoBack.setOnClickListener { callback.onBack() }
+        btnVideoAuto.setOnClickListener { callback.onVideoAutoNextToggle(!videoAutoNext) }
+        btnVideoEpisodes.setOnClickListener { showPage(Page.TOC) }
+        btnVideoPlay.setOnClickListener { callback.onVideoPlayPause() }
+        btnVideoPrev.setOnClickListener { callback.onVideoPrevEpisode() }
+        btnVideoNext.setOnClickListener { callback.onVideoNextEpisode() }
+        btnVideoRew.setOnClickListener { callback.onVideoSeekBy(-10_000L) }
+        btnVideoFwd.setOnClickListener { callback.onVideoSeekBy(10_000L) }
+        btnVideoRatio.setOnClickListener { callback.onVideoRatioToggle(!videoFill) }
+        btnVideoSpeed.setOnClickListener { callback.onVideoSpeedCycle() }
+        sbVideoProgress.progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
+        sbVideoProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    videoBinding.tvVideoPosition.text = formatVideoTime(progress.toLong())
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                videoSeeking = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                videoSeeking = false
+                callback.onVideoSeekTo(seekBar?.progress?.toLong() ?: 0L)
+            }
+        })
     }
 
     private fun setupStyle() = styleConfigBinding.run {
@@ -643,7 +703,87 @@ class DualReaderPresentation(
         }
     }
 
+    fun updateVideoState(
+        playing: Boolean,
+        positionMs: Long,
+        durationMs: Long,
+        speed: Float,
+        boosting: Boolean,
+        fill: Boolean,
+        autoNext: Boolean,
+        buffering: Boolean,
+        error: String?
+    ) {
+        videoPlaying = playing
+        videoPosition = positionMs.coerceAtLeast(0L)
+        videoDuration = durationMs.coerceAtLeast(0L)
+        videoSpeed = speed
+        videoBoosting = boosting
+        videoFill = fill
+        videoAutoNext = autoNext
+        videoBuffering = buffering
+        videoError = error
+        updateVideoPage()
+    }
+
+    private fun updateVideoPage() {
+        if (!videoMode) return
+        val book = currentBook ?: return
+        val b = videoBinding
+        b.tvVideoTitle.text = book.name
+        val author = book.author.takeIf { it.isNotBlank() }
+        val meta = buildList {
+            if (author != null) add(author)
+            if (chapterCount > 0) add("共 $chapterCount 集")
+        }.joinToString(" · ")
+        b.tvVideoMeta.text = meta
+        val ep = (currentChapterIndex + 1).coerceAtLeast(1)
+        val title = currentChapterTitle?.takeIf { it.isNotBlank() }
+        b.tvVideoEpisode.text = if (title != null) {
+            "第 ${ep.toString().padStart(2, '0')} 集 · $title"
+        } else {
+            "第 ${ep.toString().padStart(2, '0')} 集"
+        }
+        b.tvVideoStatus.text = when {
+            videoError != null -> videoError
+            videoBuffering -> context.getString(R.string.dual_video_loading)
+            videoBoosting -> "长按倍速 2.0×"
+            videoPlaying -> context.getString(R.string.dual_video_playing)
+            else -> context.getString(R.string.dual_video_paused)
+        }
+        b.btnVideoAuto.text = if (videoAutoNext) "连播 开" else "连播 关"
+        b.tvVideoRatio.text = if (videoFill) "铺满" else "原始"
+        b.tvVideoSpeed.text = formatVideoSpeed(videoSpeed)
+        b.btnVideoPlay.setImageResource(
+            if (videoPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp
+        )
+        b.btnVideoPlay.contentDescription = context.getString(
+            if (videoPlaying) R.string.dual_tts_pause else R.string.audio_play
+        )
+        val max = videoDuration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        b.sbVideoProgress.max = maxOf(max, 1)
+        if (!videoSeeking) {
+            val progress = videoPosition
+                .coerceAtMost(videoDuration)
+                .coerceAtMost(Int.MAX_VALUE.toLong())
+                .toInt()
+            b.sbVideoProgress.progress = progress.coerceIn(0, b.sbVideoProgress.max)
+            b.tvVideoPosition.text = formatVideoTime(videoPosition)
+        }
+        b.tvVideoDuration.text = formatVideoTime(videoDuration)
+        if (loadedVideoCoverUrl != book.bookUrl) {
+            loadedVideoCoverUrl = book.bookUrl
+            val cover = book.getDisplayCover()
+            b.ivVideoCover.load(cover, book.name, book.author, false, book.origin)
+            BookCover.loadBlur(context, cover, false, book.origin).into(b.ivVideoBackground)
+        }
+    }
+
     private fun updateHomePage() {
+        if (videoMode) {
+            updateVideoPage()
+            return
+        }
         if (mangaMode) {
             updateMangaChrome()
             return
@@ -653,7 +793,7 @@ class DualReaderPresentation(
     }
 
     private fun updateHomePageHeader() {
-        if (mangaMode) return
+        if (mangaMode || videoMode) return
         homeBinding.run {
             val pageSize = ReadBook.curTextChapter?.pageSize ?: 0
             val pageIndex = ReadBook.durPageIndex
@@ -735,6 +875,20 @@ class DualReaderPresentation(
 
     private fun showPageSilently(target: Page) {
         page = target
+        if (videoMode) {
+            homeBinding.root.visibility = View.GONE
+            videoBinding.root.visibility =
+                if (target == Page.HOME) View.VISIBLE else View.GONE
+            tocBinding.root.visibility =
+                if (target == Page.TOC) View.VISIBLE else View.GONE
+            ttsBinding.root.visibility = View.GONE
+            styleBinding.root.visibility = View.GONE
+            settingsBinding.root.visibility = View.GONE
+            portraitPreviewView.visibility = View.GONE
+            if (target == Page.HOME) updateVideoPage()
+            return
+        }
+        videoBinding.root.visibility = View.GONE
         if (mangaMode) {
             tocBinding.root.visibility =
                 if (target == Page.TOC) View.VISIBLE else View.GONE
@@ -771,14 +925,29 @@ class DualReaderPresentation(
     fun setVideoMode(enabled: Boolean) {
         if (videoMode == enabled) {
             updateVideoModeChrome()
+            if (enabled) updateVideoPage()
             return
         }
         videoMode = enabled
+        if (enabled) {
+            // 视频播放时下屏只保留视频控制器，隐藏音乐监听页和通知提示。
+            musicHandler.removeCallbacks(musicPollRunnable)
+            clearMusic()
+            showPageSilently(Page.HOME)
+        } else {
+            showPageSilently(page)
+            musicHandler.removeCallbacks(musicPollRunnable)
+            if (!mangaMode) musicHandler.post(musicPollRunnable)
+        }
         updateVideoModeChrome()
+        updateVideoPage()
     }
 
     private fun updateVideoModeChrome() {
         homeBinding.btnDualReading.visibility = if (videoMode) View.GONE else View.VISIBLE
+        if (videoMode) {
+            homeBinding.tvNotificationTip.visibility = View.GONE
+        }
     }
 
     fun isMangaHome(): Boolean = mangaMode && page == Page.HOME
@@ -912,6 +1081,19 @@ class DualReaderPresentation(
         updatingSettings = false
     }
 
+    private fun formatVideoTime(ms: Long): String {
+        val totalSeconds = (ms.coerceAtLeast(0L) / 1000L).toInt()
+        return String.format(Locale.US, "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+
+    private fun formatVideoSpeed(speed: Float): String = when {
+        abs(speed - 0.75f) < 0.01f -> "0.75×"
+        abs(speed - 1.25f) < 0.01f -> "1.25×"
+        abs(speed - 1.5f) < 0.01f -> "1.5×"
+        abs(speed - 2f) < 0.01f -> "2.0×"
+        else -> "1.0×"
+    }
+
     private fun formatDuration(millis: Long): String {
         if (millis <= 0) return context.getString(R.string.dual_duration_seconds, 0)
         val totalSeconds = millis / 1000
@@ -937,7 +1119,7 @@ class DualReaderPresentation(
             .contains(context.packageName)
 
     private fun updateMusicState() {
-        if (mangaMode) {
+        if (mangaMode || videoMode) {
             if (homeBinding.tvNotificationTip.visibility != View.GONE) {
                 homeBinding.tvNotificationTip.visibility = View.GONE
             }
@@ -1319,7 +1501,7 @@ class DualReaderPresentation(
         super.onStart()
         hideSystemBars()
         musicHandler.removeCallbacks(musicPollRunnable)
-        if (!mangaMode) {
+        if (!mangaMode && !videoMode) {
             musicHandler.post(musicPollRunnable)
         }
     }
@@ -1560,6 +1742,43 @@ class DualReaderPresentation(
             else -> rawCode
         }
         val down = event.action == KeyEvent.ACTION_DOWN
+        if (videoMode && page == Page.HOME) {
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_PAGE_UP,
+                KeyEvent.KEYCODE_BUTTON_L1 -> {
+                    if (down) callback.onVideoSeekBy(-10_000L)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_PAGE_DOWN,
+                KeyEvent.KEYCODE_BUTTON_R1 -> {
+                    if (down) callback.onVideoSeekBy(10_000L)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_A,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (down && event.repeatCount == 0) callback.onVideoPlayPause()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_B,
+                KeyEvent.KEYCODE_BACK -> {
+                    if (down && event.repeatCount == 0) callback.onBack()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_BUTTON_START,
+                KeyEvent.KEYCODE_MENU -> {
+                    if (down && event.repeatCount == 0) showPage(Page.TOC)
+                    return true
+                }
+            }
+        }
         val controller = mangaController
         if (mangaMode && page == Page.HOME && controller != null) {
             val isDirection = rawCode == KeyEvent.KEYCODE_DPAD_UP ||
