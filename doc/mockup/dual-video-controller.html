@@ -41,7 +41,7 @@ button{font:inherit}
 .hinge{height:18px;display:flex;align-items:center;justify-content:center;gap:6px}
 .hinge i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.2)}
 /* ---------- top: video ---------- */
-.video-view{position:absolute;inset:0;overflow:hidden;background:#000}
+.video-view{position:absolute;inset:0;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 .video-art{
   position:absolute;inset:0;
   background:
@@ -61,6 +61,19 @@ button{font:inherit}
   background:linear-gradient(180deg,rgba(4,8,14,0) 0%,rgba(4,8,14,.7) 35%,#05070b 100%);
 }
 .video-view.fill .video-art{transform:scale(1.08)}
+.video-view.boost .video-art{filter:brightness(1.12) saturate(1.08)}
+.video-longpress-hint{
+  position:absolute;left:4%;top:6%;z-index:2;padding:4px 9px;border-radius:999px;
+  background:rgba(6,10,18,.55);border:1px solid rgba(255,255,255,.16);
+  font-size:clamp(9px,1.15vw,11px);color:rgba(255,255,255,.8);
+}
+.video-boost{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
+  padding:10px 18px;border-radius:999px;background:rgba(6,10,18,.8);
+  border:1px solid rgba(255,255,255,.28);font-size:clamp(13px,2vw,20px);font-weight:700;
+  display:none;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.35);
+}
+.video-view.boost .video-boost{display:flex}
 .video-caption{position:absolute;left:4%;bottom:7%;z-index:2;font-size:clamp(11px,1.6vw,17px);font-weight:700;text-shadow:0 2px 12px rgba(0,0,0,.7)}
 .video-caption small{display:block;margin-top:5px;font-size:clamp(9px,1.15vw,12px);font-weight:400;color:rgba(255,255,255,.62)}
 .video-tag{position:absolute;right:4%;top:6%;z-index:2;padding:4px 9px;border-radius:999px;background:rgba(6,10,18,.55);border:1px solid rgba(255,255,255,.18);font-size:10px;color:rgba(255,255,255,.78)}
@@ -109,7 +122,7 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
   background:#f5f6fb;color:#151924;box-shadow:0 8px 26px rgba(0,0,0,.35);
 }
 .transport .play .icon svg{width:clamp(22px,3.1vw,30px);height:clamp(22px,3.1vw,30px)}
-.action-row{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(6px,1.1vw,11px);flex:0 0 auto}
+.action-row{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,1.1vw,11px);flex:0 0 auto}
 .action{
   border:1px solid rgba(255,255,255,.15);background:rgba(10,16,26,.48);color:#fff;
   border-radius:11px;padding:clamp(7px,1.2vw,10px) 4px;font-size:clamp(9px,1.2vw,12px);
@@ -135,6 +148,17 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
 .episode-grid button{border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.06);color:#fff;border-radius:9px;padding:9px 4px;font-size:12px;cursor:pointer}
 .episode-grid button.current{border-color:#8a88ff;background:rgba(91,91,220,.36);color:#fff;font-weight:700}
 .episode-grid button.done{color:rgba(255,255,255,.55)}
+.settings-sheet{height:64%}
+.settings-body{display:flex;flex-direction:column;gap:16px;padding:8px 18px 18px;overflow:auto}
+.setting-group label{display:block;font-size:12px;color:rgba(255,255,255,.62);margin-bottom:8px}
+.segmented{display:flex;gap:7px;flex-wrap:wrap}
+.segmented button{
+  flex:1 1 0;min-width:54px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.06);color:#fff;border-radius:9px;
+  padding:9px 5px;font-size:12px;cursor:pointer;
+}
+.segmented button.on{border-color:#8a88ff;background:rgba(91,91,220,.36);font-weight:700}
+.setting-tip{font-size:11px;line-height:1.7;color:rgba(255,255,255,.5);border-top:1px solid rgba(255,255,255,.08);padding-top:12px}
 /* ---------- notes ---------- */
 .notes{width:min(900px,94vw);display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .note{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 13px;font-size:11.5px;line-height:1.7;color:#c8ccda}
@@ -166,6 +190,8 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
       <div class="video-view" id="videoView">
         <div class="video-art"></div>
         <div class="video-tag">视频画面 · 上屏</div>
+        <div class="video-longpress-hint">长按上屏 · 2× 倍速</div>
+        <div class="video-boost" id="videoBoost">2.0× 倍速中</div>
         <div class="video-caption">
           第 03 集 · 城壁
           <small>上屏不再承担点击暂停/播放，控制统一放在下屏</small>
@@ -209,7 +235,7 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
             </button>
             <button id="rew" type="button">
               <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9a8 8 0 1 1 1 8"/><path d="M5 4v5h5"/><text x="9" y="15" font-size="6" fill="currentColor" stroke="none" font-family="sans-serif">10</text></svg></span>
-              <span>后退 10s</span>
+              <span>LB 回退 10s</span>
             </button>
             <button class="play" id="play" type="button" aria-label="播放/暂停">
               <span class="icon" id="playIcon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
@@ -217,7 +243,7 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
             </button>
             <button id="fwd" type="button">
               <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9a8 8 0 1 0-1 8"/><path d="M19 4v5h-5"/><text x="9" y="15" font-size="6" fill="currentColor" stroke="none" font-family="sans-serif">10</text></svg></span>
-              <span>前进 10s</span>
+              <span>RB 前进 10s</span>
             </button>
             <button id="nextEp" type="button">
               <span class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM5 5l9 6-9 6z"/></svg></span>
@@ -227,12 +253,11 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
 
           <section class="action-row" aria-label="更多功能">
             <button class="action" id="actionEpisodes" type="button"><b>选集</b><small>22 集</small></button>
-            <button class="action" id="actionRatio" type="button"><b>比例</b><small id="ratioText">原始</small></button>
-            <button class="action" id="actionSpeed" type="button"><b>倍速</b><small id="speedText">1.0×</small></button>
+            <button class="action" id="actionSettings" type="button"><b>设置</b><small>比例 · 固定倍速</small></button>
             <button class="action on" id="actionAuto" type="button"><b>自动连播</b><small>开启</small></button>
           </section>
 
-          <footer class="ctrl-foot">A 播放/暂停 · X 选集 · 长按打开阅读菜单</footer>
+          <footer class="ctrl-foot">A 播放/暂停 · LB 回退 10s · RB 前进 10s · 长按上屏 2×</footer>
         </div>
 
         <div class="episode-sheet" id="episodeSheet">
@@ -242,6 +267,33 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
           </div>
           <div class="episode-grid" id="episodeGrid"></div>
         </div>
+
+        <div class="episode-sheet settings-sheet" id="settingsSheet">
+          <div class="sheet-head">
+            <h3>播放设置</h3><span>视频</span>
+            <button class="sheet-close" id="closeSettings" type="button">关闭</button>
+          </div>
+          <div class="settings-body">
+            <div class="setting-group">
+              <label>画面比例</label>
+              <div class="segmented" id="ratioOptions">
+                <button type="button" data-ratio="original" class="on">原始</button>
+                <button type="button" data-ratio="fill">铺满</button>
+              </div>
+            </div>
+            <div class="setting-group">
+              <label>固定倍速</label>
+              <div class="segmented" id="speedOptions">
+                <button type="button" data-speed="0.75">0.75×</button>
+                <button type="button" data-speed="1" class="on">1.0×</button>
+                <button type="button" data-speed="1.25">1.25×</button>
+                <button type="button" data-speed="1.5">1.5×</button>
+                <button type="button" data-speed="2">2.0×</button>
+              </div>
+            </div>
+            <div class="setting-tip">长按上屏视频画面可临时 2× 倍速，松开后恢复这里的固定倍速。上屏单击不再切换播放/暂停，所有控制统一放在下屏。</div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -249,7 +301,8 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
   <div class="notes">
     <div class="note"><b>保留上下文</b>下屏始终显示封面、书名、当前集数和标题；不是纯黑播放器遥控器。</div>
     <div class="note"><b>视频专属模式</b>进入视频章节后，下屏只保留视频控制器；音乐监听页、音乐卡片和“双屏阅读”入口都不显示。</div>
-    <div class="note"><b>建议加入的功能</b>播放/暂停、进度拖动、后退/前进 10 秒、上一集/下一集、选集、原始/铺满比例、倍速、自动连播。</div>
+    <div class="note"><b>按键与长按</b>LB 回退 10 秒，RB 前进 10 秒；长按上屏视频画面临时 2× 倍速，松开恢复固定倍速。</div>
+    <div class="note"><b>二级设置</b>画面比例（原始/铺满）和固定倍速收进“设置”；主控制器只保留选集和自动连播，避免按钮过多。</div>
   </div>
 </main>
 
@@ -263,6 +316,8 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
   const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
   let fill = false;
   let autoNext = true;
+  let longPressActive = false;
+  let pressTimer = null;
   let ep = 3;
   const titles = ["致两千年后的你","那一日","城壁","心臟","回家","少女","墙内之王","我回来了","枪声","归还","光","地下室","伊米尔","雷枪","夺回","自由之翼"];
   const totalEpisodes = 22;
@@ -276,7 +331,10 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
     $('seek').value = current;
     $('curTime').textContent = fmt(current);
     $('durTime').textContent = fmt(total);
-    $('playState').textContent = playing ? '正在播放' : '已暂停';
+    $('playState').textContent = longPressActive
+      ? '长按倍速 2.0×'
+      : (playing ? '正在播放' : '已暂停');
+    $('videoView').classList.toggle('boost', longPressActive);
     $('playLabel').textContent = playing ? '暂停' : '播放';
     $('playIcon').innerHTML = playing
       ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>'
@@ -304,11 +362,15 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
     b.onclick = () => { setEpisode(i); closeSheet(); };
     $('episodeGrid').appendChild(b);
   }
-  function openSheet(){ $('episodeSheet').classList.add('open'); }
+  function openSheet(){ $('episodeSheet').classList.add('open'); $('settingsSheet').classList.remove('open'); }
   function closeSheet(){ $('episodeSheet').classList.remove('open'); }
+  function openSettings(){ $('settingsSheet').classList.add('open'); $('episodeSheet').classList.remove('open'); }
+  function closeSettings(){ $('settingsSheet').classList.remove('open'); }
   $('openEpisodes').onclick = openSheet;
   $('actionEpisodes').onclick = openSheet;
   $('closeEpisodes').onclick = closeSheet;
+  $('actionSettings').onclick = openSettings;
+  $('closeSettings').onclick = closeSettings;
   $('btnBack').onclick = () => toast('B 返回');
   $('play').onclick = () => { playing = !playing; render(); };
   $('seek').oninput = e => { current = Number(e.target.value); render(); };
@@ -316,15 +378,19 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
   $('fwd').onclick = () => { current = Math.min(total, current + 10); render(); };
   $('prevEp').onclick = () => setEpisode(ep - 1);
   $('nextEp').onclick = () => setEpisode(ep + 1);
-  $('actionRatio').onclick = () => {
-    fill = !fill;
-    $('ratioText').textContent = fill ? '铺满' : '原始';
-    $('videoView').classList.toggle('fill', fill);
-  };
-  $('actionSpeed').onclick = () => {
-    speedIndex = (speedIndex + 1) % speeds.length;
-    $('speedText').textContent = speeds[speedIndex].toFixed(2).replace(/0$/, '') + '×';
-  };
+  document.querySelectorAll('#ratioOptions button').forEach(btn => {
+    btn.onclick = () => {
+      fill = btn.dataset.ratio === 'fill';
+      document.querySelectorAll('#ratioOptions button').forEach(b => b.classList.toggle('on', b === btn));
+      $('videoView').classList.toggle('fill', fill);
+    };
+  });
+  document.querySelectorAll('#speedOptions button').forEach(btn => {
+    btn.onclick = () => {
+      speedIndex = speeds.indexOf(Number(btn.dataset.speed));
+      document.querySelectorAll('#speedOptions button').forEach(b => b.classList.toggle('on', b === btn));
+    };
+  });
   $('actionAuto').onclick = () => {
     autoNext = !autoNext;
     $('actionAuto').classList.toggle('on', autoNext);
@@ -334,7 +400,7 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
   function tick(now){
     const dt = (now - last) / 1000; last = now;
     if (playing) {
-      current += dt * speeds[speedIndex];
+      current += dt * (longPressActive ? 2.0 : speeds[speedIndex]);
       if (current >= total) {
         current = total;
         if (autoNext && ep < totalEpisodes) { setEpisode(ep + 1); playing = true; }
@@ -350,6 +416,36 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
     const t = $('toast'); t.textContent = text; t.classList.add('show');
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1500);
   }
+  const videoView = $('videoView');
+  function startLongPress(e){
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      longPressActive = true;
+      render();
+      toast('长按倍速 2.0×');
+    }, 450);
+  }
+  function endLongPress(){
+    clearTimeout(pressTimer);
+    pressTimer = null;
+    if (longPressActive) {
+      longPressActive = false;
+      render();
+    }
+  }
+  videoView.addEventListener('pointerdown', startLongPress);
+  videoView.addEventListener('pointerup', endLongPress);
+  videoView.addEventListener('pointercancel', endLongPress);
+  videoView.addEventListener('pointerleave', endLongPress);
+  videoView.addEventListener('contextmenu', e => e.preventDefault());
+  // H5 用 Q / E 模拟真实手柄的 LB / RB。
+  window.addEventListener('keydown', e => {
+    if (e.key === 'q' || e.key === 'Q') { current = Math.max(0, current - 10); render(); }
+    if (e.key === 'e' || e.key === 'E') { current = Math.min(total, current + 10); render(); }
+    if (e.key === ' ') { playing = !playing; render(); e.preventDefault(); }
+  });
   render();
   requestAnimationFrame(tick);
 })();
