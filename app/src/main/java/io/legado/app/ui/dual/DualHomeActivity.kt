@@ -843,8 +843,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
         val config = ReadBookConfig.config
         val dm = top.previewPaper.resources.displayMetrics
         top.previewPaper.background = config.curBgDrawable(
-            dm.widthPixels.coerceAtLeast(900),
-            dm.heightPixels.coerceAtLeast(480)
+            dm.widthPixels.coerceAtLeast(1),
+            dm.heightPixels.coerceAtLeast(1)
         )
         val textColor = config.curTextColor()
         val mutedColor = Color.argb(
