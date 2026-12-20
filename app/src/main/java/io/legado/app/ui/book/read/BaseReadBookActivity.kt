@@ -87,7 +87,7 @@ abstract class BaseReadBookActivity :
         setOrientation()
         upLayoutInDisplayCutoutMode()
         super.onCreate(savedInstanceState)
-        if (DualScreenHelper.isSupportedDevice()) {
+        if (DualScreenHelper.isSupportedDevice(this)) {
             WindowCompat.setDecorFitsSystemWindows(window, false)
         }
         binding.navigationBar.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
@@ -169,7 +169,7 @@ abstract class BaseReadBookActivity :
         toolBarHide: Boolean = true,
         useBgMeanColor: Boolean = false
     ) {
-        val forceImmersive = DualScreenHelper.isSupportedDevice()
+        val forceImmersive = DualScreenHelper.isSupportedDevice(this)
         val hideNavigation = forceImmersive || (toolBarHide && ReadBookConfig.hideNavigationBar)
         val hideStatus = forceImmersive || (toolBarHide && ReadBookConfig.hideStatusBar)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

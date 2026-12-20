@@ -315,6 +315,9 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var dualTargetBookUrl: String? = null
     private var dualChaptersExpected = -1
     private var dualChaptersRequest = 0
+    private var dualScreenMonitor: DualScreenHelper.Monitor? = null
+    private var lastDualScreenActive: Boolean? = null
+    private val dualScreenRefreshRunnable = Runnable { refreshDualScreenState() }
     private var dualReadTimeJob: Job? = null
     private var dualReadTimeBookUrl: String? = null
     private var videoPlayer: ExoPlayer? = null
@@ -418,6 +421,40 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     // ---- 双屏：阅读时下屏的章节 / 控制面板 ----
 
+    private fun startDualScreenMonitor() {
+        stopDualScreenMonitor()
+        dualScreenMonitor = DualScreenHelper.Monitor(this) {
+            handler.removeCallbacks(dualScreenRefreshRunnable)
+            handler.postDelayed(dualScreenRefreshRunnable, 100L)
+        }.also { it.start() }
+    }
+
+    private fun stopDualScreenMonitor() {
+        dualScreenMonitor?.stop()
+        dualScreenMonitor = null
+        handler.removeCallbacks(dualScreenRefreshRunnable)
+    }
+
+    private fun syncDualScreenChrome() {
+        val active = DualScreenHelper.isSupportedDevice(this)
+        if (lastDualScreenActive != active) {
+            lastDualScreenActive = active
+            binding.readView.upStyle()
+            upSystemUiVisibility()
+        }
+    }
+
+    private fun refreshDualScreenState() {
+        if (!dualPanelResumed || isFinishing || isDestroyed) return
+        syncDualScreenChrome()
+        if (DualScreenHelper.otherDisplay(this) == null) {
+            if (dualPortraitMode) exitDualPortraitReading()
+            dismissDualReaderPanel()
+        } else {
+            showDualReaderPanel()
+        }
+    }
+
     private fun showDualReaderPanel() {
         if (!dualPanelResumed) return
         val book = ReadBook.book ?: return
@@ -426,7 +463,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         val display = DualScreenHelper.otherDisplay(this) ?: return
         var presentation = dualReaderPresentation
         if (presentation != null &&
-            (!presentation.isShowing || presentation.bookUrl != book.bookUrl)
+            (!presentation.isShowing || presentation.bookUrl != book.bookUrl ||
+                presentation.display?.displayId != display.displayId)
         ) {
             dismissDualReaderPanel()
             presentation = null
@@ -1213,11 +1251,14 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
         }
         dualPanelResumed = true
+        startDualScreenMonitor()
+        syncDualScreenChrome()
         showDualReaderPanel()
         dualReaderPresentation?.upMusicState()
     }
 
     override fun onPause() {
+        stopDualScreenMonitor()
         stopVideoLongPressBoost()
         videoPlayer?.let {
             if (it.isPlaying) {
@@ -2825,6 +2866,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onDestroy() {
+        stopDualScreenMonitor()
         stopVideoPlayback()
         unregisterDualDisplayListener()
         cancelDualPortraitOrientationCheck()

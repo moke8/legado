@@ -19,6 +19,7 @@ import androidx.viewpager.widget.ViewPager
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import io.legado.app.BuildConfig
 import io.legado.app.R
+import io.legado.app.ui.dual.DualScreenHelper
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppConst.appInfo
 import io.legado.app.constant.EventBus
@@ -87,6 +88,48 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         TabFragmentPageAdapter(supportFragmentManager)
     }
     private var onUpBooksBadgeView: BadgeView? = null
+    private var dualReturnMonitor: DualScreenHelper.Monitor? = null
+    private var leavingToDual = false
+    private val dualReturnRefreshRunnable = Runnable { checkReturnToDualScreen() }
+
+    override fun onResume() {
+        super.onResume()
+        if (intent.getBooleanExtra(DualScreenHelper.EXTRA_WAIT_FOR_DUAL, false)) {
+            startDualReturnMonitor()
+            checkReturnToDualScreen()
+        }
+    }
+
+    override fun onPause() {
+        stopDualReturnMonitor()
+        super.onPause()
+    }
+
+    private fun startDualReturnMonitor() {
+        stopDualReturnMonitor()
+        dualReturnMonitor = DualScreenHelper.Monitor(this) {
+            binding.root.removeCallbacks(dualReturnRefreshRunnable)
+            binding.root.postDelayed(dualReturnRefreshRunnable, 80L)
+        }.also { it.start() }
+    }
+
+    private fun stopDualReturnMonitor() {
+        dualReturnMonitor?.stop()
+        dualReturnMonitor = null
+        binding.root.removeCallbacks(dualReturnRefreshRunnable)
+    }
+
+    private fun checkReturnToDualScreen() {
+        if (leavingToDual || isFinishing || isDestroyed) return
+        if (!intent.getBooleanExtra(DualScreenHelper.EXTRA_WAIT_FOR_DUAL, false)) return
+        if (DualScreenHelper.findDisplays(this) == null) return
+        leavingToDual = true
+        if (DualScreenHelper.startDualHome(this)) {
+            finish()
+        } else {
+            leavingToDual = false
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

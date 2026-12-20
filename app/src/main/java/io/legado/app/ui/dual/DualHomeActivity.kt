@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
+import io.legado.app.ui.main.MainActivity
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
@@ -130,6 +131,9 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     private var topModule: String? = null
     private var topRequestId = 0
     private var lastShelfError: String? = null
+    private var dualScreenMonitor: DualScreenHelper.Monitor? = null
+    private var leavingForSingleScreen = false
+    private val displayRefreshRunnable = Runnable { refreshDisplays() }
     private var editDraftName = ""
     private var editDraftAuthor = ""
 
@@ -247,6 +251,11 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        startDisplayMonitor()
+        if (DualScreenHelper.otherDisplay(this) == null) {
+            leaveForSingleScreen()
+            return
+        }
         if (LocalConfig.privacyPolicyOk) {
             if (!booksFlowStarted) startBooksFlow()
             if (!groupsFlowStarted) startGroupsFlow()
@@ -274,6 +283,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     }
 
     override fun onPause() {
+        stopDisplayMonitor()
         closeUpperSecondary()
         // 保存下屏发现页状态，宿主暂停后 Presentation 被回收也能恢复。
         val navigation = shelf?.captureNavigationState()
@@ -286,6 +296,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     }
 
     override fun onDestroy() {
+        stopDisplayMonitor()
         readTimeJob?.cancel()
         closeUpperSecondary()
         dismissShelf()
@@ -532,20 +543,54 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
             if (topMode == TopMode.EXPLORE) View.VISIBLE else View.GONE
     }
 
+    private fun startDisplayMonitor() {
+        stopDisplayMonitor()
+        dualScreenMonitor = DualScreenHelper.Monitor(this) {
+            binding.root.removeCallbacks(displayRefreshRunnable)
+            binding.root.postDelayed(displayRefreshRunnable, 80L)
+        }.also { it.start() }
+    }
+
+    private fun stopDisplayMonitor() {
+        dualScreenMonitor?.stop()
+        dualScreenMonitor = null
+        binding.root.removeCallbacks(displayRefreshRunnable)
+    }
+
+    private fun refreshDisplays() {
+        if (isFinishing || isDestroyed) return
+        if (DualScreenHelper.otherDisplay(this) == null) {
+            leaveForSingleScreen()
+        } else {
+            showShelf()
+        }
+    }
+
+    private fun leaveForSingleScreen() {
+        if (leavingForSingleScreen || isFinishing || isDestroyed) return
+        leavingForSingleScreen = true
+        dismissShelf()
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .putExtra(DualScreenHelper.EXTRA_WAIT_FOR_DUAL, true)
+        )
+        finish()
+    }
+
     private fun showShelf() {
+        val other = DualScreenHelper.otherDisplay(this)
+        if (other == null) {
+            dismissShelf()
+            lastShelfError = "未找到副屏显示"
+            return
+        }
         val existing = shelf
         if (existing != null) {
-            if (existing.isShowing) {
+            if (existing.isShowing && existing.display?.displayId == other.displayId) {
                 existing.submitBooks(books, selectedUrl, groups)
                 return
             }
-            shelf = null
-        }
-        val other = DualScreenHelper.otherDisplay(this)
-        if (other == null) {
-            lastShelfError = "未找到副屏显示"
-            toastShelfError(lastShelfError)
-            return
+            dismissShelf()
         }
         val created = try {
             DualShelfPresentation(shelfHost, other)

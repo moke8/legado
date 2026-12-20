@@ -1102,13 +1102,9 @@ class DualShelfPresentation(
         }
 
     private fun gridSpanCount(): Int {
-        val display = display ?: return 4
-        val mode = display.mode
-        val rotated = display.rotation == android.view.Surface.ROTATION_90 ||
-            display.rotation == android.view.Surface.ROTATION_270
-        val widthPx = if (rotated) mode.physicalHeight else mode.physicalWidth
-        val density = context.resources.displayMetrics.density
-        return (widthPx / (96f * density)).toInt().coerceAtLeast(3)
+        val target = display ?: return 4
+        val metrics = DualScreenHelper.displayMetrics(context, target)
+        return (metrics.widthPixels / (96f * metrics.density)).toInt().coerceAtLeast(3)
     }
 
     // ---- 导航 ----

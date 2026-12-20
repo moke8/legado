@@ -4,59 +4,122 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.util.DisplayMetrics
 import android.view.Display
 
 /**
- * 双屏掌机（Retroid Pocket Duo）的显示辅助。
+ * 双屏掌机的显示辅助。
  *
- * RP Duo 上 Android 的默认屏（DEFAULT_DISPLAY，displayId=0）是上屏，
- * 下屏是 displayId=2（presentation 分类）。主 Activity 留在上屏，
- * 下屏用 [android.app.Presentation] 显示书架或阅读时的章节面板。
+ * 目前支持：
+ * - Retroid Pocket Duo（下屏通常为 presentation 分类的 displayId=2）
+ * - AYN Thor（下屏约为 1240×1080，逻辑 displayId 可能变化）
+ * - 其他双屏 Android 掌机的通用兜底探测
  *
- * 只对 RP Duo 系列启用，避免手机接 HDMI / DeX / 投屏时被强制进双屏首页。
- * 参考：duo-manga 的 DualScreen.kt、DuoLauncher 的 MainActivity。
+ * 主 Activity 留在上屏，下屏用 [android.app.Presentation] 显示书架或阅读面板。
+ * 只有双屏硬件还不够，必须上屏和下屏当前都可用才进入双屏 UI。
  */
 object DualScreenHelper {
 
-    data class Displays(val top: Display, val bottom: Display)
+    const val EXTRA_WAIT_FOR_DUAL = "waitForDualScreen"
+    private const val THOR_SCREEN_MODE_KEY = "dual_screen_display_mode"
+    private const val THOR_TOP_ONLY = 1
+    private const val THOR_BOTTOM_ONLY = 2
 
-    /**
-     * RP Duo 的 Build.MODEL 是 "Retroid Pocket Duo"（Lite 是 "Retroid Pocket Duo Lite"），
-     * 设备代号是 "sun"。两者任一匹配即可。
-     */
-    fun isSupportedDevice(): Boolean {
-        val model = Build.MODEL?.trim().orEmpty()
-        if (model.startsWith("Retroid Pocket Duo", ignoreCase = true)) return true
-        return Build.DEVICE.equals("sun", ignoreCase = true) ||
-            Build.BOARD.equals("sun", ignoreCase = true)
+    enum class DeviceKind {
+        RP_DUO,
+        THOR,
+        OTHER
     }
 
+    data class Displays(val top: Display, val bottom: Display)
+
+    fun deviceKind(): DeviceKind {
+        val model = Build.MODEL?.trim().orEmpty()
+        val manufacturer = Build.MANUFACTURER?.trim().orEmpty()
+        if (model.startsWith("Retroid Pocket Duo", ignoreCase = true) ||
+            Build.DEVICE.equals("sun", ignoreCase = true) ||
+            Build.BOARD.equals("sun", ignoreCase = true)
+        ) {
+            return DeviceKind.RP_DUO
+        }
+        if (model.startsWith("AYN Thor", ignoreCase = true) ||
+            (manufacturer.contains("AYN", ignoreCase = true) &&
+                model.contains("Thor", ignoreCase = true))
+        ) {
+            return DeviceKind.THOR
+        }
+        return DeviceKind.OTHER
+    }
+
+    fun isKnownDualDevice(): Boolean = deviceKind() != DeviceKind.OTHER
+
     /**
-     * 找到上屏和下屏。找不到第二块屏时返回 null，此时按普通单屏模式运行。
+     * 是否具备双屏能力（仅按设备型号判断，用于不依赖 DisplayManager 的兼容判断）。
      */
+    fun isSupportedDevice(): Boolean = isKnownDualDevice()
+
+    /**
+     * 当前是否真正处于可用的双屏状态：上、下屏都存在且未被系统关闭。
+     */
+    fun isSupportedDevice(context: Context): Boolean = findDisplays(context) != null
+
     fun findDisplays(context: Context): Displays? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
-        if (!isSupportedDevice()) return null
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager ?: return null
-        val valid = dm.displays.filter {
-            it.isValid && (it.flags and Display.FLAG_PRIVATE) == 0
+        val kind = deviceKind()
+        val all = dm.displays.toList()
+        val usable = all.filter(::isUsable)
+        if (usable.size < 2) return null
+        val top = usable.firstOrNull { it.displayId == Display.DEFAULT_DISPLAY }
+            ?: usable.maxByOrNull { area(it) }
+            ?: return null
+        if (kind == DeviceKind.THOR) {
+            if (thorScreenMode(context) == THOR_TOP_ONLY ||
+                thorScreenMode(context) == THOR_BOTTOM_ONLY
+            ) {
+                return null
+            }
+            val bottom = usable.firstOrNull {
+                it.displayId != top.displayId && isThorBottom(it)
+            } ?: findPresentationDisplay(dm, usable, top)
+                ?: usable.firstOrNull { it.displayId != top.displayId && area(it) <= area(top) }
+            return bottom?.let { Displays(top, it) }
         }
-        if (valid.size < 2) return null
-        // RP Duo 默认屏是上屏（displayId=0）
-        val top = valid.firstOrNull { it.displayId == Display.DEFAULT_DISPLAY }
-            ?: valid.maxByOrNull { area(it) }
-            ?: return null
+        if (kind == DeviceKind.RP_DUO) {
+            val presentation = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+            val bottom = presentation.firstOrNull {
+                it.isValid && it.displayId == 2 && it.displayId != top.displayId &&
+                    (it.flags and Display.FLAG_PRIVATE) == 0 && isUsable(it)
+            } ?: findPresentationDisplay(dm, usable, top)
+                ?: usable.firstOrNull { it.displayId != top.displayId }
+            return bottom?.let { Displays(top, it) }
+        }
+        // 通用兜底：双屏掌机的下屏通常是比主屏小的 presentation 显示；
+        // 这样可以兼容未来新机型，同时尽量避免普通手机连接更大的外接屏时误判。
+        val bottom = findPresentationDisplay(dm, usable, top)
+            ?: usable.firstOrNull {
+                it.displayId != top.displayId && area(it) <= area(top)
+            }
+        return bottom?.let { Displays(top, it) }
+    }
+
+    private fun findPresentationDisplay(
+        dm: DisplayManager,
+        usable: List<Display>,
+        top: Display
+    ): Display? {
         val presentation = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
-        // RP Duo 下屏是 2；优先用它，避免接了外接屏时选错
-        val bottom = presentation.firstOrNull {
-            it.isValid && it.displayId == 2 && (it.flags and Display.FLAG_PRIVATE) == 0
-        } ?: presentation.firstOrNull {
-            it.isValid && it.displayId != top.displayId && (it.flags and Display.FLAG_PRIVATE) == 0
-        } ?: valid.firstOrNull { it.displayId != top.displayId }
-            ?: return null
-        return Displays(top, bottom)
+        return presentation.firstOrNull {
+            it.displayId != top.displayId &&
+                usable.any { valid -> valid.displayId == it.displayId } &&
+                area(it) <= area(top)
+        }
     }
 
     fun bottomDisplay(context: Context): Display? = findDisplays(context)?.bottom
@@ -80,22 +143,121 @@ object DualScreenHelper {
         }
     }
 
+    private fun isUsable(display: Display): Boolean {
+        if (!display.isValid) return false
+        if ((display.flags and Display.FLAG_PRIVATE) != 0) return false
+        return display.state != Display.STATE_OFF
+    }
+
+    private fun isThorBottom(display: Display): Boolean {
+        val mode = display.mode
+        val max = maxOf(mode.physicalWidth, mode.physicalHeight)
+        val min = minOf(mode.physicalWidth, mode.physicalHeight)
+        return max == 1240 && min == 1080
+    }
+
+    fun thorScreenMode(context: Context): Int {
+        if (deviceKind() != DeviceKind.THOR) return 0
+        return runCatching {
+            Settings.System.getInt(context.contentResolver, THOR_SCREEN_MODE_KEY, 0)
+        }.getOrDefault(0)
+    }
+
     private fun area(display: Display): Long {
         val mode = display.mode
         return mode.physicalWidth.toLong() * mode.physicalHeight
     }
 
     /**
+     * 用目标 Display 自己的 DisplayContext 取尺寸/密度，避免在 Activity 位于下屏时
+     * 误把 Activity 所在屏的 metrics 当成上屏的 metrics。
+     */
+    fun displayMetrics(context: Context, display: Display): DisplayMetrics {
+        return context.createDisplayContext(display).resources.displayMetrics
+    }
+
+    fun displaySize(context: Context, display: Display): Pair<Int, Int> {
+        val metrics = displayMetrics(context, display)
+        return metrics.widthPixels to metrics.heightPixels
+    }
+
+    /**
+     * 监听显示增删、方向/状态变化，以及 Thor 的双屏模式开关。
+     * 回调均在主线程；调用方可以自行防抖。
+     */
+    class Monitor(
+        context: Context,
+        private val onChanged: () -> Unit
+    ) : DisplayManager.DisplayListener {
+        private val appContext = context.applicationContext
+        private val handler = Handler(Looper.getMainLooper())
+        private val displayManager =
+            appContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        private var started = false
+        private var modeObserver: ContentObserver? = null
+
+        fun start() {
+            if (started) return
+            started = true
+            displayManager?.registerDisplayListener(this, handler)
+            if (deviceKind() == DeviceKind.THOR) {
+                val observer = object : ContentObserver(handler) {
+                    override fun onChange(selfChange: Boolean) {
+                        onChanged()
+                    }
+                }
+                modeObserver = observer
+                runCatching {
+                    appContext.contentResolver.registerContentObserver(
+                        Settings.System.getUriFor(THOR_SCREEN_MODE_KEY),
+                        false,
+                        observer
+                    )
+                }
+            }
+        }
+
+        fun stop() {
+            if (!started) return
+            started = false
+            displayManager?.unregisterDisplayListener(this)
+            modeObserver?.let { observer ->
+                runCatching {
+                    appContext.contentResolver.unregisterContentObserver(observer)
+                }
+            }
+            modeObserver = null
+        }
+
+        override fun onDisplayAdded(displayId: Int) {
+            onChanged()
+        }
+
+        override fun onDisplayRemoved(displayId: Int) {
+            onChanged()
+        }
+
+        override fun onDisplayChanged(displayId: Int) {
+            onChanged()
+        }
+    }
+
+    /**
      * 在双屏设备上把新的主界面（上屏）启动到上屏。单屏设备什么都不做。
      */
-    fun startDualHome(context: Context) {
-        val displays = findDisplays(context) ?: return
-        val intent = Intent(context, DualHomeActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun startDualHome(context: Context): Boolean {
+        val displays = findDisplays(context) ?: return false
+        return try {
+            val intent = Intent(context, DualHomeActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val options = ActivityOptions.makeBasic().apply {
+                setLaunchDisplayId(displays.top.displayId)
+            }
+            context.startActivity(intent, options.toBundle())
+            true
+        } catch (e: Exception) {
+            false
         }
-        val options = ActivityOptions.makeBasic().apply {
-            setLaunchDisplayId(displays.top.displayId)
-        }
-        context.startActivity(intent, options.toBundle())
     }
 }

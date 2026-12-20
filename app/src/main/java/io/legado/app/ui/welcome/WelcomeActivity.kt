@@ -124,14 +124,19 @@ open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>() {
     }
 
     private fun startMainActivity() {
-        if (DualScreenHelper.findDisplays(this) != null) {
+        if (DualScreenHelper.findDisplays(this) != null &&
+            DualScreenHelper.startDualHome(this)
+        ) {
             // 双屏掌机：上屏详情 + 下屏书架（由 DualHomeActivity 负责）
             // “打开上次阅读”也交给 DualHome，在隐私协议确认后才执行
-            DualScreenHelper.startDualHome(this)
             finish()
             return
         }
-        startActivity<MainActivity>()
+        val mainIntent = Intent(this, MainActivity::class.java)
+        if (DualScreenHelper.isKnownDualDevice()) {
+            mainIntent.putExtra(DualScreenHelper.EXTRA_WAIT_FOR_DUAL, true)
+        }
+        startActivity(mainIntent)
         if (getPrefBoolean(PreferKey.defaultToRead) && appDb.bookDao.lastReadBook != null) {
             startActivity<ReadBookActivity>()
         }

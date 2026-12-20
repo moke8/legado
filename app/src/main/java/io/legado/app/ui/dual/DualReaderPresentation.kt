@@ -551,6 +551,7 @@ class DualReaderPresentation(
         btnVideoFwd.setOnClickListener { callback.onVideoSeekBy(10_000L) }
         btnVideoRatio.setOnClickListener { callback.onVideoRatioToggle(!videoFill) }
         btnVideoSpeed.setOnClickListener { callback.onVideoSpeedCycle() }
+        applyVideoLayoutSizes()
         sbVideoProgress.progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
         sbVideoProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -568,6 +569,31 @@ class DualReaderPresentation(
                 callback.onVideoSeekTo(seekBar?.progress?.toLong() ?: 0L)
             }
         })
+    }
+
+    /**
+     * 下屏尺寸不能写死为某一台掌机的像素；封面和播放键按当前 Display 的
+     * 逻辑尺寸等比缩放，RP Duo 与 Thor 都能保持协调比例。
+     */
+    private fun applyVideoLayoutSizes() {
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density.coerceAtLeast(0.01f)
+        val coverHeight = (metrics.heightPixels * 0.40f)
+            .toInt()
+            .coerceIn((120f * density).toInt(), (260f * density).toInt())
+        val coverWidth = coverHeight * 3 / 4
+        val coverParams =
+            videoBinding.ivVideoCover.layoutParams as? LinearLayout.LayoutParams
+        if (coverParams != null) {
+            coverParams.width = coverWidth
+            coverParams.height = coverHeight
+            videoBinding.ivVideoCover.layoutParams = coverParams
+        }
+        val playSize = (metrics.widthPixels * 0.105f)
+            .toInt()
+            .coerceIn((40f * density).toInt(), (64f * density).toInt())
+        videoBinding.btnVideoPlay.layoutParams =
+            FrameLayout.LayoutParams(playSize, playSize, android.view.Gravity.CENTER)
     }
 
     private fun setupStyle() = styleConfigBinding.run {
@@ -954,7 +980,10 @@ class DualReaderPresentation(
     fun setVideoMode(enabled: Boolean) {
         if (videoMode == enabled) {
             updateVideoModeChrome()
-            if (enabled) updateVideoPage()
+            if (enabled) {
+                applyVideoLayoutSizes()
+                updateVideoPage()
+            }
             return
         }
         videoMode = enabled
@@ -970,6 +999,7 @@ class DualReaderPresentation(
         }
         updateVideoModeChrome()
         updateVideoPage()
+        if (enabled) applyVideoLayoutSizes()
     }
 
     private fun updateVideoModeChrome() {
@@ -1788,6 +1818,7 @@ class DualReaderPresentation(
                 }
 
                 KeyEvent.KEYCODE_BUTTON_A,
+                KeyEvent.KEYCODE_BUTTON_X,
                 KeyEvent.KEYCODE_ENTER,
                 KeyEvent.KEYCODE_DPAD_CENTER,
                 KeyEvent.KEYCODE_NUMPAD_ENTER -> {

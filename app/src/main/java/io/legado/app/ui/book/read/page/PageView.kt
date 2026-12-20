@@ -163,13 +163,13 @@ class PageView(context: Context) : FrameLayout(context) {
         tvFooterMiddle.tag = null
         tvFooterRight.tag = null
         // 双屏下上屏保持沉浸，系统时间/电量等信息由状态栏和页眉都不再显示。
-        llHeader.isGone = DualScreenHelper.isSupportedDevice() || (when (ReadTipConfig.headerMode) {
+        llHeader.isGone = DualScreenHelper.isSupportedDevice(context) || (when (ReadTipConfig.headerMode) {
             1 -> false
             2 -> true
             else -> !ReadBookConfig.hideStatusBar
         })
         // 双屏阅读时下屏已显示书名和进度，上屏不再重复显示页脚。
-        llFooter.isGone = DualScreenHelper.isSupportedDevice() || (when (ReadTipConfig.footerMode) {
+        llFooter.isGone = DualScreenHelper.isSupportedDevice(context) || (when (ReadTipConfig.footerMode) {
             1 -> true
             else -> false
         })
