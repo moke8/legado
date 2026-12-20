@@ -95,8 +95,8 @@ button{font:inherit}
 .top-right{margin-left:auto;display:flex;align-items:center;gap:7px}
 .top-meta{font-size:clamp(9px,1.15vw,11px);color:rgba(255,255,255,.76);white-space:nowrap}
 .top-settings{
-  border:1px solid rgba(255,255,255,.28);background:rgba(8,16,25,.42);color:#fff;
-  border-radius:999px;padding:5px 11px;font-size:clamp(10px,1.25vw,12px);cursor:pointer;
+  border:1px solid rgba(255,255,255,.26);background:rgba(8,16,25,.42);color:#fff;
+  border-radius:999px;padding:4px 9px;font-size:clamp(9px,1.1vw,11px);cursor:pointer;
 }
 .top-settings:hover{background:rgba(8,16,25,.68)}
 .now-row{display:flex;align-items:flex-start;gap:clamp(10px,1.7vw,17px);min-height:0;flex:0 0 auto}
@@ -120,14 +120,14 @@ button{font:inherit}
 input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;background:transparent}
 .time-row{display:flex;justify-content:space-between;font-size:clamp(10px,1.25vw,12px);color:rgba(255,255,255,.76);margin-top:-1px;font-variant-numeric:tabular-nums}
 .transport{display:flex;align-items:center;justify-content:center;gap:clamp(9px,3.8vw,28px);flex:0 0 auto}
-.transport button{border:0;background:transparent;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:clamp(8px,1vw,10px);padding:1px 4px;opacity:.92}
+.transport button{border:0;background:transparent;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:clamp(8px,.95vw,9.5px);padding:1px 4px;opacity:.9}
 .transport .icon{display:flex;align-items:center;justify-content:center}
-.transport .icon svg{width:clamp(18px,2.35vw,23px);height:clamp(18px,2.35vw,23px)}
+.transport .icon svg{width:clamp(16px,2vw,20px);height:clamp(16px,2vw,20px)}
 .transport .play .icon{
-  width:clamp(40px,5.4vw,48px);height:clamp(40px,5.4vw,48px);border-radius:50%;
-  background:#f5f6fb;color:#151924;box-shadow:0 8px 22px rgba(0,0,0,.35);
+  width:clamp(36px,4.6vw,42px);height:clamp(36px,4.6vw,42px);border-radius:50%;
+  background:#f5f6fb;color:#151924;box-shadow:0 8px 20px rgba(0,0,0,.35);
 }
-.transport .play .icon svg{width:clamp(17px,2.15vw,21px);height:clamp(17px,2.15vw,21px)}
+.transport .play .icon svg{width:clamp(15px,1.85vw,18px);height:clamp(15px,1.85vw,18px)}
 .action-row{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(6px,1.1vw,11px);flex:0 0 auto}
 .action{
   border:1px solid rgba(255,255,255,.15);background:rgba(10,16,26,.48);color:#fff;
@@ -217,7 +217,8 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
             </button>
             <div class="top-right">
               <div class="top-meta" id="topMeta">第 03 集 / 共 22 集</div>
-              <button class="top-settings" id="topSettings" type="button">设置</button>
+              <button class="top-settings top-auto" id="topAuto" type="button">连播 开</button>
+              <button class="top-settings" id="topEpisodes" type="button">选集</button>
             </div>
           </header>
 
@@ -229,7 +230,6 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
               <div class="ep-line"><span class="pill">第 03 集</span><span id="episodeTitle">城壁</span></div>
               <div class="play-state" id="playState">正在播放</div>
             </div>
-            <button class="episode-entry" id="openEpisodes" type="button">选集 ›</button>
           </section>
 
           <section class="timeline">
@@ -260,9 +260,9 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
             </button>
           </section>
 
-          <section class="action-row" aria-label="更多功能">
-            <button class="action" id="actionEpisodes" type="button"><b>选集</b><small>22 集</small></button>
-            <button class="action on" id="actionAuto" type="button"><b>自动连播</b><small>开启</small></button>
+          <section class="action-row" aria-label="播放设置">
+            <button class="action" id="actionRatio" type="button"><b>画面比例</b><small id="ratioText">原始</small></button>
+            <button class="action" id="actionSpeed" type="button"><b>固定倍速</b><small id="speedText">1.0×</small></button>
           </section>
 
           <footer class="ctrl-foot">A 播放/暂停 · LB 回退 10s · RB 前进 10s · 长按上屏 2×</footer>
@@ -276,31 +276,6 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
           <div class="episode-grid" id="episodeGrid"></div>
         </div>
 
-        <div class="episode-sheet settings-sheet" id="settingsSheet">
-          <div class="sheet-head">
-            <h3>播放设置</h3><span>视频</span>
-            <button class="sheet-close" id="closeSettings" type="button">关闭</button>
-          </div>
-          <div class="settings-body">
-            <div class="setting-group">
-              <label>画面比例</label>
-              <div class="segmented" id="ratioOptions">
-                <button type="button" data-ratio="original" class="on">原始</button>
-                <button type="button" data-ratio="fill">铺满</button>
-              </div>
-            </div>
-            <div class="setting-group">
-              <label>固定倍速</label>
-              <div class="segmented" id="speedOptions">
-                <button type="button" data-speed="0.75">0.75×</button>
-                <button type="button" data-speed="1" class="on">1.0×</button>
-                <button type="button" data-speed="1.25">1.25×</button>
-                <button type="button" data-speed="1.5">1.5×</button>
-                <button type="button" data-speed="2">2.0×</button>
-              </div>
-            </div>
-            <div class="setting-tip">入口在下屏控制器右上角的“设置”。长按上屏视频画面可临时 2× 倍速，松开后恢复这里的固定倍速。上屏单击不再切换播放/暂停，所有控制统一放在下屏。</div>
-          </div>
         </div>
       </div>
     </div>
@@ -310,7 +285,7 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
     <div class="note"><b>保留上下文</b>下屏始终显示封面、书名、当前集数和标题；不是纯黑播放器遥控器。</div>
     <div class="note"><b>视频专属模式</b>进入视频章节后，下屏只保留视频控制器；音乐监听页、音乐卡片和“双屏阅读”入口都不显示。</div>
     <div class="note"><b>按键与长按</b>LB 回退 10 秒，RB 前进 10 秒；长按上屏视频画面临时 2× 倍速，松开恢复固定倍速。</div>
-    <div class="note"><b>二级设置</b>点击下屏右上角“设置”，选择画面比例（原始/铺满）和固定倍速；主控制器只保留选集和自动连播，避免按钮过多。</div>
+    <div class="note"><b>控制器布局</b>“选集/连播”放在下屏右上角；画面比例放底部左侧，固定倍速放底部右侧，不再需要二级设置页。</div>
   </div>
 </main>
 
@@ -350,6 +325,7 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
     $('episodeTitle').textContent = titles[(ep-1) % titles.length];
     $('topMeta').textContent = '第 ' + String(ep).padStart(2,'0') + ' 集 / 共 ' + totalEpisodes + ' 集';
     document.querySelector('.video-caption').firstChild.textContent = '第 ' + String(ep).padStart(2,'0') + ' 集 · ' + titles[(ep-1) % titles.length];
+    $('topAuto').textContent = autoNext ? '连播 开' : '连播 关';
     document.querySelectorAll('#episodeGrid button').forEach(b => {
       b.classList.toggle('current', Number(b.dataset.ep) === ep);
       b.classList.toggle('done', Number(b.dataset.ep) < ep);
@@ -370,15 +346,10 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
     b.onclick = () => { setEpisode(i); closeSheet(); };
     $('episodeGrid').appendChild(b);
   }
-  function openSheet(){ $('episodeSheet').classList.add('open'); $('settingsSheet').classList.remove('open'); }
+  function openSheet(){ $('episodeSheet').classList.add('open'); }
   function closeSheet(){ $('episodeSheet').classList.remove('open'); }
-  function openSettings(){ $('settingsSheet').classList.add('open'); $('episodeSheet').classList.remove('open'); }
-  function closeSettings(){ $('settingsSheet').classList.remove('open'); }
-  $('openEpisodes').onclick = openSheet;
-  $('actionEpisodes').onclick = openSheet;
+  $('topEpisodes').onclick = openSheet;
   $('closeEpisodes').onclick = closeSheet;
-  $('topSettings').onclick = openSettings;
-  $('closeSettings').onclick = closeSettings;
   $('btnBack').onclick = () => toast('B 返回');
   $('play').onclick = () => { playing = !playing; render(); };
   $('seek').oninput = e => { current = Number(e.target.value); render(); };
@@ -386,23 +357,18 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
   $('fwd').onclick = () => { current = Math.min(total, current + 10); render(); };
   $('prevEp').onclick = () => setEpisode(ep - 1);
   $('nextEp').onclick = () => setEpisode(ep + 1);
-  document.querySelectorAll('#ratioOptions button').forEach(btn => {
-    btn.onclick = () => {
-      fill = btn.dataset.ratio === 'fill';
-      document.querySelectorAll('#ratioOptions button').forEach(b => b.classList.toggle('on', b === btn));
-      $('videoView').classList.toggle('fill', fill);
-    };
-  });
-  document.querySelectorAll('#speedOptions button').forEach(btn => {
-    btn.onclick = () => {
-      speedIndex = speeds.indexOf(Number(btn.dataset.speed));
-      document.querySelectorAll('#speedOptions button').forEach(b => b.classList.toggle('on', b === btn));
-    };
-  });
-  $('actionAuto').onclick = () => {
+  $('actionRatio').onclick = () => {
+    fill = !fill;
+    $('ratioText').textContent = fill ? '铺满' : '原始';
+    $('videoView').classList.toggle('fill', fill);
+  };
+  $('actionSpeed').onclick = () => {
+    speedIndex = (speedIndex + 1) % speeds.length;
+    $('speedText').textContent = speeds[speedIndex].toFixed(2).replace(/0$/, '') + '×';
+  };
+  $('topAuto').onclick = () => {
     autoNext = !autoNext;
-    $('actionAuto').classList.toggle('on', autoNext);
-    $('actionAuto').querySelector('small').textContent = autoNext ? '开启' : '关闭';
+    render();
   };
   let last = performance.now();
   function tick(now){
