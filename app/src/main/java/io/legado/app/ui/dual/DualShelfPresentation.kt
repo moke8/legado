@@ -32,6 +32,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -152,6 +153,9 @@ object DualShelfNavigationMemory {
     var pending: DualShelfNavigationState? = null
 }
 
+
+private const val MENU_WEB_COPY_LINK = 1
+private const val MENU_WEB_OPEN_BROWSER = 2
 
 class DualShelfPresentation(
     private val host: DualShelfHost,
@@ -982,6 +986,8 @@ class DualShelfPresentation(
 
     private fun setupWebPage() = webBinding.run {
         btnWebBack.setOnClickListener { goBack() }
+        btnWebRefresh.setOnClickListener { refreshDualWebPage() }
+        btnWebMore.setOnClickListener { showDualWebMoreMenu(it) }
         wvDualWeb.settings.javaScriptEnabled = true
         wvDualWeb.settings.domStorageEnabled = true
         wvDualWeb.webViewClient = object : WebViewClient() {
@@ -999,6 +1005,55 @@ class DualShelfPresentation(
                 return handleDualWebUrl(uri)
             }
         }
+    }
+
+    private fun refreshDualWebPage() {
+        val webView = webBinding.wvDualWeb
+        if (webView.url.isNullOrBlank()) {
+            renderRssRead()
+        } else {
+            webView.reload()
+        }
+    }
+
+    private fun showDualWebMoreMenu(anchor: View) {
+        PopupMenu(context, anchor).apply {
+            menu.add(0, MENU_WEB_COPY_LINK, 0, R.string.copy_url)
+            menu.add(0, MENU_WEB_OPEN_BROWSER, 1, R.string.open_in_browser)
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    MENU_WEB_COPY_LINK -> {
+                        val url = currentDualWebUrl()
+                        if (url.isNullOrBlank()) {
+                            context.toastOnUi(R.string.null_url)
+                        } else {
+                            context.sendToClip(url)
+                        }
+                    }
+
+                    MENU_WEB_OPEN_BROWSER -> {
+                        val url = currentDualWebUrl()
+                        if (url.isNullOrBlank()) {
+                            context.toastOnUi(R.string.null_url)
+                        } else {
+                            context.openUrl(url)
+                        }
+                    }
+                }
+                true
+            }
+        }.show()
+    }
+
+    private fun currentDualWebUrl(): String? {
+        val webUrl = webBinding.wvDualWeb.url?.takeIf { it.isNotBlank() }
+        if (!webUrl.isNullOrBlank() &&
+            (webUrl.startsWith("http://", ignoreCase = true) ||
+                webUrl.startsWith("https://", ignoreCase = true))
+        ) {
+            return webUrl
+        }
+        return currentRssArticle?.link?.takeIf { it.isNotBlank() } ?: webUrl
     }
 
     private fun handleDualWebUrl(url: Uri): Boolean {
