@@ -119,7 +119,7 @@ button{font:inherit}
 .timeline{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:44px;padding-top:1%}
 input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;background:transparent}
 .time-row{display:flex;justify-content:space-between;font-size:clamp(10px,1.25vw,12px);color:rgba(255,255,255,.76);margin-top:-1px;font-variant-numeric:tabular-nums}
-.transport{display:flex;align-items:center;justify-content:center;gap:clamp(9px,3.8vw,28px);flex:0 0 auto}
+.transport{display:flex;align-items:center;justify-content:center;gap:clamp(6px,2.5vw,18px);flex:0 0 auto}
 .transport button{border:0;background:transparent;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:clamp(8px,.95vw,9.5px);padding:1px 4px;opacity:.9}
 .transport .icon{display:flex;align-items:center;justify-content:center}
 .transport .icon svg{width:clamp(16px,2vw,20px);height:clamp(16px,2vw,20px)}
@@ -128,6 +128,10 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
   background:#f5f6fb;color:#151924;box-shadow:0 8px 20px rgba(0,0,0,.35);
 }
 .transport .play .icon svg{width:clamp(15px,1.85vw,18px);height:clamp(15px,1.85vw,18px)}
+.transport .mini{opacity:.78}
+.transport .mini .icon{width:clamp(24px,3vw,28px);height:clamp(24px,3vw,28px);border-radius:50%;background:rgba(10,16,26,.5);border:1px solid rgba(255,255,255,.14)}
+.transport .mini .icon svg{width:clamp(13px,1.6vw,15px);height:clamp(13px,1.6vw,15px)}
+.transport .mini span:last-child{font-size:clamp(7px,.8vw,9px);color:rgba(255,255,255,.68)}
 .action-row{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(6px,1.1vw,11px);flex:0 0 auto}
 .action{
   border:1px solid rgba(255,255,255,.15);background:rgba(10,16,26,.48);color:#fff;
@@ -238,6 +242,10 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
           </section>
 
           <section class="transport" aria-label="播放控制">
+            <button class="mini" id="actionRatio" type="button" title="画面比例">
+              <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="6" width="14" height="12" rx="2"/><path d="M8.5 10h7M8.5 14h4"/></svg></span>
+              <span id="ratioText">原始</span>
+            </button>
             <button id="prevEp" type="button">
               <span class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zm4 7 9-6v12z"/></svg></span>
               <span>上一集</span>
@@ -258,11 +266,10 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
               <span class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM5 5l9 6-9 6z"/></svg></span>
               <span>下一集</span>
             </button>
-          </section>
-
-          <section class="action-row" aria-label="播放设置">
-            <button class="action" id="actionRatio" type="button"><b>画面比例</b><small id="ratioText">原始</small></button>
-            <button class="action" id="actionSpeed" type="button"><b>固定倍速</b><small id="speedText">1.0×</small></button>
+            <button class="mini" id="actionSpeed" type="button" title="固定倍速">
+              <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17a7 7 0 1 1 14 0"/><path d="M12 14l4-4"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/></svg></span>
+              <span id="speedText">1.0×</span>
+            </button>
           </section>
 
           <footer class="ctrl-foot">A 播放/暂停 · LB 回退 10s · RB 前进 10s · 长按上屏 2×</footer>
@@ -285,7 +292,7 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
     <div class="note"><b>保留上下文</b>下屏始终显示封面、书名、当前集数和标题；不是纯黑播放器遥控器。</div>
     <div class="note"><b>视频专属模式</b>进入视频章节后，下屏只保留视频控制器；音乐监听页、音乐卡片和“双屏阅读”入口都不显示。</div>
     <div class="note"><b>按键与长按</b>LB 回退 10 秒，RB 前进 10 秒；长按上屏视频画面临时 2× 倍速，松开恢复固定倍速。</div>
-    <div class="note"><b>控制器布局</b>“选集/连播”放在下屏右上角；画面比例放底部左侧，固定倍速放底部右侧，不再需要二级设置页。</div>
+    <div class="note"><b>控制器布局</b>“选集/连播”放在下屏右上角；画面比例、固定倍速做成两个小图标，分别放在“上一集”和“下一集”的外侧，不再需要二级设置页。</div>
   </div>
 </main>
 
