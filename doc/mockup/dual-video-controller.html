@@ -88,7 +88,7 @@ button{font:inherit}
   filter:blur(22px) saturate(1.25);transform:scale(1.08);
 }
 .ctrl-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,9,15,.72) 0%,rgba(5,9,15,.4) 30%,rgba(5,9,15,.68) 100%)}
-.ctrl-main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;padding:2.6% 4% 1.8%;gap:1.4%;overflow:hidden}
+.ctrl-main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;padding:2.2% 3.5% 1.5%;gap:1%;overflow:hidden}
 .ctrl-top{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .top-back{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:#fff;padding:0;font-weight:700;font-size:clamp(12px,1.65vw,16px);cursor:pointer}
 .top-back svg{width:18px;height:18px}
@@ -99,39 +99,40 @@ button{font:inherit}
   border-radius:999px;padding:4px 9px;font-size:clamp(9px,1.1vw,11px);cursor:pointer;
 }
 .top-settings:hover{background:rgba(8,16,25,.68)}
-.now-row{display:flex;align-items:flex-start;gap:clamp(10px,1.7vw,17px);min-height:0;flex:0 0 auto}
+.now-row{display:flex;align-items:center;gap:clamp(12px,2vw,20px);min-height:0;flex:1 1 auto}
 .cover{
-  width:clamp(72px,14vw,128px);aspect-ratio:3/4;flex:0 0 auto;border-radius:8px;
+  width:clamp(110px,40%,300px);aspect-ratio:3/4;flex:0 0 auto;border-radius:10px;
   background:linear-gradient(155deg,#607fa0 0%,#d4dfe8 36%,#6d8067 73%,#273b2e 100%);
   box-shadow:0 10px 24px rgba(0,0,0,.48),inset 0 0 0 1px rgba(255,255,255,.16);
-  padding:clamp(8px,1.25vw,12px);display:flex;flex-direction:column;justify-content:space-between;
-  font-size:clamp(11px,1.85vw,19px);line-height:1.25;font-weight:800;text-shadow:0 1px 5px rgba(0,0,0,.5);
+  padding:clamp(10px,1.6vw,18px);display:flex;flex-direction:column;justify-content:space-between;
+  font-size:clamp(14px,2.6vw,30px);line-height:1.22;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.55);
+  box-shadow:0 20px 44px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.16);
 }
-.cover small{font-size:clamp(8px,1vw,10px);font-weight:600;opacity:.75;line-height:1.35}
+.cover small{font-size:clamp(9px,1.2vw,13px);font-weight:600;opacity:.75;line-height:1.35}
 .now-info{min-width:0;flex:1;padding-top:1px}
-.now-info h2{margin:0;font-size:clamp(19px,3.15vw,33px);line-height:1.22;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now-info h2{margin:0;font-size:clamp(20px,3.4vw,36px);line-height:1.2;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now-meta{font-size:clamp(10px,1.3vw,13px);color:rgba(255,255,255,.7);margin-top:5px}
 .ep-line{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:clamp(10px,1.35vw,14px);font-weight:600}
 .ep-line .pill{padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.16);font-size:clamp(9px,1.15vw,11px);font-weight:500;color:#fff}
 .play-state{margin-top:7px;font-size:clamp(9px,1.15vw,11px);color:#aebcff;display:flex;align-items:center;gap:5px}
 .play-state::before{content:"";width:6px;height:6px;border-radius:50%;background:#a877ff;box-shadow:0 0 8px #a877ff}
 .episode-entry{margin-left:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,.28);background:rgba(8,16,25,.4);color:#fff;border-radius:999px;padding:5px 9px;font-size:clamp(9px,1.15vw,11px);cursor:pointer}
-.timeline{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:44px;padding-top:1%}
-input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;background:transparent}
+.timeline{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;min-height:28px;padding-top:0}
+input[type=range]{width:100%;height:12px;accent-color:#8a88ff;cursor:pointer;background:transparent}
 .time-row{display:flex;justify-content:space-between;font-size:clamp(10px,1.25vw,12px);color:rgba(255,255,255,.76);margin-top:-1px;font-variant-numeric:tabular-nums}
-.transport{display:flex;align-items:center;justify-content:center;gap:clamp(6px,2.5vw,18px);flex:0 0 auto}
+.transport{display:flex;align-items:center;justify-content:center;gap:clamp(5px,2vw,14px);flex:0 0 auto;height:42px;overflow:visible;transform:scale(.86);transform-origin:center center}
 .transport button{border:0;background:transparent;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:clamp(8px,.95vw,9.5px);padding:1px 4px;opacity:.9}
 .transport .icon{display:flex;align-items:center;justify-content:center}
-.transport .icon svg{width:clamp(16px,2vw,20px);height:clamp(16px,2vw,20px)}
+.transport .icon svg{width:clamp(14px,1.75vw,18px);height:clamp(14px,1.75vw,18px)}
 .transport .play .icon{
-  width:clamp(36px,4.6vw,42px);height:clamp(36px,4.6vw,42px);border-radius:50%;
-  background:#f5f6fb;color:#151924;box-shadow:0 8px 20px rgba(0,0,0,.35);
+  width:clamp(32px,4vw,36px);height:clamp(32px,4vw,36px);border-radius:50%;
+  background:#f5f6fb;color:#151924;box-shadow:0 6px 16px rgba(0,0,0,.35);
 }
-.transport .play .icon svg{width:clamp(15px,1.85vw,18px);height:clamp(15px,1.85vw,18px)}
-.transport .mini{opacity:.78}
-.transport .mini .icon{width:clamp(24px,3vw,28px);height:clamp(24px,3vw,28px);border-radius:50%;background:rgba(10,16,26,.5);border:1px solid rgba(255,255,255,.14)}
-.transport .mini .icon svg{width:clamp(13px,1.6vw,15px);height:clamp(13px,1.6vw,15px)}
-.transport .mini span:last-child{font-size:clamp(7px,.8vw,9px);color:rgba(255,255,255,.68)}
+.transport .play .icon svg{width:clamp(13px,1.6vw,16px);height:clamp(13px,1.6vw,16px)}
+.transport .mini{opacity:.78;transform:scale(.78);transform-origin:center center}
+.transport .mini .icon{width:clamp(22px,2.7vw,26px);height:clamp(22px,2.7vw,26px);border-radius:50%;background:rgba(10,16,26,.5);border:1px solid rgba(255,255,255,.14)}
+.transport .mini .icon svg{width:clamp(11px,1.4vw,13px);height:clamp(11px,1.4vw,13px)}
+.transport .mini span:last-child{font-size:10px;color:rgba(255,255,255,.68);display:inline-block;transform:scale(.68);transform-origin:center top;line-height:1}
 .action-row{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(6px,1.1vw,11px);flex:0 0 auto}
 .action{
   border:1px solid rgba(255,255,255,.15);background:rgba(10,16,26,.48);color:#fff;
@@ -184,6 +185,10 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
   body{padding:14px 9px 28px}
   .device{padding:8px;border-radius:20px}
   .notes{grid-template-columns:1fr}
+  .cover{width:clamp(78px,38%,140px)}
+  .timeline{min-height:20px}
+  .transport{height:34px;transform:scale(.72)}
+  .now-info h2{font-size:clamp(15px,4vw,22px)}
 }
 </style>
 </head>
@@ -272,7 +277,6 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
             </button>
           </section>
 
-          <footer class="ctrl-foot">A 播放/暂停 · LB 回退 10s · RB 前进 10s · 长按上屏 2×</footer>
         </div>
 
         <div class="episode-sheet" id="episodeSheet">
@@ -292,7 +296,7 @@ input[type=range]{width:100%;height:18px;accent-color:#8a88ff;cursor:pointer;bac
     <div class="note"><b>保留上下文</b>下屏始终显示封面、书名、当前集数和标题；不是纯黑播放器遥控器。</div>
     <div class="note"><b>视频专属模式</b>进入视频章节后，下屏只保留视频控制器；音乐监听页、音乐卡片和“双屏阅读”入口都不显示。</div>
     <div class="note"><b>按键与长按</b>LB 回退 10 秒，RB 前进 10 秒；长按上屏视频画面临时 2× 倍速，松开恢复固定倍速。</div>
-    <div class="note"><b>控制器布局</b>“选集/连播”放在下屏右上角；画面比例、固定倍速做成两个小图标，分别放在“上一集”和“下一集”的外侧，不再需要二级设置页。</div>
+    <div class="note"><b>控制器布局</b>“选集/连播”放在下屏右上角；画面比例、固定倍速做成两个小图标，分别放在“上一集”和“下一集”的外侧，不再需要二级设置页。下方控制区整体按比例缩小，海报/标题占据主要空间。</div>
   </div>
 </main>
 
