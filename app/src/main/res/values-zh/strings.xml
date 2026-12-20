@@ -1308,6 +1308,13 @@
     <string name="dual_preview_text">夜色像一张缓缓收拢的网，把远处的灯火与近处的雨声一并罩住。他站在窗前，看着玻璃上蜿蜒的水痕，忽然意识到，有些答案并不藏在路的尽头，而藏在每一次回头里。</string>
     <string name="multi_select">多选</string>
     <string name="dual_search_hint">搜索书名、作者…</string>
+    <string name="dual_search_status_searching">%1$d本 搜索中</string>
+    <string name="dual_search_status_finished">%1$d本 搜索完成</string>
+    <string name="dual_search_input_hint">输入书名或作者</string>
+    <string name="dual_search_no_results">没有搜索结果</string>
+    <string name="dual_search_loading">正在搜索…</string>
+    <string name="change_source_loading_count">已加载 %1$d 个源 · 搜索中 %2$d/%3$d</string>
+    <string name="change_source_loaded_count">已加载 %1$d 个源</string>
     <string name="dual_join_group">加入分组</string>
     <string name="dual_remove_from_shelf">移除</string>
     <string name="dual_settings_title">设置</string>

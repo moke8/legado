@@ -142,6 +142,24 @@
             android:textColorHint="@color/tv_text_summary"
             android:textSize="13sp" />
 
+        <TextView
+            android:id="@+id/btnSearchSubmit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_dual_chip"
+            android:clickable="true"
+            android:focusable="true"
+            android:includeFontPadding="false"
+            android:paddingStart="12dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="6dp"
+            android:text="@string/search"
+            android:textColor="@color/primaryText"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
         <ImageView
             android:id="@+id/btnSearchClose"
             android:layout_width="36dp"

@@ -28,8 +28,11 @@ import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
+import io.legado.app.constant.BookType
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
+import io.legado.app.data.entities.BookChapter
+import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.RssSource
@@ -38,7 +41,10 @@ import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.ActivityDualHomeBinding
 import io.legado.app.databinding.ViewDualTopContextBinding
 import io.legado.app.help.AppWebDav
+import io.legado.app.help.book.addType
 import io.legado.app.help.book.isAudio
+import io.legado.app.help.book.isNotShelf
+import io.legado.app.help.book.removeType
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.simulatedTotalChapterNum
 import io.legado.app.help.config.AppConfig
@@ -49,6 +55,7 @@ import io.legado.app.model.BookCover
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.read.config.PaddingConfigDialog
 import io.legado.app.ui.book.read.config.TipConfigDialog
+import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.ui.login.SourceLoginActivity
@@ -78,7 +85,9 @@ import kotlin.math.roundToInt
  * 双屏主页（上屏）：书架/阅读时展示当前书籍详情，管理时展示阅读总览或模块概览，
  * 设置时展示阅读界面实时预览。下屏由 [DualShelfPresentation] 承接全部交互。
  */
-class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDialog.CallBack {
+class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
+    FontSelectDialog.CallBack,
+    ChangeBookSourceDialog.CallBack {
 
     override val binding by viewBinding(ActivityDualHomeBinding::inflate)
     private val mainViewModel by viewModels<MainViewModel>()
@@ -136,6 +145,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     private val displayRefreshRunnable = Runnable { refreshDisplays() }
     private var editDraftName = ""
     private var editDraftAuthor = ""
+    private var changeSourceTarget: Book? = null
 
     private val importPicker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -171,6 +181,9 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
         }
         binding.btnInfo.setOnClickListener {
             shelf?.openBookEditFromHost()
+        }
+        binding.tvChangeSource.setOnClickListener {
+            selectedBook()?.let(::showChangeSourceDialog)
         }
         topBinding = ViewDualTopContextBinding.inflate(layoutInflater, binding.flContext, false)
         binding.flContext.addView(topBinding!!.root)
@@ -339,6 +352,52 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    fun onShelfChangeSource(book: Book) {
+        showChangeSourceDialog(book)
+    }
+
+    private fun showChangeSourceDialog(book: Book) {
+        if (book.isLocal) return
+        changeSourceTarget = book
+        showDialogFragment(ChangeBookSourceDialog(book.name, book.author))
+    }
+
+    override val oldBook: Book?
+        get() = changeSourceTarget ?: selectedBook()
+
+    override fun changeTo(source: BookSource, book: Book, toc: List<BookChapter>) {
+        val old = changeSourceTarget ?: selectedBook() ?: return
+        changeSourceTarget = null
+        val oldUrl = old.bookUrl
+        val wasShelf = !old.isNotShelf
+        lifecycleScope.launch {
+            withContext(IO) {
+                if (toc.isNotEmpty()) {
+                    old.migrateTo(book, toc)
+                    appDb.bookChapterDao.insert(*toc.toTypedArray())
+                }
+                book.origin = source.bookSourceUrl
+                book.originName = source.bookSourceName
+                if (wasShelf) {
+                    book.removeType(BookType.updateError)
+                    book.removeType(BookType.notShelf)
+                } else {
+                    book.addType(BookType.notShelf)
+                }
+                old.delete()
+                appDb.bookDao.insert(book)
+            }
+            if (wasShelf) {
+                books = books.map { if (it.bookUrl == oldUrl) book else it }
+            }
+            selectedUrl = book.bookUrl
+            closeUpperSecondary()
+            shelf?.submitBooks(books, selectedUrl, groups)
+            render()
+            postEvent(EventBus.SOURCE_CHANGED, book.bookUrl)
+        }
     }
 
     private fun selectedBook(): Book? {
@@ -658,6 +717,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
             binding.clContent.visibility = View.GONE
             binding.llEmpty.visibility = View.VISIBLE
             binding.ivBackground.setImageDrawable(null)
+            binding.tvChangeSource.visibility = View.GONE
             binding.tvUpperHints.visibility = View.GONE
             return
         }
@@ -679,6 +739,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
         binding.btnContinue.visibility = View.GONE
         binding.btnInfo.visibility = View.GONE
         binding.tvHints.visibility = View.GONE
+        binding.tvChangeSource.visibility =
+            if (!editMode && !book.isLocal) View.VISIBLE else View.GONE
         binding.tvUpperHints.text = getString(R.string.dual_home_key_hints)
         binding.tvUpperHints.visibility = if (editMode) View.GONE else View.VISIBLE
         binding.tvTitle.text = if (editMode) editDraftName.ifBlank { book.name } else book.name
@@ -770,6 +832,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
         binding.btnContinue.visibility = View.GONE
         binding.btnInfo.visibility = View.GONE
         binding.tvHints.visibility = View.GONE
+        binding.tvChangeSource.visibility = View.GONE
         binding.tvUpperHints.text = getString(R.string.dual_explore_key_hints)
         binding.tvUpperHints.visibility = View.VISIBLE
         binding.ivCover.load(book.coverUrl, book.name, book.author, false, book.origin)
@@ -897,6 +960,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(), FontSelectDial
     }
 
     private fun showContextOverlay() {
+        binding.tvChangeSource.visibility = View.GONE
         binding.tvUpperHints.visibility = View.GONE
         binding.flContext.visibility = View.VISIBLE
         binding.clContent.visibility = View.GONE

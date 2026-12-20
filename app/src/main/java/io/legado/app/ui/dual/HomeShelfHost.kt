@@ -53,6 +53,8 @@ class HomeShelfHost(private val activity: DualHomeActivity) : DualShelfHost, Lif
 
     override fun onShelfOpenBookInfo(book: Book) = activity.onShelfOpenBookInfo(book)
 
+    override fun onShelfChangeSource(book: Book) = activity.onShelfChangeSource(book)
+
     override fun onShelfOpenRssArticle(source: RssSource, sortName: String, article: RssArticle) =
         activity.onShelfOpenRssArticle(source, sortName, article)
 

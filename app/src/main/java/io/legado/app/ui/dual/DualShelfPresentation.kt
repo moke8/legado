@@ -23,6 +23,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -72,6 +73,7 @@ import io.legado.app.databinding.ViewDualPageDiscoverBinding
 import io.legado.app.databinding.ViewDualPageListBinding
 import io.legado.app.databinding.ViewDualPageManageBinding
 import io.legado.app.databinding.ViewDualPageAboutBinding
+import io.legado.app.databinding.ViewDualPageSearchResultsBinding
 import io.legado.app.databinding.ViewDualPageShelfBinding
 import io.legado.app.databinding.ViewDualPageStaticBinding
 import io.legado.app.databinding.ViewDualPageTextInputBinding
@@ -99,9 +101,10 @@ import io.legado.app.model.ReadBook
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.remote.RemoteBook
 import io.legado.app.model.rss.Rss
+import io.legado.app.model.webBook.SearchModel
 import io.legado.app.model.webBook.WebBook
+import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.ui.association.OnLineImportActivity
-import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.dual.DualRowAdapter.DualRowItem
 import com.script.rhino.runScriptWithContext
 import io.legado.app.ui.dual.DualRowAdapter.Trail
@@ -166,7 +169,7 @@ class DualShelfPresentation(
     private enum class Page {
         SHELF, MANAGE, SETTINGS,
         GROUPS, SOURCES, IMPORT, REPLACE, BACKUP, TTS, STORAGE,
-        DISCOVER, EXPLORE_BOOKS, RSS, RSS_SORTS, RSS_ARTICLES, RSS_READ,
+        DISCOVER, EXPLORE_BOOKS, SEARCH_RESULTS, RSS, RSS_SORTS, RSS_ARTICLES, RSS_READ,
         RSS_SOURCES, RULE_SUB,
         READ_RECORDS, BOOKMARKS, DICT_RULES, TXT_RULES, THEME, OTHER, MORE,
         REMOTE_BOOKS, FILE_MANAGE,
@@ -225,6 +228,11 @@ class DualShelfPresentation(
             LayoutInflater.from(context), binding.pageHost, false
         ).attachPage()
     }
+    private val searchPageBinding by lazy {
+        ViewDualPageSearchResultsBinding.inflate(
+            LayoutInflater.from(context), binding.pageHost, false
+        ).attachPage()
+    }
     private val listPageBinding by lazy {
         ViewDualPageListBinding.inflate(
             LayoutInflater.from(context), binding.pageHost, false
@@ -275,6 +283,7 @@ class DualShelfPresentation(
     private var settingsSetupDone = false
     private var listSetupDone = false
     private var exploreSetupDone = false
+    private var searchSetupDone = false
     private var discoverSetupDone = false
     private var appearanceSetupDone = false
     private var staticSetupDone = false
@@ -307,6 +316,9 @@ class DualShelfPresentation(
 
     private val exploreAdapter = DualExploreAdapter(
         onClick = { index -> handleExploreGridClick(index) }
+    )
+    private val searchAdapter = DualExploreAdapter(
+        onClick = { index -> handleSearchResultClick(index) }
     )
 
     private val discoverAdapter = DualDiscoverAdapter(
@@ -392,6 +404,16 @@ class DualShelfPresentation(
     private var exploreUrl: String? = null
     private var exploreKindTitle: String = ""
     private var exploreBooks: List<SearchBook> = emptyList()
+    private var searchKeyword = ""
+    private var searchSourceScope: BookSourcePart? = null
+    private var searchResults: List<SearchBook> = emptyList()
+    private var searchSelectedIndex = 0
+    private var searchLoading = false
+    private var searchFinished = false
+    private var searchHasMore = false
+    private var searchPreviewKey: String? = null
+    private var searchGeneration = 0
+    private var searchModel: SearchModel? = null
     private var exploreSelectedIndex = 0
     private var exploreRestoreIndex = -1
     private var exploreNextPage: Int? = null
@@ -779,6 +801,11 @@ class DualShelfPresentation(
         hideSystemBars()
     }
 
+    override fun onStop() {
+        stopSearch()
+        super.onStop()
+    }
+
     private fun hideSystemBars() {
         val window = window ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -827,11 +854,22 @@ class DualShelfPresentation(
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
-                if (searchQuery == s?.toString().orEmpty()) return
                 searchQuery = s?.toString().orEmpty()
-                refreshShelfBooks()
             }
         })
+        etShelfSearch.setOnEditorActionListener { _, actionId, event ->
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER &&
+                event.action == KeyEvent.ACTION_DOWN
+            if (enter || actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_GO
+            ) {
+                submitShelfSearch()
+                true
+            } else {
+                false
+            }
+        }
+        btnSearchSubmit.setOnClickListener { submitShelfSearch() }
         btnSearchClose.setOnClickListener { closeSearch() }
     }
 
@@ -1174,6 +1212,11 @@ class DualShelfPresentation(
                 exploreSetupDone = true
             }
 
+            Page.SEARCH_RESULTS -> if (!searchSetupDone) {
+                setupSearchPage()
+                searchSetupDone = true
+            }
+
             Page.DISCOVER -> if (!discoverSetupDone) {
                 setupDiscoverPage()
                 discoverSetupDone = true
@@ -1245,6 +1288,9 @@ class DualShelfPresentation(
     }
 
     private fun renderPage(target: Page) {
+        if (page == Page.SEARCH_RESULTS && target != Page.SEARCH_RESULTS) {
+            stopSearch()
+        }
         page = target
         if (target != Page.CHOOSER) {
             hideModalChooser()
@@ -1341,6 +1387,11 @@ class DualShelfPresentation(
             Page.EXPLORE_BOOKS -> {
                 showOnlyPage(explorePageBinding.root)
                 renderExploreBooks()
+            }
+
+            Page.SEARCH_RESULTS -> {
+                showOnlyPage(searchPageBinding.root)
+                renderSearchResults()
             }
 
             Page.RSS -> {
@@ -1586,22 +1637,34 @@ class DualShelfPresentation(
     }
 
     private fun toggleSearch() {
-        if (searchQuery.isNotEmpty()) {
-            closeSearch()
+        if (shelfPageBinding.searchRow.visibility == View.VISIBLE) {
+            if (searchQuery.isNotBlank()) {
+                submitShelfSearch()
+            } else {
+                closeSearch()
+            }
             return
         }
-        shelfPageBinding.searchRow.visibility =
-            if (shelfPageBinding.searchRow.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        if (shelfPageBinding.searchRow.visibility == View.VISIBLE) {
+        shelfPageBinding.searchRow.visibility = View.VISIBLE
+        shelfPageBinding.etShelfSearch.requestFocus()
+        showSoftInput(shelfPageBinding.etShelfSearch)
+    }
+
+    private fun submitShelfSearch() {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) {
             shelfPageBinding.etShelfSearch.requestFocus()
+            return
         }
+        hideSoftInputFrom(shelfPageBinding.etShelfSearch)
+        closeSearch()
+        openSearchPage(query)
     }
 
     private fun closeSearch() {
         shelfPageBinding.searchRow.visibility = View.GONE
         searchQuery = ""
         shelfPageBinding.etShelfSearch.setText("")
-        refreshShelfBooks()
     }
 
     private fun toggleMulti(force: Boolean? = null) {
@@ -1760,13 +1823,6 @@ class DualShelfPresentation(
         activeGroupId?.let { groupId ->
             list = list.filter { (it.group and groupId) > 0 }
         }
-        val query = searchQuery.trim()
-        if (query.isNotEmpty()) {
-            list = list.filter {
-                it.name.contains(query, ignoreCase = true) ||
-                    it.author.contains(query, ignoreCase = true)
-            }
-        }
         return list
     }
 
@@ -1915,6 +1971,8 @@ class DualShelfPresentation(
 
     private fun renderBookInfo() = bookInfoBinding.run {
         val book = bookInfoBook ?: return
+        btnBookInfoChangeSource.visibility = if (book.isLocal) View.GONE else View.VISIBLE
+        btnBookInfoChangeSource.setOnClickListener { host.onShelfChangeSource(book) }
         tvBookInfoTitle.text = book.name
         tvBookInfoAuthor.text = book.author
         tvBookInfoAuthor.visibility = if (book.author.isBlank()) View.GONE else View.VISIBLE
@@ -3277,6 +3335,26 @@ class DualShelfPresentation(
         btnExploreBack.setOnClickListener { goBack() }
     }
 
+    private fun setupSearchPage() = searchPageBinding.run {
+        rvSearchGrid.itemAnimator = null
+        rvSearchGrid.layoutManager = GridLayoutManager(context, gridSpanCount())
+        rvSearchGrid.adapter = searchAdapter
+        btnSearchResultsBack.setOnClickListener { goBack() }
+        btnSearchResultsGo.setOnClickListener { submitResultsSearch() }
+        etSearchResults.setOnEditorActionListener { _, actionId, event ->
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER &&
+                event.action == KeyEvent.ACTION_DOWN
+            if (enter || actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_GO
+            ) {
+                submitResultsSearch()
+                true
+            } else {
+                false
+            }
+        }
+    }
+
     private fun setupDiscoverPage() = discoverPageBinding.run {
         rvDiscoverSources.itemAnimator = null
         rvDiscoverSources.layoutManager = LinearLayoutManager(context)
@@ -3608,6 +3686,265 @@ class DualShelfPresentation(
             host.onShelfBookUpdated(saved)
             renderExploreBooks()
         })
+    }
+
+    // ---- 搜索 ----
+
+    private fun openSearchPage(
+        query: String,
+        source: BookSourcePart? = null,
+        focusInput: Boolean = false
+    ) {
+        stopSearch()
+        searchKeyword = query.trim()
+        searchSourceScope = source
+        searchResults = emptyList()
+        searchSelectedIndex = 0
+        searchPreviewKey = null
+        searchLoading = false
+        searchFinished = false
+        searchHasMore = false
+        if (page == Page.SEARCH_RESULTS) {
+            renderSearchResults()
+        } else {
+            navigate(Page.SEARCH_RESULTS)
+        }
+        if (focusInput || searchKeyword.isEmpty()) {
+            searchPageBinding.etSearchResults.requestFocus()
+            searchPageBinding.etSearchResults.post {
+                if (page == Page.SEARCH_RESULTS) {
+                    showSoftInput(searchPageBinding.etSearchResults)
+                }
+            }
+        } else {
+            hideSoftInputFrom(searchPageBinding.etSearchResults)
+        }
+        if (searchKeyword.isNotEmpty()) {
+            startSearch(searchKeyword, source)
+        }
+    }
+
+    private fun startSearch(query: String, source: BookSourcePart?) {
+        stopSearch()
+        val generation = searchGeneration
+        searchKeyword = query.trim()
+        searchSourceScope = source
+        searchLoading = true
+        searchFinished = false
+        searchHasMore = false
+        searchResults = emptyList()
+        searchSelectedIndex = 0
+        searchPreviewKey = null
+        renderSearchResults()
+        val scope = if (source == null) SearchScope("") else SearchScope(source)
+        val model = SearchModel(host.lifecycleScope, object : SearchModel.CallBack {
+            override fun getSearchScope(): SearchScope = scope
+
+            override fun onSearchStart() {
+                postSearch(generation) {
+                    searchLoading = true
+                    updateSearchStatus()
+                    updateSearchEmpty()
+                }
+            }
+
+            override fun onSearchSuccess(searchBooks: List<SearchBook>) {
+                val snapshot = searchBooks.toList()
+                postSearch(generation) {
+                    searchLoading = true
+                    searchFinished = false
+                    val previousKey = searchResults.getOrNull(searchSelectedIndex)
+                        ?.let(::searchBookKey)
+                    searchResults = snapshot
+                    val restored = if (previousKey == null) {
+                        -1
+                    } else {
+                        snapshot.indexOfFirst { searchBookKey(it) == previousKey }
+                    }
+                    searchSelectedIndex = when {
+                        restored >= 0 -> restored
+                        snapshot.isEmpty() -> 0
+                        else -> searchSelectedIndex.coerceIn(0, snapshot.lastIndex)
+                    }
+                    searchAdapter.submit(searchResults, searchSelectedIndex)
+                    updateSearchStatus()
+                    updateSearchEmpty()
+                    updateSearchPreview()
+                }
+            }
+
+            override fun onSearchFinish(isEmpty: Boolean, hasMore: Boolean) {
+                postSearch(generation) {
+                    searchLoading = false
+                    searchFinished = true
+                    searchHasMore = hasMore
+                    updateSearchStatus()
+                    updateSearchEmpty()
+                }
+            }
+
+            override fun onSearchCancel(exception: Throwable?) {
+                postSearch(generation) {
+                    searchLoading = false
+                    searchFinished = true
+                    if (exception != null) {
+                        context.toastOnUi(
+                            exception.localizedMessage
+                                ?: context.getString(R.string.dual_search_no_results)
+                        )
+                    }
+                    updateSearchStatus()
+                    updateSearchEmpty()
+                }
+            }
+        })
+        searchModel = model
+        model.search(System.currentTimeMillis(), searchKeyword)
+    }
+
+    private fun postSearch(generation: Int, block: () -> Unit) {
+        binding.root.post {
+            if (generation != searchGeneration || page != Page.SEARCH_RESULTS) {
+                return@post
+            }
+            block()
+        }
+    }
+
+    private fun stopSearch() {
+        searchGeneration++
+        searchModel?.close()
+        searchModel = null
+        searchLoading = false
+        searchFinished = false
+    }
+
+    private fun searchBookKey(book: SearchBook): String {
+        return "${book.name}\u0000${book.author}"
+    }
+
+    private fun submitResultsSearch() {
+        val query = searchPageBinding.etSearchResults.text?.toString()?.trim().orEmpty()
+        if (query.isEmpty()) {
+            searchPageBinding.etSearchResults.requestFocus()
+            return
+        }
+        hideSoftInputFrom(searchPageBinding.etSearchResults)
+        startSearch(query, searchSourceScope)
+    }
+
+    private fun renderSearchResults() {
+        showOnlyPage(searchPageBinding.root)
+        val title = searchSourceScope?.bookSourceName
+            ?.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.search)
+        searchPageBinding.tvSearchResultsTitle.text = title
+        if (searchPageBinding.etSearchResults.text.toString() != searchKeyword) {
+            searchPageBinding.etSearchResults.setText(searchKeyword)
+            searchPageBinding.etSearchResults.setSelection(searchKeyword.length)
+        }
+        searchAdapter.submit(searchResults, searchSelectedIndex)
+        updateSearchStatus()
+        updateSearchEmpty()
+        updateSearchPreview()
+    }
+
+    private fun updateSearchStatus() {
+        val status = when {
+            searchKeyword.isBlank() -> ""
+            searchLoading -> context.getString(
+                R.string.dual_search_status_searching,
+                searchResults.size
+            )
+            searchFinished -> context.getString(
+                R.string.dual_search_status_finished,
+                searchResults.size
+            )
+            else -> context.getString(
+                R.string.dual_search_status_searching,
+                searchResults.size
+            )
+        }
+        searchPageBinding.tvSearchResultsStatus.text = status
+        searchPageBinding.tvSearchResultsStatus.visibility =
+            if (status.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun updateSearchEmpty() {
+        val hint = when {
+            searchKeyword.isBlank() -> context.getString(R.string.dual_search_input_hint)
+            searchLoading && searchResults.isEmpty() -> context.getString(R.string.dual_search_loading)
+            searchFinished && searchResults.isEmpty() -> context.getString(R.string.dual_search_no_results)
+            else -> null
+        }
+        searchPageBinding.tvSearchResultsEmpty.text = hint.orEmpty()
+        searchPageBinding.tvSearchResultsEmpty.visibility =
+            if (hint != null) View.VISIBLE else View.GONE
+        searchPageBinding.rvSearchGrid.visibility =
+            if (hint != null) View.INVISIBLE else View.VISIBLE
+    }
+
+    private fun updateSearchPreview(force: Boolean = false) {
+        val book = searchResults.getOrNull(searchSelectedIndex) ?: return
+        val key = searchBookKey(book)
+        if (force || key != searchPreviewKey) {
+            searchPreviewKey = key
+            host.onShelfShowExploreBookPreview(book)
+        }
+    }
+
+    private fun selectSearchResult(index: Int) {
+        if (searchResults.isEmpty()) return
+        val next = index.coerceIn(0, searchResults.lastIndex)
+        if (next != searchSelectedIndex) {
+            searchSelectedIndex = next
+            searchAdapter.setSelected(next)
+            searchPageBinding.rvSearchGrid.scrollToPosition(next)
+        }
+        updateSearchPreview(force = true)
+    }
+
+    private fun handleSearchResultClick(index: Int) {
+        selectSearchResult(index)
+        searchResults.getOrNull(index)?.let(::openExploreBook)
+    }
+
+    private fun handleSearchResultsKey(code: Int, event: KeyEvent): Boolean {
+        if (searchResults.isEmpty()) return true
+        val count = searchAdapter.itemCount()
+        val current = searchAdapter.selectedIndex()
+        val span = (searchPageBinding.rvSearchGrid.layoutManager as? GridLayoutManager)
+            ?.spanCount ?: gridSpanCount()
+        val row = current / span
+        val col = current % span
+        val next = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (col > 0) current - 1 else current
+            KeyEvent.KEYCODE_DPAD_RIGHT ->
+                if (col < span - 1 && current + 1 < count) current + 1 else current
+            KeyEvent.KEYCODE_DPAD_UP -> if (row > 0) current - span else current
+            KeyEvent.KEYCODE_DPAD_DOWN ->
+                if (current + span < count) current + span else current
+            else -> current
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT ||
+            code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+        ) {
+            selectSearchResult(next)
+            return true
+        }
+        if (DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code)) {
+            if (event.repeatCount == 0) {
+                searchResults.getOrNull(current)?.let(::openExploreBook)
+            }
+            return true
+        }
+        if (DualKeyBindings.matches(context, DualKeyBindings.DETAIL, code)) {
+            if (event.repeatCount == 0) {
+                searchResults.getOrNull(current)?.let(::addExploreBookToShelf)
+            }
+            return true
+        }
+        return false
     }
 
     // ---- 订阅 ----
@@ -4609,7 +4946,7 @@ class DualShelfPresentation(
             if (book != null) {
                 host.onShelfBookActivated(book, inBookshelf = !book.isNotShelf)
             } else {
-                SearchActivity.start(host.hostContext, bookName)
+                openSearchPage(bookName)
             }
         }
     }
@@ -4955,6 +5292,11 @@ class DualShelfPresentation(
     private fun hideSoftInput() {
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(padCursorView?.windowToken, 0)
+    }
+
+    private fun hideSoftInputFrom(view: View?) {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(view?.windowToken, 0)
     }
 
     private fun showSoftInput(view: View) {
@@ -6313,6 +6655,7 @@ class DualShelfPresentation(
         when (page) {
             Page.SHELF -> return handleShelfKey(code, event)
             Page.EXPLORE_BOOKS -> return handleExploreGridKey(code, event)
+            Page.SEARCH_RESULTS -> return handleSearchResultsKey(code, event)
             Page.DISCOVER -> return handleDiscoverKey(code, event)
             Page.MANAGE -> return handleManageKey(code)
             Page.SETTINGS -> return handleSettingsKey(code)
@@ -6552,7 +6895,7 @@ class DualShelfPresentation(
                 })
 
                 "login" -> host.onShelfOpenSourceLogin(part.bookSourceUrl)
-                "search" -> host.onShelfOpenSourceSearch(part)
+                "search" -> openSearchPage("", part, focusInput = true)
                 "refresh" -> runIo({
                     part.clearExploreKindsCache()
                 }, {

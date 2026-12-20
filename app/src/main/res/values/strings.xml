@@ -1310,6 +1310,13 @@
     <string name="dual_preview_text">Night draws its net slowly, gathering distant lights and nearby rain. Standing by the window, he watched the trails on the glass and realized that some answers are not at the end of the road, but in every glance back.</string>
     <string name="multi_select">Multi-select</string>
     <string name="dual_search_hint">Search title or author…</string>
+    <string name="dual_search_status_searching">%1$d books · searching</string>
+    <string name="dual_search_status_finished">%1$d books · search complete</string>
+    <string name="dual_search_input_hint">Enter a book title or author</string>
+    <string name="dual_search_no_results">No search results</string>
+    <string name="dual_search_loading">Searching…</string>
+    <string name="change_source_loading_count">%1$d sources loaded · searching %2$d/%3$d</string>
+    <string name="change_source_loaded_count">%1$d sources loaded</string>
     <string name="dual_join_group">Add to group</string>
     <string name="dual_remove_from_shelf">Remove</string>
     <string name="dual_settings_title">Settings</string>

@@ -46,7 +46,6 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.transaction
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -72,6 +71,9 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
     private val viewModel: ChangeBookSourceViewModel by viewModels()
     private val waitDialog by lazy { WaitDialog(requireContext()) }
     private val adapter by lazy { ChangeBookSourceAdapter(requireContext(), viewModel, this) }
+    private var searchRunning = false
+    private var loadedSourceProgress = 0
+    private var sourceTotal = 0
     private val editSourceResult =
         registerForActivityResult(StartActivityContract(BookSourceEditActivity::class.java)) {
             val origin = it.data?.getStringExtra("origin") ?: return@registerForActivityResult
@@ -145,13 +147,23 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
         binding.recyclerView.addItemDecoration(VerticalDivider(requireContext()))
         binding.recyclerView.adapter = adapter
         adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onChanged() {
+                updateSourceLoadStatus()
+            }
+
             override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
+                updateSourceLoadStatus()
                 if (positionStart == 0) {
                     binding.recyclerView.scrollToPosition(0)
                 }
             }
 
+            override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
+                updateSourceLoadStatus()
+            }
+
             override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) {
+                updateSourceLoadStatus()
                 if (toPosition == 0) {
                     binding.recyclerView.scrollToPosition(0)
                 }
@@ -204,6 +216,7 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
 
     private fun initBottomBar() {
         binding.tvDur.text = callBack?.oldBook?.originName
+        updateSourceLoadStatus()
         binding.tvDur.setOnClickListener {
             scrollToDurSource()
         }
@@ -217,6 +230,11 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
 
     private fun initLiveData() {
         viewModel.searchStateData.observe(viewLifecycleOwner) {
+            searchRunning = it
+            if (it) {
+                sourceTotal = viewModel.totalSourceCount
+            }
+            updateSourceLoadStatus()
             binding.refreshProgressBar.isAutoLoading = it
             if (it) {
                 startStopMenuItem?.let { item ->
@@ -235,7 +253,7 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
             lifecycle.currentStateFlow.first { it.isAtLeast(STARTED) }
             viewModel.searchDataFlow.conflate().collect {
                 adapter.setItems(it)
-                delay(1000)
+                updateSourceLoadStatus()
             }
         }
 
@@ -244,6 +262,8 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
                 viewModel.changeSourceProgress
                     .drop(1)
                     .collect { (count, name) ->
+                        loadedSourceProgress = count
+                        sourceTotal = viewModel.totalSourceCount
                         binding.tvDur.text =
                             getString(
                                 R.string.change_source_progress,
@@ -252,7 +272,7 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
                                 viewModel.totalSourceCount,
                                 name
                             )
-                        delay(500)
+                        updateSourceLoadStatus()
                     }
             }
         }
@@ -268,6 +288,20 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
 
     private val startStopMenuItem: MenuItem?
         get() = binding.toolBar.menu.findItem(R.id.menu_start_stop)
+
+    private fun updateSourceLoadStatus() {
+        val count = adapter.itemCount
+        binding.tvSourceLoadStatus.text = if (searchRunning) {
+            getString(
+                R.string.change_source_loading_count,
+                count,
+                loadedSourceProgress,
+                sourceTotal.takeIf { it > 0 } ?: viewModel.totalSourceCount
+            )
+        } else {
+            getString(R.string.change_source_loaded_count, count)
+        }
+    }
 
     override fun onMenuItemClick(item: MenuItem?): Boolean {
         when (item?.itemId) {
