@@ -15,9 +15,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.text.format.DateUtils
 import android.view.Display
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -64,6 +66,9 @@ import io.legado.app.data.entities.RuleSub
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.data.entities.TxtTocRule
+import io.legado.app.databinding.ViewDualDialogInputBinding
+import io.legado.app.databinding.ViewDualDialogWebdavBinding
+import io.legado.app.databinding.ViewDualDialogSearchBinding
 import io.legado.app.databinding.ViewDualPageAppearanceBinding
 import io.legado.app.databinding.ViewDualPageBookEditBinding
 import io.legado.app.databinding.ViewDualPageEditorBinding
@@ -73,7 +78,6 @@ import io.legado.app.databinding.ViewDualPageDiscoverBinding
 import io.legado.app.databinding.ViewDualPageListBinding
 import io.legado.app.databinding.ViewDualPageManageBinding
 import io.legado.app.databinding.ViewDualPageAboutBinding
-import io.legado.app.databinding.ViewDualPageSearchResultsBinding
 import io.legado.app.databinding.ViewDualPageShelfBinding
 import io.legado.app.databinding.ViewDualPageStaticBinding
 import io.legado.app.databinding.ViewDualPageTextInputBinding
@@ -122,6 +126,7 @@ import io.legado.app.utils.openUrl
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefString
+import io.legado.app.utils.removePref
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
@@ -159,6 +164,14 @@ object DualShelfNavigationMemory {
 
 private const val MENU_WEB_COPY_LINK = 1
 private const val MENU_WEB_OPEN_BROWSER = 2
+
+private data class WebDavFormInput(
+    val url: String,
+    val account: String,
+    val password: String,
+    val dir: String,
+    val device: String
+)
 
 class DualShelfPresentation(
     private val host: DualShelfHost,
@@ -229,9 +242,12 @@ class DualShelfPresentation(
         ).attachPage()
     }
     private val searchPageBinding by lazy {
-        ViewDualPageSearchResultsBinding.inflate(
-            LayoutInflater.from(context), binding.pageHost, false
-        ).attachPage()
+        ViewDualDialogSearchBinding.inflate(
+            LayoutInflater.from(context), binding.root, false
+        ).also {
+            binding.root.addView(it.root)
+            it.root.visibility = View.GONE
+        }
     }
     private val listPageBinding by lazy {
         ViewDualPageListBinding.inflate(
@@ -277,6 +293,25 @@ class DualShelfPresentation(
         ViewDualPageTextInputBinding.inflate(
             LayoutInflater.from(context), binding.pageHost, false
         ).attachPage()
+    }
+    private val webDavDialogBinding by lazy {
+        ViewDualDialogWebdavBinding.inflate(
+            LayoutInflater.from(context), binding.root, false
+        ).also {
+            binding.root.addView(it.root)
+            it.root.visibility = View.GONE
+            setupWebDavDialog(it)
+        }
+    }
+
+    private val inputDialogBinding by lazy {
+        ViewDualDialogInputBinding.inflate(
+            LayoutInflater.from(context), binding.root, false
+        ).also {
+            binding.root.addView(it.root)
+            it.root.visibility = View.GONE
+            setupInputDialog(it)
+        }
     }
 
     private var manageSetupDone = false
@@ -388,6 +423,15 @@ class DualShelfPresentation(
     private var textInputValue = ""
     private var textInputOnSave: ((String) -> Unit)? = null
     private var textInputFieldIndex = 0
+    private var inputDialogShowing = false
+    private var inputDialogFocus = 0
+    private var inputDialogMultiline = false
+    private var inputDialogOnSave: ((String) -> Unit)? = null
+    private var webDavDialogShowing = false
+    private var webDavDialogBusy = false
+    private var webDavDialogFocus = 0
+    private var webDavDialogGeneration = 0
+    private var webDavPasswordVisible = false
 
     private var currentRssSource: RssSource? = null
     private var rssSortList: List<Pair<String, String>> = emptyList()
@@ -414,6 +458,8 @@ class DualShelfPresentation(
     private var searchPreviewKey: String? = null
     private var searchGeneration = 0
     private var searchModel: SearchModel? = null
+    private var searchDialogShowing = false
+    private var searchDialogFocus = 0
     private var exploreSelectedIndex = 0
     private var exploreRestoreIndex = -1
     private var exploreNextPage: Int? = null
@@ -804,6 +850,9 @@ class DualShelfPresentation(
 
     override fun onStop() {
         stopSearch()
+        if (webDavDialogShowing) hideWebDavDialog()
+        if (inputDialogShowing) hideInputDialog()
+        if (searchDialogShowing) hideSearchDialog()
         super.onStop()
     }
 
@@ -1213,11 +1262,6 @@ class DualShelfPresentation(
                 exploreSetupDone = true
             }
 
-            Page.SEARCH_RESULTS -> if (!searchSetupDone) {
-                setupSearchPage()
-                searchSetupDone = true
-            }
-
             Page.DISCOVER -> if (!discoverSetupDone) {
                 setupDiscoverPage()
                 discoverSetupDone = true
@@ -1289,9 +1333,6 @@ class DualShelfPresentation(
     }
 
     private fun renderPage(target: Page) {
-        if (page == Page.SEARCH_RESULTS && target != Page.SEARCH_RESULTS) {
-            stopSearch()
-        }
         page = target
         if (target != Page.CHOOSER) {
             hideModalChooser()
@@ -1388,11 +1429,6 @@ class DualShelfPresentation(
             Page.EXPLORE_BOOKS -> {
                 showOnlyPage(explorePageBinding.root)
                 renderExploreBooks()
-            }
-
-            Page.SEARCH_RESULTS -> {
-                showOnlyPage(searchPageBinding.root)
-                renderSearchResults()
             }
 
             Page.RSS -> {
@@ -2343,7 +2379,7 @@ class DualShelfPresentation(
                 appDb.bookGroupDao.insert(group)
             }, {
                 context.toastOnUi(R.string.dual_group_created)
-                goBack()
+                hideInputDialog()
                 renderGroups()
                 host.onShelfShowModuleContext("groups")
             })
@@ -2552,19 +2588,25 @@ class DualShelfPresentation(
             primaryAction = { backupNow() }
         )
         loadIo({
+            val configured = !getPrefString(PreferKey.webDavAccount).isNullOrBlank() &&
+                !getPrefString(PreferKey.webDavPassword).isNullOrBlank()
             Triple(
                 AppWebDav.isOk,
-                LocalConfig.lastBackup,
-                runCatching { AppWebDav.getBackupNames().size }.getOrDefault(0)
-            )
-        }, { (webDavOk, lastBackup, backups) ->
+                configured,
+                LocalConfig.lastBackup
+            ) to runCatching { AppWebDav.getBackupNames().size }.getOrDefault(0)
+        }, { (status, backups) ->
+            val (webDavOk, configured, lastBackup) = status
             val rows = mutableListOf(
                 DualRowItem(
                     id = "webdav",
                     title = context.getString(R.string.dual_backup_webdav),
                     subtitle = context.getString(
-                        if (webDavOk) R.string.dual_backup_webdav_ok
-                        else R.string.dual_backup_webdav_none
+                        when {
+                            webDavOk -> R.string.dual_backup_webdav_ok
+                            configured -> R.string.dual_webdav_status_configured
+                            else -> R.string.dual_backup_webdav_none
+                        }
                     ),
                     iconRes = R.drawable.ic_cfg_backup,
                     color = 0xFF3F7EE8.toInt(),
@@ -3340,11 +3382,23 @@ class DualShelfPresentation(
         rvSearchGrid.itemAnimator = null
         rvSearchGrid.layoutManager = GridLayoutManager(context, gridSpanCount())
         rvSearchGrid.adapter = searchAdapter
-        btnSearchResultsBack.setOnClickListener {
-            hideSoftInputFrom(etSearchResults)
-            goBack()
-        }
+        btnSearchResultsBack.setOnClickListener { hideSearchDialog() }
         btnSearchResultsGo.setOnClickListener { submitResultsSearch() }
+        btnSearchClear.setOnClickListener {
+            etSearchResults.setText("")
+            etSearchResults.requestFocus()
+            searchDialogFocus = 0
+            updateSearchDialogFocus()
+            showSoftInput(etSearchResults)
+        }
+        etSearchResults.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                btnSearchClear.visibility =
+                    if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+            }
+        })
         etSearchResults.setOnEditorActionListener { _, actionId, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER &&
                 event.action == KeyEvent.ACTION_DOWN
@@ -3708,15 +3762,20 @@ class DualShelfPresentation(
         searchLoading = false
         searchFinished = false
         searchHasMore = false
-        if (page == Page.SEARCH_RESULTS) {
-            renderSearchResults()
-        } else {
-            navigate(Page.SEARCH_RESULTS)
+        if (!searchSetupDone) {
+            setupSearchPage()
+            searchSetupDone = true
         }
+        searchDialogShowing = true
+        searchDialogFocus = 0
+        searchPageBinding.root.visibility = View.VISIBLE
+        searchPageBinding.root.bringToFront()
+        setModalBackdropBlur(true)
+        renderSearchResults()
         if (focusInput || searchKeyword.isEmpty()) {
             searchPageBinding.etSearchResults.requestFocus()
             searchPageBinding.etSearchResults.post {
-                if (page == Page.SEARCH_RESULTS) {
+                if (searchDialogShowing) {
                     showSoftInput(searchPageBinding.etSearchResults)
                 }
             }
@@ -3808,7 +3867,7 @@ class DualShelfPresentation(
 
     private fun postSearch(generation: Int, block: () -> Unit) {
         binding.root.post {
-            if (generation != searchGeneration || page != Page.SEARCH_RESULTS) {
+            if (generation != searchGeneration || !searchDialogShowing) {
                 return@post
             }
             block()
@@ -3830,7 +3889,9 @@ class DualShelfPresentation(
     private fun submitResultsSearch() {
         val query = searchPageBinding.etSearchResults.text?.toString()?.trim().orEmpty()
         if (query.isEmpty()) {
+            searchDialogFocus = 0
             searchPageBinding.etSearchResults.requestFocus()
+            updateSearchDialogFocus()
             return
         }
         hideSoftInputFrom(searchPageBinding.etSearchResults)
@@ -3838,19 +3899,22 @@ class DualShelfPresentation(
     }
 
     private fun renderSearchResults() {
-        showOnlyPage(searchPageBinding.root)
-        val title = searchSourceScope?.bookSourceName
+        searchPageBinding.tvSearchResultsTitle.text = context.getString(R.string.search)
+        searchPageBinding.tvSearchResultsScope.text = searchSourceScope?.bookSourceName
             ?.takeIf { it.isNotBlank() }
-            ?: context.getString(R.string.search)
-        searchPageBinding.tvSearchResultsTitle.text = title
+            ?.let { context.getString(R.string.dual_search_scope_source, it) }
+            ?: context.getString(R.string.dual_search_scope_all)
         if (searchPageBinding.etSearchResults.text.toString() != searchKeyword) {
             searchPageBinding.etSearchResults.setText(searchKeyword)
             searchPageBinding.etSearchResults.setSelection(searchKeyword.length)
         }
+        searchPageBinding.btnSearchClear.visibility =
+            if (searchKeyword.isEmpty()) View.GONE else View.VISIBLE
         searchAdapter.submit(searchResults, searchSelectedIndex)
         updateSearchStatus()
         updateSearchEmpty()
         updateSearchPreview()
+        updateSearchDialogFocus()
     }
 
     private fun updateSearchStatus() {
@@ -3872,6 +3936,9 @@ class DualShelfPresentation(
         searchPageBinding.tvSearchResultsStatus.text = status
         searchPageBinding.tvSearchResultsStatus.visibility =
             if (status.isEmpty()) View.GONE else View.VISIBLE
+        searchPageBinding.tvSearchResultsStatus.setTextColor(
+            if (searchLoading) Color.rgb(61, 98, 184) else Color.rgb(24, 122, 99)
+        )
     }
 
     private fun updateSearchEmpty() {
@@ -3911,6 +3978,140 @@ class DualShelfPresentation(
     private fun handleSearchResultClick(index: Int) {
         selectSearchResult(index)
         searchResults.getOrNull(index)?.let(::openExploreBook)
+    }
+
+    private fun hideSearchDialog() {
+        if (!searchDialogShowing) return
+        searchDialogShowing = false
+        val b = searchPageBinding
+        b.root.visibility = View.GONE
+        hideSoftInputFrom(b.etSearchResults)
+        stopSearch()
+        clearPadCursor()
+        setModalBackdropBlur(false)
+        searchDialogFocus = 0
+        refreshTopContext()
+    }
+
+    private fun updateSearchDialogFocus() {
+        if (!searchDialogShowing) return
+        val b = searchPageBinding
+        when (searchDialogFocus) {
+            0 -> {
+                setPadCursor(b.etSearchResults)
+                styleDialogActionButton(b.btnSearchResultsGo, false, true)
+            }
+
+            1 -> {
+                setPadCursor(b.btnSearchResultsGo)
+                styleDialogActionButton(b.btnSearchResultsGo, true, true)
+            }
+
+            else -> {
+                clearPadCursor()
+                searchAdapter.setSelected(searchSelectedIndex)
+            }
+        }
+    }
+
+    private fun moveSearchDialogFocus(code: Int) {
+        val down = code == KeyEvent.KEYCODE_DPAD_DOWN
+        when (searchDialogFocus) {
+            0 -> {
+                if (down) {
+                    searchDialogFocus = if (searchResults.isNotEmpty()) 2 else 1
+                } else {
+                    searchDialogFocus = 1
+                }
+                updateSearchDialogFocus()
+            }
+
+            1 -> {
+                if (down) {
+                    searchDialogFocus = if (searchResults.isNotEmpty()) 2 else 0
+                } else {
+                    searchDialogFocus = 0
+                }
+                updateSearchDialogFocus()
+            }
+
+            else -> {
+                if (searchResults.isEmpty()) {
+                    searchDialogFocus = 1
+                    updateSearchDialogFocus()
+                    return
+                }
+                val count = searchResults.size
+                val current = searchSelectedIndex.coerceIn(0, count - 1)
+                val span = (searchPageBinding.rvSearchGrid.layoutManager as? GridLayoutManager)
+                    ?.spanCount ?: gridSpanCount()
+                val row = current / span
+                val col = current % span
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        if (row == 0) {
+                            searchDialogFocus = 1
+                            updateSearchDialogFocus()
+                        } else {
+                            selectSearchResult(current - span)
+                        }
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (current + span < count) selectSearchResult(current + span)
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                        if (col > 0) selectSearchResult(current - 1)
+                    }
+
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        if (col < span - 1 && current + 1 < count) {
+                            selectSearchResult(current + 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun activateSearchDialogTarget() {
+        val b = searchPageBinding
+        when (searchDialogFocus) {
+            0 -> showSoftInput(b.etSearchResults)
+            1 -> b.btnSearchResultsGo.performClick()
+            else -> searchResults.getOrNull(searchSelectedIndex)?.let(::openExploreBook)
+        }
+    }
+
+    private fun handleSearchDialogKey(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val code = event.keyCode
+        if (DualKeyBindings.matches(context, DualKeyBindings.BACK, code)) {
+            if (event.repeatCount == 0) hideSearchDialog()
+            return true
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN ||
+            code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+        ) {
+            moveSearchDialogFocus(code)
+            return true
+        }
+        if (DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code) ||
+            code == KeyEvent.KEYCODE_ENTER ||
+            code == KeyEvent.KEYCODE_DPAD_CENTER ||
+            code == KeyEvent.KEYCODE_NUMPAD_ENTER
+        ) {
+            if (event.repeatCount == 0) activateSearchDialogTarget()
+            return true
+        }
+        if (DualKeyBindings.matches(context, DualKeyBindings.DETAIL, code)) {
+            if (event.repeatCount == 0 && searchDialogFocus >= 2) {
+                searchResults.getOrNull(searchSelectedIndex)?.let(::addExploreBookToShelf)
+            }
+            return true
+        }
+        return false
     }
 
     private fun handleSearchResultsKey(code: Int, event: KeyEvent): Boolean {
@@ -4854,6 +5055,11 @@ class DualShelfPresentation(
             Page.TXT_RULES -> toggleTxtRule(item, !item.checked)
 
             Page.IMPORT -> toggleImportFile(item, !item.checked)
+            Page.BACKUP -> when (item.id) {
+                "webdav" -> showWebDavDialog()
+                "backup_count" -> restoreFromBackup()
+                else -> Unit
+            }
             Page.DISCOVER -> when (val payload = item.payload) {
                 is BookSourcePart -> toggleDiscoverSource(payload)
                 is ExploreKind -> discoverExpandedSource?.let { openExploreKind(it, payload) }
@@ -5454,17 +5660,536 @@ class DualShelfPresentation(
         return false
     }
 
+    // ---- 弹窗：通用简单输入 ----
+
+    private fun setupInputDialog(b: ViewDualDialogInputBinding) = b.run {
+        btnInputDialogClose.setOnClickListener { hideInputDialog() }
+        btnInputDialogCancel.setOnClickListener { hideInputDialog() }
+        btnInputDialogSave.setOnClickListener { saveInputDialog() }
+    }
+
+    private fun inputDialogTargets(): List<View> = inputDialogBinding.run {
+        listOf(etInputDialog, btnInputDialogCancel, btnInputDialogSave)
+    }
+
+    private fun showInputDialog(
+        title: String,
+        hint: String,
+        label: String,
+        helper: String,
+        value: String,
+        multiline: Boolean,
+        onSave: (String) -> Unit
+    ) = inputDialogBinding.run {
+        inputDialogOnSave = onSave
+        inputDialogMultiline = multiline
+        tvInputDialogTitle.text = title
+        tvInputDialogSubtitle.text = hint
+        tvInputDialogSubtitle.visibility = if (hint.isBlank()) View.GONE else View.VISIBLE
+        tvInputDialogLabel.text = label
+        tvInputDialogLabel.visibility = if (label.isBlank()) View.GONE else View.VISIBLE
+        tvInputDialogHelper.text = helper
+        tvInputDialogHelper.visibility = if (helper.isBlank()) View.GONE else View.VISIBLE
+        etInputDialog.hint = if (label.isBlank()) null else label
+        etInputDialog.setText(value)
+        etInputDialog.setSelection(etInputDialog.text?.length ?: 0)
+        if (multiline) {
+            etInputDialog.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            etInputDialog.gravity = Gravity.TOP or Gravity.START
+            etInputDialog.setHorizontallyScrolling(false)
+            etInputDialog.setSingleLine(false)
+            etInputDialog.minLines = 5
+            etInputDialog.maxLines = 9
+            etInputDialog.layoutParams = etInputDialog.layoutParams.apply {
+                height = dp(170)
+            }
+        } else {
+            etInputDialog.inputType = InputType.TYPE_CLASS_TEXT
+            etInputDialog.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            etInputDialog.setSingleLine(true)
+            etInputDialog.layoutParams = etInputDialog.layoutParams.apply {
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+        }
+        val metrics = context.resources.displayMetrics
+        inputDialogCard.layoutParams = inputDialogCard.layoutParams.apply {
+            width = minOf(
+                (metrics.widthPixels * if (multiline) 0.72f else 0.58f).toInt(),
+                dp(if (multiline) 560 else 440)
+            )
+        }
+        inputDialogShowing = true
+        inputDialogFocus = 0
+        root.visibility = View.VISIBLE
+        root.bringToFront()
+        setModalBackdropBlur(true)
+        updateInputDialogFocus()
+    }
+
+    private fun hideInputDialog() {
+        if (!inputDialogShowing) return
+        val b = inputDialogBinding
+        inputDialogShowing = false
+        inputDialogOnSave = null
+        b.root.visibility = View.GONE
+        hideSoftInputFrom(b.etInputDialog)
+        clearPadCursor()
+        setModalBackdropBlur(false)
+    }
+
+    private fun saveInputDialog() {
+        val value = inputDialogBinding.etInputDialog.text?.toString().orEmpty()
+        inputDialogOnSave?.invoke(value)
+    }
+
+    private fun updateInputDialogFocus() {
+        val targets = inputDialogTargets()
+        inputDialogFocus = inputDialogFocus.coerceIn(0, targets.lastIndex)
+        val focused = targets[inputDialogFocus]
+        setPadCursor(focused)
+        inputDialogBinding.run {
+            styleDialogActionButton(btnInputDialogCancel, focused === btnInputDialogCancel, false)
+            styleDialogActionButton(btnInputDialogSave, focused === btnInputDialogSave, true)
+        }
+    }
+
+    private fun moveInputDialogFocus(delta: Int) {
+        val targets = inputDialogTargets()
+        if (targets.isEmpty()) return
+        inputDialogFocus = (inputDialogFocus + delta + targets.size) % targets.size
+        updateInputDialogFocus()
+    }
+
+    private fun activateInputDialogTarget() {
+        val target = inputDialogTargets().getOrNull(inputDialogFocus) ?: return
+        if (target is EditText) {
+            showSoftInput(target)
+        } else {
+            target.performClick()
+        }
+    }
+
+    private fun handleInputDialogKey(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val code = event.keyCode
+        if (DualKeyBindings.matches(context, DualKeyBindings.BACK, code)) {
+            if (event.repeatCount == 0) hideInputDialog()
+            return true
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                moveInputDialogFocus(-1)
+                return true
+            }
+
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                moveInputDialogFocus(1)
+                return true
+            }
+
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val current = inputDialogTargets().getOrNull(inputDialogFocus)
+                if (current is EditText) return false
+                moveInputDialogFocus(if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+                return true
+            }
+        }
+        if (DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code) ||
+            code == KeyEvent.KEYCODE_ENTER ||
+            code == KeyEvent.KEYCODE_DPAD_CENTER ||
+            code == KeyEvent.KEYCODE_NUMPAD_ENTER
+        ) {
+            if (event.repeatCount == 0) activateInputDialogTarget()
+            return true
+        }
+        return false
+    }
+
+    // ---- 弹窗：WebDAV 配置 ----
+
+    private fun setupWebDavDialog(b: ViewDualDialogWebdavBinding) = b.run {
+        btnWebDavClose.setOnClickListener { hideWebDavDialog() }
+        btnWebDavCancel.setOnClickListener { hideWebDavDialog() }
+        btnWebDavPasswordToggle.setOnClickListener { toggleWebDavPasswordVisibility() }
+        btnWebDavClear.setOnClickListener { confirmClearWebDav() }
+        btnWebDavTest.setOnClickListener { testWebDavConfig() }
+        btnWebDavSave.setOnClickListener { saveWebDavConfig() }
+    }
+
+    private fun webDavDialogTargets(): List<View> = webDavDialogBinding.run {
+        val targets = mutableListOf<View>()
+        targets.add(etWebDavUrl)
+        targets.add(etWebDavAccount)
+        targets.add(etWebDavPassword)
+        targets.add(btnWebDavPasswordToggle)
+        targets.add(etWebDavDir)
+        targets.add(etWebDavDevice)
+        if (btnWebDavClear.visibility == View.VISIBLE) targets.add(btnWebDavClear)
+        targets.add(btnWebDavCancel)
+        targets.add(btnWebDavTest)
+        targets.add(btnWebDavSave)
+        targets
+    }
+
+    private fun showWebDavDialog() = webDavDialogBinding.run {
+        val url = getPrefString(PreferKey.webDavUrl).orEmpty().trim()
+            .ifEmpty { AppWebDav.defaultWebDavUrl }
+        val account = getPrefString(PreferKey.webDavAccount).orEmpty()
+        val password = getPrefString(PreferKey.webDavPassword).orEmpty()
+        val dir = AppConfig.webDavDir.orEmpty().ifBlank { "legado" }
+        val device = AppConfig.webDavDeviceName.orEmpty().ifBlank { Build.MODEL }
+        etWebDavUrl.setText(url)
+        etWebDavAccount.setText(account)
+        etWebDavPassword.setText(password)
+        etWebDavDir.setText(dir)
+        etWebDavDevice.setText(device)
+        webDavPasswordVisible = false
+        etWebDavPassword.inputType =
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        btnWebDavPasswordToggle.text = context.getString(R.string.dual_webdav_password_show)
+        val configured = account.isNotBlank() || password.isNotBlank()
+        btnWebDavClear.visibility = if (configured) View.VISIBLE else View.GONE
+        val metrics = context.resources.displayMetrics
+        webDavDialogCard.layoutParams = webDavDialogCard.layoutParams.apply {
+            width = minOf((metrics.widthPixels * 0.78f).toInt(), dp(560))
+        }
+        when {
+            AppWebDav.isOk -> setWebDavStatus(
+                context.getString(R.string.dual_webdav_status_connected),
+                Color.rgb(31, 148, 120)
+            )
+
+            configured -> setWebDavStatus(
+                context.getString(R.string.dual_webdav_status_configured),
+                Color.rgb(91, 91, 220)
+            )
+
+            else -> setWebDavStatus(
+                context.getString(R.string.dual_webdav_status_unconfigured),
+                ContextCompat.getColor(context, R.color.tv_text_summary)
+            )
+        }
+        webDavDialogShowing = true
+        webDavDialogGeneration++
+        setWebDavBusy(false)
+        webDavDialogFocus = 0
+        root.visibility = View.VISIBLE
+        root.bringToFront()
+        setModalBackdropBlur(true)
+        updateWebDavDialogFocus()
+    }
+
+    private fun hideWebDavDialog() {
+        if (!webDavDialogShowing) return
+        val b = webDavDialogBinding
+        webDavDialogShowing = false
+        webDavDialogGeneration++
+        webDavDialogBusy = false
+        b.root.visibility = View.GONE
+        hideSoftInputFrom(b.etWebDavPassword)
+        clearPadCursor()
+        setModalBackdropBlur(false)
+    }
+
+    private fun updateWebDavDialogFocus() {
+        val targets = webDavDialogTargets()
+        webDavDialogFocus = webDavDialogFocus.coerceIn(0, targets.lastIndex)
+        val focused = targets[webDavDialogFocus]
+        setPadCursor(focused)
+        webDavDialogBinding.run {
+            styleDialogActionButton(btnWebDavClear, focused === btnWebDavClear, false, clear = true)
+            styleDialogActionButton(btnWebDavCancel, focused === btnWebDavCancel, false)
+            styleDialogActionButton(btnWebDavTest, focused === btnWebDavTest, false)
+            styleDialogActionButton(btnWebDavSave, focused === btnWebDavSave, true)
+        }
+    }
+
+    private fun moveWebDavDialogFocus(delta: Int) {
+        val targets = webDavDialogTargets()
+        if (targets.isEmpty()) return
+        webDavDialogFocus = (webDavDialogFocus + delta + targets.size) % targets.size
+        updateWebDavDialogFocus()
+    }
+
+    private fun activateWebDavDialogTarget() {
+        val target = webDavDialogTargets().getOrNull(webDavDialogFocus) ?: return
+        if (target is EditText) {
+            showSoftInput(target)
+            return
+        }
+        if (webDavDialogBusy && target !== webDavDialogBinding.btnWebDavCancel) return
+        target.performClick()
+    }
+
+    private fun handleWebDavDialogKey(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val code = event.keyCode
+        if (DualKeyBindings.matches(context, DualKeyBindings.BACK, code)) {
+            if (event.repeatCount == 0) hideWebDavDialog()
+            return true
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                moveWebDavDialogFocus(-1)
+                return true
+            }
+
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                moveWebDavDialogFocus(1)
+                return true
+            }
+
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val current = webDavDialogTargets().getOrNull(webDavDialogFocus)
+                if (current is EditText) return false
+                moveWebDavDialogFocus(if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+                return true
+            }
+        }
+        if (DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code) ||
+            code == KeyEvent.KEYCODE_ENTER ||
+            code == KeyEvent.KEYCODE_DPAD_CENTER ||
+            code == KeyEvent.KEYCODE_NUMPAD_ENTER
+        ) {
+            if (event.repeatCount == 0) activateWebDavDialogTarget()
+            return true
+        }
+        return false
+    }
+
+    private fun styleDialogActionButton(
+        button: TextView,
+        focused: Boolean,
+        primary: Boolean,
+        clear: Boolean = false
+    ) {
+        when {
+            clear -> {
+                button.setBackgroundResource(
+                    if (focused) R.drawable.bg_dual_action_chip else 0
+                )
+                button.setTextColor(Color.parseColor("#FFC64545"))
+            }
+
+            primary -> {
+                button.setBackgroundResource(R.drawable.bg_dual_primary_button)
+                button.setTextColor(Color.WHITE)
+            }
+
+            focused -> {
+                button.setBackgroundResource(R.drawable.bg_dual_action_chip)
+                button.setTextColor(Color.parseColor("#FF2F2FB5"))
+            }
+
+            else -> {
+                button.setBackgroundResource(R.drawable.bg_dual_button)
+                button.setTextColor(ContextCompat.getColor(context, R.color.primaryText))
+            }
+        }
+        button.isSelected = focused
+    }
+
+    private fun toggleWebDavPasswordVisibility() {
+        val b = webDavDialogBinding
+        webDavPasswordVisible = !webDavPasswordVisible
+        b.etWebDavPassword.inputType = if (webDavPasswordVisible) {
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        } else {
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        b.etWebDavPassword.setSelection(b.etWebDavPassword.text?.length ?: 0)
+        b.btnWebDavPasswordToggle.text = context.getString(
+            if (webDavPasswordVisible) R.string.dual_webdav_password_hide
+            else R.string.dual_webdav_password_show
+        )
+    }
+
+    private fun readWebDavInput(): WebDavFormInput? {
+        val b = webDavDialogBinding
+        val url = b.etWebDavUrl.text?.toString()?.trim().orEmpty()
+        val account = b.etWebDavAccount.text?.toString()?.trim().orEmpty()
+        val password = b.etWebDavPassword.text?.toString().orEmpty()
+        val dir = b.etWebDavDir.text?.toString()?.trim()?.trim('/')?.ifBlank { "legado" } ?: "legado"
+        val device = b.etWebDavDevice.text?.toString()?.trim()?.ifBlank { Build.MODEL } ?: Build.MODEL
+        val error = when {
+            url.isEmpty() || account.isEmpty() || password.isEmpty() ->
+                R.string.dual_webdav_required
+
+            !url.startsWith("http://", true) && !url.startsWith("https://", true) ->
+                R.string.dual_webdav_invalid_url
+
+            else -> null
+        }
+        if (error != null) {
+            val message = context.getString(error)
+            setWebDavStatus(message, Color.parseColor("#FFC64545"))
+            context.toastOnUi(message)
+            return null
+        }
+        return WebDavFormInput(url, account, password, dir, device)
+    }
+
+    private fun setWebDavStatus(text: String, color: Int) {
+        webDavDialogBinding.tvWebDavStatus.text = text
+        webDavDialogBinding.tvWebDavStatus.setTextColor(color)
+    }
+
+    private fun setWebDavBusy(busy: Boolean) {
+        webDavDialogBusy = busy
+        webDavDialogBinding.run {
+            btnWebDavTest.alpha = if (busy) 0.55f else 1f
+            btnWebDavSave.alpha = if (busy) 0.55f else 1f
+            btnWebDavClear.alpha = if (busy) 0.55f else 1f
+            btnWebDavPasswordToggle.alpha = if (busy) 0.55f else 1f
+        }
+    }
+
+    private fun testWebDavConfig() {
+        if (webDavDialogBusy) return
+        val input = readWebDavInput() ?: return
+        val generation = ++webDavDialogGeneration
+        setWebDavBusy(true)
+        setWebDavStatus(
+            context.getString(R.string.dual_webdav_status_testing),
+            Color.rgb(91, 91, 220)
+        )
+        host.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                AppWebDav.testConfig(input.url, input.account, input.password, input.dir)
+            }
+            if (!webDavDialogShowing || generation != webDavDialogGeneration) return@launch
+            setWebDavBusy(false)
+            if (result.isSuccess) {
+                setWebDavStatus(
+                    context.getString(R.string.dual_webdav_status_test_ok),
+                    Color.rgb(31, 148, 120)
+                )
+            } else {
+                setWebDavStatus(
+                    context.getString(
+                        R.string.dual_webdav_status_failed,
+                        result.exceptionOrNull()?.localizedMessage.orEmpty()
+                    ),
+                    Color.rgb(198, 69, 69)
+                )
+            }
+        }
+    }
+
+    private fun saveWebDavConfig() {
+        if (webDavDialogBusy) return
+        val input = readWebDavInput() ?: return
+        val generation = ++webDavDialogGeneration
+        val oldUrl = getPrefString(PreferKey.webDavUrl)
+        val oldAccount = getPrefString(PreferKey.webDavAccount)
+        val oldPassword = getPrefString(PreferKey.webDavPassword)
+        val oldDir = getPrefString(PreferKey.webDavDir)
+        val oldDevice = getPrefString(PreferKey.webDavDeviceName)
+        setWebDavBusy(true)
+        setWebDavStatus(
+            context.getString(R.string.dual_webdav_status_saving),
+            Color.rgb(91, 91, 220)
+        )
+        host.lifecycleScope.launch {
+            val test = withContext(Dispatchers.IO) {
+                AppWebDav.testConfig(input.url, input.account, input.password, input.dir)
+            }
+            if (!webDavDialogShowing || generation != webDavDialogGeneration) return@launch
+            if (test.isFailure) {
+                setWebDavBusy(false)
+                setWebDavStatus(
+                    context.getString(
+                        R.string.dual_webdav_status_failed,
+                        test.exceptionOrNull()?.localizedMessage.orEmpty()
+                    ),
+                    Color.rgb(198, 69, 69)
+                )
+                return@launch
+            }
+            val applied = withContext(Dispatchers.IO) {
+                context.putPrefString(PreferKey.webDavUrl, input.url)
+                context.putPrefString(PreferKey.webDavAccount, input.account)
+                context.putPrefString(PreferKey.webDavPassword, input.password)
+                context.putPrefString(PreferKey.webDavDir, input.dir)
+                context.putPrefString(PreferKey.webDavDeviceName, input.device)
+                AppWebDav.upConfig()
+                AppWebDav.isOk
+            }
+            if (!webDavDialogShowing || generation != webDavDialogGeneration) return@launch
+            if (applied) {
+                setWebDavBusy(false)
+                hideWebDavDialog()
+                context.toastOnUi(R.string.dual_webdav_saved)
+                renderBackup()
+                host.onShelfShowModuleContext("backup")
+            } else {
+                withContext(Dispatchers.IO) {
+                    context.putPrefString(PreferKey.webDavUrl, oldUrl)
+                    context.putPrefString(PreferKey.webDavAccount, oldAccount)
+                    context.putPrefString(PreferKey.webDavPassword, oldPassword)
+                    context.putPrefString(PreferKey.webDavDir, oldDir)
+                    context.putPrefString(PreferKey.webDavDeviceName, oldDevice)
+                    AppWebDav.upConfig()
+                }
+                if (!webDavDialogShowing || generation != webDavDialogGeneration) return@launch
+                setWebDavBusy(false)
+                setWebDavStatus(
+                    context.getString(
+                        R.string.dual_webdav_status_failed,
+                        context.getString(R.string.dual_webdav_status_configured)
+                    ),
+                    Color.rgb(198, 69, 69)
+                )
+            }
+        }
+    }
+
+    private fun confirmClearWebDav() {
+        if (webDavDialogBusy) return
+        binaryPrompt.show(
+            title = context.getString(R.string.dual_webdav_clear),
+            summary = context.getString(R.string.dual_webdav_clear_confirm),
+            aLabel = context.getString(R.string.yes),
+            bLabel = context.getString(R.string.no),
+            onA = { clearWebDavConfigNow() },
+            onB = {},
+            onCancel = {}
+        )
+    }
+
+    private fun clearWebDavConfigNow() {
+        if (!webDavDialogShowing) return
+        hideWebDavDialog()
+        host.lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                context.removePref(PreferKey.webDavUrl)
+                context.removePref(PreferKey.webDavAccount)
+                context.removePref(PreferKey.webDavPassword)
+                context.removePref(PreferKey.webDavDir)
+                context.removePref(PreferKey.webDavDeviceName)
+                AppWebDav.upConfig()
+            }
+            context.toastOnUi(R.string.dual_webdav_cleared)
+            renderBackup()
+            host.onShelfShowModuleContext("backup")
+        }
+    }
+
     private fun requestTextInput(
         title: String,
         hint: String,
         value: String,
         onSave: (String) -> Unit
     ) {
-        textInputTitle = title
-        textInputHint = hint
-        textInputValue = value
-        textInputOnSave = onSave
-        navigate(Page.TEXT_INPUT)
+        showInputDialog(
+            title = title,
+            hint = hint,
+            label = context.getString(R.string.dual_group_name),
+            helper = context.getString(R.string.dual_input_group_helper),
+            value = value,
+            multiline = false,
+            onSave = onSave
+        )
     }
 
     private fun renderTextInput() = textInputBinding.run {
@@ -6162,6 +6887,46 @@ class DualShelfPresentation(
         editorMode = mode
         editorPayload = payload
         editorIsEdit = edit
+        if (!edit && (mode == EditorMode.BOOK_SOURCE || mode == EditorMode.RSS_SOURCE)) {
+            val title = context.getString(
+                if (mode == EditorMode.BOOK_SOURCE) R.string.dual_book_source_import
+                else R.string.dual_import_rss_source
+            )
+            val hint = context.getString(
+                if (mode == EditorMode.BOOK_SOURCE) R.string.dual_book_source_import_hint
+                else R.string.dual_rss_source_import_hint
+            )
+            val label = context.getString(
+                if (mode == EditorMode.BOOK_SOURCE) R.string.dual_input_source_content
+                else R.string.dual_subscription_source_content
+            )
+            showInputDialog(
+                title = title,
+                hint = hint,
+                label = label,
+                helper = context.getString(R.string.dual_source_import_helper),
+                value = "",
+                multiline = true
+            ) { raw ->
+                saveEditorContent(raw) {
+                    hideInputDialog()
+                    when (mode) {
+                        EditorMode.BOOK_SOURCE -> {
+                            renderSources()
+                            host.onShelfShowModuleContext("sources")
+                        }
+
+                        EditorMode.RSS_SOURCE -> {
+                            renderRssSources()
+                            host.onShelfShowModuleContext("rss_source")
+                        }
+
+                        else -> Unit
+                    }
+                }
+            }
+            return
+        }
         navigate(Page.EDITOR)
     }
 
@@ -6223,8 +6988,11 @@ class DualShelfPresentation(
     }
 
     private fun saveEditor() {
+        saveEditorContent(editorBinding.etEditor.text?.toString()?.trim().orEmpty())
+    }
+
+    private fun saveEditorContent(raw: String, onSuccess: (() -> Unit)? = null) {
         val mode = editorMode ?: return
-        val raw = editorBinding.etEditor.text?.toString()?.trim().orEmpty()
         if (raw.isEmpty()) {
             context.toastOnUi(R.string.dual_editor_empty)
             return
@@ -6327,7 +7095,7 @@ class DualShelfPresentation(
             context.toastOnUi(R.string.dual_saved)
             editorPayload = null
             editorIsEdit = false
-            goBack()
+            if (onSuccess != null) onSuccess() else goBack()
         }, {
             context.toastOnUi(R.string.dual_editor_invalid)
         })
@@ -6600,12 +7368,26 @@ class DualShelfPresentation(
     }
 
     override fun onBackPressed() {
-        goBack()
+        when {
+            webDavDialogShowing -> hideWebDavDialog()
+            inputDialogShowing -> hideInputDialog()
+            searchDialogShowing -> hideSearchDialog()
+            else -> goBack()
+        }
     }
 
     fun handleKey(event: KeyEvent): Boolean {
         if (binaryPrompt.isShowing) {
             return binaryPrompt.handleKey(event)
+        }
+        if (webDavDialogShowing) {
+            return handleWebDavDialogKey(event)
+        }
+        if (inputDialogShowing) {
+            return handleInputDialogKey(event)
+        }
+        if (searchDialogShowing) {
+            return handleSearchDialogKey(event)
         }
         if (!embeddedUpper && host.isUpperSecondaryActive()) {
             return host.handleUpperSecondaryKey(event)
@@ -6639,9 +7421,6 @@ class DualShelfPresentation(
             ) {
                 hideSoftInputFrom(shelfPageBinding.etShelfSearch)
                 closeSearch()
-            } else if (page == Page.SEARCH_RESULTS) {
-                hideSoftInputFrom(searchPageBinding.etSearchResults)
-                goBack()
             } else {
                 goBack()
             }
@@ -6667,7 +7446,6 @@ class DualShelfPresentation(
         when (page) {
             Page.SHELF -> return handleShelfKey(code, event)
             Page.EXPLORE_BOOKS -> return handleExploreGridKey(code, event)
-            Page.SEARCH_RESULTS -> return handleSearchResultsKey(code, event)
             Page.DISCOVER -> return handleDiscoverKey(code, event)
             Page.MANAGE -> return handleManageKey(code)
             Page.SETTINGS -> return handleSettingsKey(code)

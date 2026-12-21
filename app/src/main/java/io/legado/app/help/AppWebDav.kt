@@ -38,7 +38,7 @@ import java.io.File
  * webDav初始化会访问网络,不要放到主线程
  */
 object AppWebDav {
-    private const val defaultWebDavUrl = "https://dav.jianguoyun.com/dav/"
+    const val defaultWebDavUrl = "https://dav.jianguoyun.com/dav/"
     private val bookProgressUrl get() = "${rootWebDavUrl}bookProgress/"
     private val exportsWebDavUrl get() = "${rootWebDavUrl}books/"
     private val bgWebDavUrl get() = "${rootWebDavUrl}background/"
@@ -58,18 +58,20 @@ object AppWebDav {
         }
     }
 
-    private val rootWebDavUrl: String
-        get() {
-            val configUrl = appCtx.getPrefString(PreferKey.webDavUrl)?.trim()
-            var url = if (configUrl.isNullOrEmpty()) defaultWebDavUrl else configUrl
-            if (!url.endsWith("/")) url = "${url}/"
-            AppConfig.webDavDir?.trim()?.let {
-                if (it.isNotEmpty()) {
-                    url = "${url}${it}/"
-                }
-            }
-            return url
+    private fun buildRootWebDavUrl(url: String?, dir: String?): String {
+        var root = url?.trim().orEmpty().ifEmpty { defaultWebDavUrl }
+        if (!root.endsWith("/")) root = "${root}/"
+        dir?.trim()?.trim('/')?.takeIf { it.isNotEmpty() }?.let {
+            root = "${root}${it}/"
         }
+        return root
+    }
+
+    private val rootWebDavUrl: String
+        get() = buildRootWebDavUrl(
+            appCtx.getPrefString(PreferKey.webDavUrl),
+            AppConfig.webDavDir
+        )
 
     suspend fun upConfig() {
         kotlin.runCatching {
@@ -88,6 +90,31 @@ object AppWebDav {
                 defaultBookWebDav = RemoteBookWebDav(rootBooksUrl, mAuthorization)
                 authorization = mAuthorization
             }
+        }
+    }
+
+    /**
+     * 测试连接但不修改当前已保存的配置。
+     * makeAsDir 会在目录不存在时创建目录；授权失败或网络失败返回失败。
+     */
+    suspend fun testConfig(
+        url: String?,
+        account: String,
+        password: String,
+        dir: String?
+    ): Result<Unit> {
+        return runCatching {
+            if (account.isBlank() || password.isBlank()) {
+                error("WebDAV account or password is empty")
+            }
+            val root = buildRootWebDavUrl(url, dir)
+            val testAuthorization = Authorization(account, password)
+            val webDav = WebDav(root, testAuthorization)
+            if (!webDav.makeAsDir()) {
+                throw WebDavException("WebDAV connection failed")
+            }
+            webDav.listFiles()
+            Unit
         }
     }
 
