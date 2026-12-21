@@ -1710,4 +1710,19 @@ Start
     <string name="dual_video_ended">Playback ended</string>
     <string name="dual_video_error">Video playback failed</string>
     <string name="dual_video_hint">下屏控制播放，长按上屏视频画面 2× 倍速</string>
+    <string name="dual_cache_title">Cache</string>
+    <string name="dual_cache_subtitle">%1$s · %2$d chapters</string>
+    <string name="dual_cache_subtitle_unknown">%1$s · table of contents not loaded</string>
+    <string name="dual_cache_all">All</string>
+    <string name="dual_cache_range">Chapter range</string>
+    <string name="dual_cache_start">Start chapter</string>
+    <string name="dual_cache_end">End chapter</string>
+    <string name="dual_cache_helper">“All” caches the whole book; the range defaults to the current chapter through the last chapter</string>
+    <string name="dual_cache_start_action">Start caching</string>
+    <string name="dual_cache_started">Caching started</string>
+    <string name="dual_cache_invalid_range">Enter a chapter range between 1 and %1$d</string>
+    <string name="dual_cache_no_chapters">The table of contents is not loaded; chapter range caching is unavailable</string>
+    <string name="dual_cache_local_unsupported">Local books do not need caching</string>
+    <string name="change_source_current">Current</string>
+    <string name="change_source_current_source">Current source: %1$s</string>
 </resources>

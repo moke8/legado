@@ -182,9 +182,6 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         binding.btnInfo.setOnClickListener {
             shelf?.openBookEditFromHost()
         }
-        binding.tvChangeSource.setOnClickListener {
-            selectedBook()?.let(::showChangeSourceDialog)
-        }
         topBinding = ViewDualTopContextBinding.inflate(layoutInflater, binding.flContext, false)
         binding.flContext.addView(topBinding!!.root)
         observeEvent<ArrayList<Int>>(EventBus.UP_CONFIG) {
@@ -362,6 +359,20 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         if (book.isLocal) return
         changeSourceTarget = book
         showDialogFragment(ChangeBookSourceDialog(book.name, book.author))
+    }
+
+    private fun bookSourceLabel(book: Book): String {
+        if (book.isLocal) {
+            return getString(R.string.origin_format, getString(R.string.local))
+        }
+        return sourceLabel(book.originName, book.origin)
+    }
+
+    private fun sourceLabel(originName: String?, origin: String?): String {
+        val source = originName?.takeIf { it.isNotBlank() }
+            ?: origin?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.dual_book_source_empty)
+        return getString(R.string.origin_format, source)
     }
 
     override val oldBook: Book?
@@ -717,7 +728,6 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             binding.clContent.visibility = View.GONE
             binding.llEmpty.visibility = View.VISIBLE
             binding.ivBackground.setImageDrawable(null)
-            binding.tvChangeSource.visibility = View.GONE
             binding.tvUpperHints.visibility = View.GONE
             return
         }
@@ -739,14 +749,14 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         binding.btnContinue.visibility = View.GONE
         binding.btnInfo.visibility = View.GONE
         binding.tvHints.visibility = View.GONE
-        binding.tvChangeSource.visibility =
-            if (!editMode && !book.isLocal) View.VISIBLE else View.GONE
         binding.tvUpperHints.text = getString(R.string.dual_home_key_hints)
         binding.tvUpperHints.visibility = if (editMode) View.GONE else View.VISIBLE
         binding.tvTitle.text = if (editMode) editDraftName.ifBlank { book.name } else book.name
         binding.tvAuthor.text = if (editMode) editDraftAuthor else book.author
         binding.tvAuthor.visibility =
             if (binding.tvAuthor.text.isNullOrBlank()) View.GONE else View.VISIBLE
+        binding.tvSource.text = bookSourceLabel(book)
+        binding.tvSource.visibility = View.VISIBLE
 
         val hasProgress =
             book.durChapterIndex > 0 || !book.durChapterTitle.isNullOrBlank()
@@ -820,6 +830,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         binding.tvTitle.text = book.name
         binding.tvAuthor.text = book.author
         binding.tvAuthor.visibility = if (book.author.isBlank()) View.GONE else View.VISIBLE
+        binding.tvSource.text = sourceLabel(book.originName, book.origin)
+        binding.tvSource.visibility = View.VISIBLE
         val intro = book.intro.orEmpty()
         binding.tvDescription.text = intro
         binding.tvDescription.visibility = if (intro.isBlank()) View.GONE else View.VISIBLE
@@ -832,7 +844,6 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         binding.btnContinue.visibility = View.GONE
         binding.btnInfo.visibility = View.GONE
         binding.tvHints.visibility = View.GONE
-        binding.tvChangeSource.visibility = View.GONE
         binding.tvUpperHints.text = getString(R.string.dual_explore_key_hints)
         binding.tvUpperHints.visibility = View.VISIBLE
         binding.ivCover.load(book.coverUrl, book.name, book.author, false, book.origin)
@@ -960,7 +971,6 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
     }
 
     private fun showContextOverlay() {
-        binding.tvChangeSource.visibility = View.GONE
         binding.tvUpperHints.visibility = View.GONE
         binding.flContext.visibility = View.VISIBLE
         binding.clContent.visibility = View.GONE

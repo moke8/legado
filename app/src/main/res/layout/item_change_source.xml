@@ -56,6 +56,26 @@
         android:singleLine="true"
         tools:text="author"
         android:textColor="@color/secondaryText"
+        app:layout_constraintRight_toLeftOf="@+id/tv_current"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/tv_current"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/bg_dual_action_chip"
+        android:includeFontPadding="false"
+        android:paddingStart="6dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="3dp"
+        android:text="@string/change_source_current"
+        android:textColor="@color/primaryText"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:visibility="gone"
         app:layout_constraintRight_toLeftOf="@+id/iv_checked"
         app:layout_constraintTop_toTopOf="parent" />
 

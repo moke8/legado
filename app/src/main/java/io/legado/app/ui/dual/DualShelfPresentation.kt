@@ -66,6 +66,7 @@ import io.legado.app.data.entities.RuleSub
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.data.entities.TxtTocRule
+import io.legado.app.databinding.ViewDualDialogCacheBinding
 import io.legado.app.databinding.ViewDualDialogInputBinding
 import io.legado.app.databinding.ViewDualDialogWebdavBinding
 import io.legado.app.databinding.ViewDualDialogSearchBinding
@@ -107,6 +108,7 @@ import io.legado.app.model.remote.RemoteBook
 import io.legado.app.model.rss.Rss
 import io.legado.app.model.webBook.SearchModel
 import io.legado.app.model.webBook.WebBook
+import io.legado.app.model.CacheBook
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.dual.DualRowAdapter.DualRowItem
@@ -314,6 +316,16 @@ class DualShelfPresentation(
         }
     }
 
+    private val cacheDialogBinding by lazy {
+        ViewDualDialogCacheBinding.inflate(
+            LayoutInflater.from(context), binding.root, false
+        ).also {
+            binding.root.addView(it.root)
+            it.root.visibility = View.GONE
+            setupCacheDialog(it)
+        }
+    }
+
     private var manageSetupDone = false
     private var settingsSetupDone = false
     private var listSetupDone = false
@@ -432,6 +444,10 @@ class DualShelfPresentation(
     private var webDavDialogFocus = 0
     private var webDavDialogGeneration = 0
     private var webDavPasswordVisible = false
+    private var cacheDialogShowing = false
+    private var cacheDialogBook: Book? = null
+    private var cacheDialogFocus = 0
+    private var cacheDialogAll = false
 
     private var currentRssSource: RssSource? = null
     private var rssSortList: List<Pair<String, String>> = emptyList()
@@ -853,6 +869,7 @@ class DualShelfPresentation(
         if (webDavDialogShowing) hideWebDavDialog()
         if (inputDialogShowing) hideInputDialog()
         if (searchDialogShowing) hideSearchDialog()
+        if (cacheDialogShowing) hideCacheDialog()
         super.onStop()
     }
 
@@ -1936,34 +1953,58 @@ class DualShelfPresentation(
     }
 
     private fun openShelfBookMenu(book: Book) {
-        requestChooser(
-            title = book.name,
-            rows = listOf(
+        val rows = mutableListOf(
+            DualRowItem(
+                id = "detail",
+                title = context.getString(R.string.dual_book_detail),
+                iconRes = R.drawable.ic_book_has,
+                color = 0xFF3F7EE8.toInt(),
+                payload = book
+            )
+        )
+        if (!book.isLocal) {
+            rows.add(
                 DualRowItem(
-                    id = "detail",
-                    title = context.getString(R.string.dual_book_detail),
-                    iconRes = R.drawable.ic_book_has,
-                    color = 0xFF3F7EE8.toInt(),
-                    payload = book
-                ),
-                DualRowItem(
-                    id = "edit",
-                    title = context.getString(R.string.edit),
-                    iconRes = R.drawable.ic_edit,
-                    color = 0xFF5B5BFF.toInt(),
-                    payload = book
-                ),
-                DualRowItem(
-                    id = "multi",
-                    title = context.getString(R.string.multi_select),
-                    iconRes = R.drawable.ic_check,
-                    color = 0xFF0E8F9E.toInt(),
+                    id = "change_source",
+                    title = context.getString(R.string.change_origin),
+                    iconRes = R.drawable.ic_swap_horiz,
+                    color = 0xFF7C5CFF.toInt(),
                     payload = book
                 )
             )
-        ) { id ->
+            rows.add(
+                DualRowItem(
+                    id = "cache",
+                    title = context.getString(R.string.offline_cache),
+                    iconRes = R.drawable.ic_download,
+                    color = 0xFF3F7EE8.toInt(),
+                    payload = book
+                )
+            )
+        }
+        rows.add(
+            DualRowItem(
+                id = "edit",
+                title = context.getString(R.string.edit),
+                iconRes = R.drawable.ic_edit,
+                color = 0xFF5B5BFF.toInt(),
+                payload = book
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "multi",
+                title = context.getString(R.string.multi_select),
+                iconRes = R.drawable.ic_check,
+                color = 0xFF0E8F9E.toInt(),
+                payload = book
+            )
+        )
+        requestChooser(title = book.name, rows = rows) { id ->
             when (id) {
                 "detail" -> host.onShelfOpenBookInfo(book)
+                "change_source" -> host.onShelfChangeSource(book)
+                "cache" -> showCacheDialog(book)
                 "edit" -> openBookEdit(book)
                 "multi" -> toggleMulti(true)
             }
@@ -2008,15 +2049,26 @@ class DualShelfPresentation(
 
     private fun renderBookInfo() = bookInfoBinding.run {
         val book = bookInfoBook ?: return
-        btnBookInfoChangeSource.visibility = if (book.isLocal) View.GONE else View.VISIBLE
-        btnBookInfoChangeSource.setOnClickListener { host.onShelfChangeSource(book) }
         tvBookInfoTitle.text = book.name
         tvBookInfoAuthor.text = book.author
         tvBookInfoAuthor.visibility = if (book.author.isBlank()) View.GONE else View.VISIBLE
+        tvBookInfoSource.text = bookSourceLabel(book)
+        tvBookInfoSource.visibility = View.VISIBLE
         tvBookInfoStatus.text = context.getString(R.string.dual_book_info_status)
         tvBookInfoIntro.text = book.intro?.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.dual_book_intro_empty)
         ivBookInfoCover.load(book.getDisplayCover(), book.name, book.author, false, book.origin)
+    }
+
+    private fun bookSourceLabel(book: Book): String {
+        val source = if (book.isLocal) {
+            context.getString(R.string.local)
+        } else {
+            book.originName?.takeIf { it.isNotBlank() }
+                ?: book.origin?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.dual_book_source_empty)
+        }
+        return context.getString(R.string.origin_format, source)
     }
 
     private fun renderBookEdit() = bookEditBinding.run {
@@ -5660,6 +5712,208 @@ class DualShelfPresentation(
         return false
     }
 
+    // ---- 弹窗：缓存 ----
+
+    private fun setupCacheDialog(b: ViewDualDialogCacheBinding) = b.run {
+        btnCacheClose.setOnClickListener { hideCacheDialog() }
+        btnCacheCancel.setOnClickListener { hideCacheDialog() }
+        btnCacheAll.setOnClickListener {
+            cacheDialogFocus = 0
+            setCacheDialogMode(true)
+        }
+        btnCacheRange.setOnClickListener {
+            cacheDialogFocus = 1
+            setCacheDialogMode(false)
+        }
+        btnCacheConfirm.setOnClickListener { confirmCacheDialog() }
+    }
+
+    private fun cacheDialogTargets(): List<View> = cacheDialogBinding.run {
+        val targets = mutableListOf<View>()
+        targets.add(btnCacheAll)
+        targets.add(btnCacheRange)
+        if (!cacheDialogAll) {
+            targets.add(etCacheStart)
+            targets.add(etCacheEnd)
+        }
+        targets.add(btnCacheCancel)
+        targets.add(btnCacheConfirm)
+        targets
+    }
+
+    private fun showCacheDialog(book: Book) {
+        if (book.isLocal) {
+            context.toastOnUi(R.string.dual_cache_local_unsupported)
+            return
+        }
+        val b = cacheDialogBinding
+        val total = book.totalChapterNum.coerceAtLeast(0)
+        val defaultStart = (book.durChapterIndex + 1).coerceAtLeast(1).let {
+            if (total > 0) it.coerceAtMost(total) else it
+        }
+        cacheDialogBook = book
+        cacheDialogAll = total <= 0
+        b.tvCacheDialogSubtitle.text = if (total > 0) {
+            context.getString(R.string.dual_cache_subtitle, book.name, total)
+        } else {
+            context.getString(R.string.dual_cache_subtitle_unknown, book.name)
+        }
+        b.etCacheStart.setText(defaultStart.toString())
+        b.etCacheEnd.setText(if (total > 0) total.toString() else "")
+        b.tvCacheStatus.text = ""
+        b.tvCacheStatus.visibility = View.GONE
+        b.llCacheRange.visibility = if (cacheDialogAll) View.GONE else View.VISIBLE
+        updateCacheOptionStyles()
+        val metrics = context.resources.displayMetrics
+        b.cacheDialogCard.layoutParams = b.cacheDialogCard.layoutParams.apply {
+            width = minOf((metrics.widthPixels * 0.62f).toInt(), dp(500))
+        }
+        cacheDialogShowing = true
+        cacheDialogFocus = if (cacheDialogAll) 0 else 1
+        b.root.visibility = View.VISIBLE
+        b.root.bringToFront()
+        setModalBackdropBlur(true)
+        updateCacheDialogFocus()
+    }
+
+    private fun hideCacheDialog() {
+        if (!cacheDialogShowing) return
+        val b = cacheDialogBinding
+        cacheDialogShowing = false
+        cacheDialogBook = null
+        cacheDialogFocus = 0
+        b.root.visibility = View.GONE
+        hideSoftInputFrom(b.etCacheEnd)
+        clearPadCursor()
+        setModalBackdropBlur(false)
+    }
+
+    private fun setCacheDialogMode(all: Boolean) {
+        cacheDialogAll = all
+        val b = cacheDialogBinding
+        b.llCacheRange.visibility = if (all) View.GONE else View.VISIBLE
+        b.tvCacheStatus.visibility = View.GONE
+        updateCacheOptionStyles()
+        updateCacheDialogFocus()
+    }
+
+    private fun updateCacheOptionStyles() = cacheDialogBinding.run {
+        val activeBackground = R.drawable.bg_dual_chip_active
+        val normalBackground = R.drawable.bg_dual_chip
+        btnCacheAll.setBackgroundResource(
+            if (cacheDialogAll) activeBackground else normalBackground
+        )
+        btnCacheRange.setBackgroundResource(
+            if (cacheDialogAll) normalBackground else activeBackground
+        )
+        btnCacheAll.setTextColor(
+            if (cacheDialogAll) Color.WHITE
+            else ContextCompat.getColor(context, R.color.primaryText)
+        )
+        btnCacheRange.setTextColor(
+            if (cacheDialogAll) ContextCompat.getColor(context, R.color.primaryText)
+            else Color.WHITE
+        )
+    }
+
+    private fun updateCacheDialogFocus() {
+        if (!cacheDialogShowing) return
+        val targets = cacheDialogTargets()
+        cacheDialogFocus = cacheDialogFocus.coerceIn(0, targets.lastIndex)
+        val focused = targets[cacheDialogFocus]
+        setPadCursor(focused)
+        cacheDialogBinding.run {
+            styleDialogActionButton(btnCacheCancel, focused === btnCacheCancel, false)
+            styleDialogActionButton(btnCacheConfirm, focused === btnCacheConfirm, true)
+        }
+    }
+
+    private fun moveCacheDialogFocus(delta: Int) {
+        val targets = cacheDialogTargets()
+        if (targets.isEmpty()) return
+        cacheDialogFocus = (cacheDialogFocus + delta + targets.size) % targets.size
+        updateCacheDialogFocus()
+    }
+
+    private fun activateCacheDialogTarget() {
+        val target = cacheDialogTargets().getOrNull(cacheDialogFocus) ?: return
+        if (target is EditText) {
+            showSoftInput(target)
+        } else {
+            target.performClick()
+        }
+    }
+
+    private fun handleCacheDialogKey(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val code = event.keyCode
+        if (DualKeyBindings.matches(context, DualKeyBindings.BACK, code)) {
+            if (event.repeatCount == 0) hideCacheDialog()
+            return true
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                moveCacheDialogFocus(-1)
+                return true
+            }
+
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                moveCacheDialogFocus(1)
+                return true
+            }
+
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val current = cacheDialogTargets().getOrNull(cacheDialogFocus)
+                if (current is EditText) return false
+                moveCacheDialogFocus(if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+                return true
+            }
+        }
+        if (DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code) ||
+            code == KeyEvent.KEYCODE_ENTER ||
+            code == KeyEvent.KEYCODE_DPAD_CENTER ||
+            code == KeyEvent.KEYCODE_NUMPAD_ENTER
+        ) {
+            if (event.repeatCount == 0) activateCacheDialogTarget()
+            return true
+        }
+        return false
+    }
+
+    private fun confirmCacheDialog() {
+        val book = cacheDialogBook ?: return
+        val total = book.totalChapterNum.coerceAtLeast(0)
+        val b = cacheDialogBinding
+        val startIndex: Int
+        val endIndex: Int
+        if (cacheDialogAll) {
+            startIndex = 0
+            endIndex = if (total > 0) total - 1 else -1
+        } else {
+            if (total <= 0) {
+                showCacheDialogError(context.getString(R.string.dual_cache_no_chapters))
+                return
+            }
+            val defaultStart = (book.durChapterIndex + 1).coerceAtLeast(1).coerceAtMost(total)
+            val start = b.etCacheStart.text?.toString()?.trim()?.toIntOrNull() ?: defaultStart
+            val end = b.etCacheEnd.text?.toString()?.trim()?.toIntOrNull() ?: total
+            if (start !in 1..total || end !in 1..total || start > end) {
+                showCacheDialogError(context.getString(R.string.dual_cache_invalid_range, total))
+                return
+            }
+            startIndex = start - 1
+            endIndex = end - 1
+        }
+        CacheBook.start(host.hostContext, book, startIndex, endIndex)
+        hideCacheDialog()
+        context.toastOnUi(R.string.dual_cache_started)
+    }
+
+    private fun showCacheDialogError(message: String) {
+        cacheDialogBinding.tvCacheStatus.text = message
+        cacheDialogBinding.tvCacheStatus.visibility = View.VISIBLE
+    }
+
     // ---- 弹窗：通用简单输入 ----
 
     private fun setupInputDialog(b: ViewDualDialogInputBinding) = b.run {
@@ -7372,6 +7626,7 @@ class DualShelfPresentation(
             webDavDialogShowing -> hideWebDavDialog()
             inputDialogShowing -> hideInputDialog()
             searchDialogShowing -> hideSearchDialog()
+            cacheDialogShowing -> hideCacheDialog()
             else -> goBack()
         }
     }
@@ -7388,6 +7643,9 @@ class DualShelfPresentation(
         }
         if (searchDialogShowing) {
             return handleSearchDialogKey(event)
+        }
+        if (cacheDialogShowing) {
+            return handleCacheDialogKey(event)
         }
         if (!embeddedUpper && host.isUpperSecondaryActive()) {
             return host.handleUpperSecondaryKey(event)

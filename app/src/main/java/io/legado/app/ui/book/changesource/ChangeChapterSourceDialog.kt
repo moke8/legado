@@ -203,7 +203,10 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
     }
 
     private fun initBottomBar() {
-        binding.tvDur.text = callBack?.oldBook?.originName
+        binding.tvDur.text = getString(
+            R.string.change_source_current_source,
+            callBack?.oldBook?.originName.orEmpty()
+        )
         binding.tvDur.setOnClickListener {
             scrollToDurSource()
         }

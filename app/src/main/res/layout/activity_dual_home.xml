@@ -64,7 +64,6 @@
                 android:ellipsize="end"
                 android:includeFontPadding="false"
                 android:maxLines="2"
-                android:paddingEnd="78dp"
                 android:textColor="#FFFFFFFF"
                 android:textSize="26sp"
                 android:textStyle="bold"
@@ -81,6 +80,18 @@
                 android:textColor="#CCFFFFFF"
                 android:textSize="15sp"
                 tools:text="作者" />
+
+            <TextView
+                android:id="@+id/tvSource"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#B3FFFFFF"
+                android:textSize="13sp"
+                tools:text="来源：xxx" />
 
             <TextView
                 android:id="@+id/tvDescription"
@@ -210,27 +221,6 @@
                 android:textSize="12sp" />
             </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
-
-    <TextView
-        android:id="@+id/tvChangeSource"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="22dp"
-        android:background="@drawable/bg_dual_action_pill"
-        android:clickable="true"
-        android:focusable="true"
-        android:includeFontPadding="false"
-        android:paddingStart="12dp"
-        android:paddingTop="7dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="7dp"
-        android:text="@string/change_origin"
-        android:textColor="#FFFFFFFF"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/llEmpty"

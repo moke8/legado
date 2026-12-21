@@ -49,23 +49,6 @@
                     android:textStyle="bold"
                     tools:text="书名" />
 
-                <TextView
-                    android:id="@+id/btnBookInfoChangeSource"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_dual_action_pill"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:includeFontPadding="false"
-                    android:paddingStart="10dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="10dp"
-                    android:paddingBottom="6dp"
-                    android:text="@string/change_origin"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
             </LinearLayout>
 
             <TextView
@@ -77,6 +60,23 @@
                 android:textColor="@color/tv_text_summary"
                 android:textSize="14sp"
                 tools:text="作者" />
+
+            <TextView
+                android:id="@+id/tvBookInfoSource"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_dual_chip"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="9dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="9dp"
+                android:paddingBottom="5dp"
+                android:textColor="@color/tv_text_summary"
+                android:textSize="11sp"
+                tools:text="来源：xxx" />
 
             <TextView
                 android:id="@+id/tvBookInfoStatus"

@@ -78,6 +78,14 @@ class ChangeChapterSourceAdapter(
                     }
                 }
             }
+            val isCurrent = callBack.oldBookUrl == item.bookUrl
+            if (isCurrent) {
+                ivChecked.visible()
+                tvCurrent.visible()
+            } else {
+                ivChecked.invisible()
+                tvCurrent.gone()
+            }
             val score = callBack.getBookScore(item)
             if (score > 0) {
                 binding.ivBad.gone()

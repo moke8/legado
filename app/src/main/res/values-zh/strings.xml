@@ -1708,4 +1708,19 @@ Start
     <string name="dual_video_ended">播放结束</string>
     <string name="dual_video_error">视频播放失败</string>
     <string name="dual_video_hint">轻点或按 X 暂停/播放，长按打开菜单</string>
+    <string name="dual_cache_title">缓存</string>
+    <string name="dual_cache_subtitle">《%1$s》共 %2$d 章</string>
+    <string name="dual_cache_subtitle_unknown">《%1$s》目录待加载</string>
+    <string name="dual_cache_all">全部</string>
+    <string name="dual_cache_range">章节范围</string>
+    <string name="dual_cache_start">开始章节</string>
+    <string name="dual_cache_end">结束章节</string>
+    <string name="dual_cache_helper">选择“全部”缓存整本书；章节范围默认从当前阅读章节到最后一章</string>
+    <string name="dual_cache_start_action">开始缓存</string>
+    <string name="dual_cache_started">已开始缓存</string>
+    <string name="dual_cache_invalid_range">请输入 1 到 %1$d 之间的章节范围</string>
+    <string name="dual_cache_no_chapters">书籍目录尚未加载，暂时无法缓存章节范围</string>
+    <string name="dual_cache_local_unsupported">本地书籍无需缓存</string>
+    <string name="change_source_current">当前</string>
+    <string name="change_source_current_source">当前书源：%1$s</string>
 </resources>
