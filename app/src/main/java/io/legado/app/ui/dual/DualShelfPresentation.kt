@@ -182,7 +182,7 @@ class DualShelfPresentation(
     private enum class Page {
         SHELF, MANAGE, SETTINGS,
         GROUPS, SOURCES, IMPORT, REPLACE, BACKUP, TTS, STORAGE,
-        DISCOVER, EXPLORE_BOOKS, SEARCH_RESULTS, RSS, RSS_SORTS, RSS_ARTICLES, RSS_READ,
+        DISCOVER, EXPLORE_BOOKS, RSS, RSS_SORTS, RSS_ARTICLES, RSS_READ,
         RSS_SOURCES, RULE_SUB,
         READ_RECORDS, BOOKMARKS, DICT_RULES, TXT_RULES, THEME, OTHER, MORE,
         REMOTE_BOOKS, FILE_MANAGE,
@@ -2588,8 +2588,8 @@ class DualShelfPresentation(
             primaryAction = { backupNow() }
         )
         loadIo({
-            val configured = !getPrefString(PreferKey.webDavAccount).isNullOrBlank() &&
-                !getPrefString(PreferKey.webDavPassword).isNullOrBlank()
+            val configured = !context.getPrefString(PreferKey.webDavAccount).isNullOrBlank() &&
+                !context.getPrefString(PreferKey.webDavPassword).isNullOrBlank()
             Triple(
                 AppWebDav.isOk,
                 configured,
@@ -5832,10 +5832,10 @@ class DualShelfPresentation(
     }
 
     private fun showWebDavDialog() = webDavDialogBinding.run {
-        val url = getPrefString(PreferKey.webDavUrl).orEmpty().trim()
+        val url = context.getPrefString(PreferKey.webDavUrl).orEmpty().trim()
             .ifEmpty { AppWebDav.defaultWebDavUrl }
-        val account = getPrefString(PreferKey.webDavAccount).orEmpty()
-        val password = getPrefString(PreferKey.webDavPassword).orEmpty()
+        val account = context.getPrefString(PreferKey.webDavAccount).orEmpty()
+        val password = context.getPrefString(PreferKey.webDavPassword).orEmpty()
         val dir = AppConfig.webDavDir.orEmpty().ifBlank { "legado" }
         val device = AppConfig.webDavDeviceName.orEmpty().ifBlank { Build.MODEL }
         etWebDavUrl.setText(url)
@@ -6080,11 +6080,11 @@ class DualShelfPresentation(
         if (webDavDialogBusy) return
         val input = readWebDavInput() ?: return
         val generation = ++webDavDialogGeneration
-        val oldUrl = getPrefString(PreferKey.webDavUrl)
-        val oldAccount = getPrefString(PreferKey.webDavAccount)
-        val oldPassword = getPrefString(PreferKey.webDavPassword)
-        val oldDir = getPrefString(PreferKey.webDavDir)
-        val oldDevice = getPrefString(PreferKey.webDavDeviceName)
+        val oldUrl = context.getPrefString(PreferKey.webDavUrl)
+        val oldAccount = context.getPrefString(PreferKey.webDavAccount)
+        val oldPassword = context.getPrefString(PreferKey.webDavPassword)
+        val oldDir = context.getPrefString(PreferKey.webDavDir)
+        val oldDevice = context.getPrefString(PreferKey.webDavDeviceName)
         setWebDavBusy(true)
         setWebDavStatus(
             context.getString(R.string.dual_webdav_status_saving),
