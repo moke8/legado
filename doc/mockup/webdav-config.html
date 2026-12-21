@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · WebDAV 配置弹窗设计稿</title>
+<style>
+@font-face{font-family:'Noto Sans SC Local';src:url('../promo/assets/fonts/NotoSansSC.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Noto Serif SC Local';src:url('../promo/assets/fonts/NotoSerifSC.ttf') format('truetype');font-weight:100 900;font-display:swap}
+:root{
+  --ink:#15171f;
+  --ink-soft:#3c4050;
+  --muted:#7c8090;
+  --line:#e6e8f0;
+  --field:#f5f6fb;
+  --accent:#c04f87;
+  --accent-strong:#b43d78;
+  --accent-soft:#fff0f6;
+  --blue:#3f7ee8;
+  --blue-soft:#eaf1ff;
+  --green:#1f9478;
+  --green-soft:#e7f7f1;
+  --red:#c64545;
+  --red-soft:#fff0f0;
+  --sans:"Noto Sans SC Local","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(1200px 700px at 50% -10%,#1b2030 0%,#0a0c12 55%,#06070a 100%);
+  color:#e8e9ef;
+  font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;
+}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #b7aaff;outline-offset:2px}
+svg{display:block}
+.page-head{
+  width:min(1380px,94vw);margin:0 auto;padding:24px 0 18px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;
+}
+.brand{font-size:16px;font-weight:700;letter-spacing:.02em;color:#fff;white-space:nowrap}
+.brand span{font-weight:500;color:#b7aaff;font-size:13px;margin-left:4px}
+.head-sub{font-size:12.5px;color:#8d91a3}
+.state-switch{margin-left:auto;display:flex;align-items:center;gap:3px;padding:3px;border-radius:13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09)}
+.state-switch .label{font-size:11px;color:#8d91a3;padding:0 9px;white-space:nowrap}
+.state-switch button{border:0;background:transparent;color:#a7abbd;font-size:12px;padding:7px 12px;border-radius:9px;transition:background .15s,color .15s;white-space:nowrap}
+.state-switch button:hover{color:#fff}
+.state-switch button.on{background:linear-gradient(135deg,#6b5bff,#8b5cf6);color:#fff;box-shadow:0 4px 14px rgba(107,91,255,.32)}
+.board{
+  width:min(1380px,94vw);margin:0 auto;padding-bottom:48px;
+  display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start;
+}
+.stage{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.stage-label{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#8d91a3;padding:0 2px}
+.stage-label b{color:#d7d9e6;font-weight:600}
+.stage-label span{font-variant-numeric:tabular-nums}
+.device{
+  width:100%;padding:14px;border-radius:32px;
+  background:linear-gradient(155deg,#30343f 0%,#1c1e26 42%,#111218 100%);
+  box-shadow:0 36px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.14);
+}
+.screen-wrap{position:relative;width:100%;overflow:hidden;border-radius:18px;background:#f4f5fa;box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.06)}
+.screen{position:absolute;top:0;left:0;width:960px;height:720px;transform-origin:top left;overflow:hidden;background:linear-gradient(180deg,#f4f5fa 0%,#eceef6 100%);color:var(--ink)}
+.stage-caption{width:100%;font-size:11.5px;color:#8d91a3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
+.stage-caption .pipe{display:inline-flex;align-items:center;gap:7px}
+.stage-caption kbd{font-family:inherit;font-size:10px;padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#c9cbdb}
+.notes{padding:18px 18px 6px;border-radius:20px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.notes h2{margin:0 0 6px;font-size:14px;color:#fff;font-weight:700;letter-spacing:.02em}
+.notes .lead{margin:0 0 10px;font-size:11.5px;line-height:1.65;color:#9196a8}
+.note{display:flex;gap:10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.07);font-size:12px;line-height:1.65;color:#aeb2c4}
+.note b{display:block;color:#e6e8f0;font-size:12px;font-weight:600;margin-bottom:2px}
+.note .tag{flex:0 0 auto;height:20px;padding:0 7px;border-radius:6px;display:inline-flex;align-items:center;background:rgba(183,170,255,.14);color:#b9adff;font-size:10.5px;font-weight:600;white-space:nowrap}
+.note.accent .tag{background:rgba(224,112,162,.15);color:#ff9bc5}
+.note:last-child{padding-bottom:14px}
+
+/* ---------------- lower screen: backup page ---------------- */
+.bottom-view{position:relative;width:960px;height:720px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,#f4f5fa 0%,#eceef6 100%);color:#15171f}
+.bottom-nav{height:58px;flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:0 20px}
+.tab{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:#5b5f70;font-weight:600;font-size:14px;white-space:nowrap}
+.tab .ico{width:17px;height:17px}
+.tab.active{background:#16171d;color:#fff;box-shadow:0 6px 16px rgba(20,22,32,.2)}
+.keycap{width:25px;height:27px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#8b8fa1;background:rgba(20,22,32,.055);border:1px solid rgba(20,22,32,.07);flex:0 0 auto}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:9px;color:#666b7c;font-size:12px;white-space:nowrap}
+.subhead{height:58px;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 22px}
+.subhead .back{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.72);color:#4e5262;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;box-shadow:0 2px 8px rgba(20,22,32,.04)}
+.subhead .back svg{width:17px;height:17px}
+.subhead h2{margin:0;font-size:19px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.subhead .spacer{flex:1}
+.pill{height:34px;padding:0 14px;border-radius:999px;border:0;font-size:12.5px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.pill.soft{background:#f8eaf4;color:#a63c71;border:1px solid #efd4e4}
+.pill.primary{background:linear-gradient(135deg,#d65a92,#e66aa0);color:#fff;box-shadow:0 6px 14px rgba(214,90,146,.24)}
+.rows{flex:1;min-height:0;overflow-y:auto;padding:4px 22px 12px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;gap:13px;width:100%;padding:13px 14px;background:rgba(255,255,255,.8);border:0;border-radius:16px;text-align:left;color:inherit;box-shadow:0 4px 14px rgba(20,22,32,.04);flex:0 0 auto}
+.row.selected{background:#fff;box-shadow:0 0 0 2px #5b5bdc inset,0 6px 18px rgba(91,91,220,.10)}
+.row .ricon{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.row .ricon svg{width:21px;height:21px}
+.row .mtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.row .mtext strong{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .mtext span{font-size:11.5px;color:#7d8191;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .arrow,.row .chevron{width:16px;height:16px;color:#a0a4b3;flex:0 0 auto}
+.row .chevron{color:#8d91a2}
+.hints{height:34px;flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 22px 2px;font-size:11.5px;color:#6f7282}
+.glyph{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#20232d;color:#fff;font-size:10px;font-weight:700;line-height:1;margin-right:4px}
+.toast{position:absolute;left:50%;bottom:38px;transform:translate(-50%,10px);background:rgba(20,22,32,.92);color:#fff;padding:9px 15px;border-radius:999px;font-size:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------------- dim / modal ---------------- */
+.overlay{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(12,14,22,.38);backdrop-filter:blur(2px);padding:24px}
+.modal{width:600px;max-width:94%;max-height:660px;overflow-y:auto;background:#fbfbfd;border-radius:24px;border:1px solid rgba(255,255,255,.9);box-shadow:0 30px 75px rgba(7,9,15,.38);padding:22px 24px 20px;color:var(--ink);scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.16) transparent}
+.modal-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
+.modal-title{flex:1;min-width:0}
+.modal-title h3{margin:0;font-size:20px;font-weight:700;letter-spacing:.01em}
+.modal-title p{margin:5px 0 0;font-size:11.5px;line-height:1.5;color:#7c8090}
+.close{width:32px;height:32px;border-radius:50%;border:0;background:rgba(20,22,32,.055);color:#656a7b;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transition:background .15s}
+.close:hover{background:rgba(20,22,32,.1)}
+.close svg{width:15px;height:15px}
+.form{display:flex;flex-direction:column;gap:12px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{min-width:0;display:flex;flex-direction:column;gap:5px}
+.field label{font-size:11.5px;font-weight:600;color:#6e7282;letter-spacing:.01em;padding-left:2px}
+.input-wrap{position:relative;display:flex;align-items:center;background:var(--field);border:1px solid #e5e7f0;border-radius:12px;min-height:42px;transition:border-color .15s,box-shadow .15s,background .15s}
+.input-wrap:focus-within{background:#fff;border-color:#c04f87;box-shadow:0 0 0 3px rgba(192,79,135,.10)}
+.input-wrap input{width:100%;min-width:0;height:40px;border:0;outline:0;background:transparent;color:#1a1c24;font-size:13px;padding:0 12px;border-radius:12px}
+.input-wrap input::placeholder{color:#a0a4b3}
+.input-wrap input:-webkit-autofill{box-shadow:0 0 0 1000px var(--field) inset;-webkit-text-fill-color:#1a1c24}
+.input-wrap .eye{width:34px;height:34px;border:0;background:transparent;color:#8b8fa1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin-right:4px;border-radius:9px}
+.input-wrap .eye:hover{background:rgba(20,22,32,.05);color:#4c5060}
+.input-wrap .eye svg{width:17px;height:17px}
+.input-wrap .lock{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;color:#a0a4b3;flex:0 0 auto;margin-right:2px}
+.input-wrap .lock svg{width:16px;height:16px}
+.status{display:flex;align-items:flex-start;gap:8px;min-height:34px;padding:9px 11px;border-radius:11px;font-size:11.5px;line-height:1.5;margin-top:2px}
+.status[hidden]{display:none}
+.status .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;margin-top:4px;background:currentColor}
+.status.info{background:var(--blue-soft);color:#3864bd}
+.status.ok{background:var(--green-soft);color:#187a63}
+.status.error{background:var(--red-soft);color:#b33c3c}
+.status.loading{background:var(--blue-soft);color:#3864bd}
+.spinner{width:12px;height:12px;border:2px solid rgba(56,100,189,.22);border-top-color:#3f7ee8;border-radius:50%;animation:spin .8s linear infinite;flex:0 0 auto;margin-top:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.modal-foot{display:flex;align-items:center;gap:8px;margin-top:16px;padding-top:2px}
+.modal-foot .clear{border:0;background:transparent;color:#c64545;font-size:11.5px;padding:8px 4px;margin-right:auto;white-space:nowrap}
+.modal-foot .clear[hidden]{display:none}
+.btn{height:40px;padding:0 15px;border-radius:12px;border:1px solid #e3e5ee;background:#fff;color:#3e4252;font-size:12.5px;font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,filter .15s}
+.btn:hover{background:#f6f7fb}
+.btn.ghost{border-color:transparent;background:transparent;color:#74798a}
+.btn.ghost:hover{background:rgba(20,22,32,.05)}
+.btn.primary{border-color:transparent;background:linear-gradient(135deg,#c4538b,#e35d96);color:#fff;box-shadow:0 8px 18px rgba(192,79,135,.24);padding:0 20px}
+.btn.primary:hover{filter:brightness(1.04)}
+.btn[disabled]{opacity:.45;cursor:default;filter:none}
+.mini-note{margin:10px 0 0;font-size:10.5px;color:#9a9eae;line-height:1.5;padding-left:2px}
+@media (max-width:1100px){
+  .board{grid-template-columns:minmax(0,1fr)}
+  .notes{order:2}
+}
+@media (max-width:720px){
+  .page-head{padding-top:16px}
+  .state-switch{margin-left:0}
+  .state-switch .label{display:none}
+  .device{padding:9px;border-radius:24px}
+  .modal{padding:18px 16px 16px}
+  .field-row{grid-template-columns:1fr}
+  .modal-foot{flex-wrap:wrap}
+  .modal-foot .clear{width:100%;text-align:left}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="head-sub">WebDAV 配置弹窗 · 下屏设计确认稿</div>
+  <div class="state-switch" aria-label="预览状态">
+    <span class="label">预览状态</span>
+    <button data-state="unconfigured">未配置</button>
+    <button data-state="connected" class="on">已连接</button>
+    <button data-state="connecting">连接中</button>
+    <button data-state="error">连接失败</button>
+  </div>
+</header>
+
+<main class="board">
+  <section class="stage">
+    <div class="stage-label"><b>下屏预览</b><span>960 × 720</span></div>
+    <div class="device">
+      <div class="screen-wrap" id="screenWrap">
+        <div class="screen" id="screen">
+          <div class="bottom-view">
+            <nav class="bottom-nav">
+              <span class="keycap">L</span>
+              <button class="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></svg>书架</button>
+              <button class="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>发现</button>
+              <button class="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v13H4z"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg>订阅</button>
+              <button class="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>管理</button>
+              <button class="tab active"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.97 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06L4.2 16.97l.06-.06A1.7 1.7 0 0 0 4.6 15.03 1.7 1.7 0 0 0 3.04 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.97a1.7 1.7 0 0 0-.34-1.88L4.2 7.03 7.03 4.2l.06.06A1.7 1.7 0 0 0 8.97 4.6 1.7 1.7 0 0 0 10 3.04V3h4v.08a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.96 10H21v4h-.04A1.7 1.7 0 0 0 19.4 15Z"/></svg>设置</button>
+              <span class="keycap">R</span>
+              <div class="nav-right">8 本</div>
+            </nav>
+
+            <div class="subhead">
+              <button class="back" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5-7 7 7 7"/></svg></button>
+              <h2>备份与恢复</h2>
+              <span class="spacer"></span>
+              <button class="pill soft">从备份恢复</button>
+              <button class="pill primary">立即备份</button>
+            </div>
+
+            <div class="rows">
+              <button class="row selected" id="webdavRow">
+                <span class="ricon" style="background:#e8f0ff;color:#3f7ee8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z"/></svg></span>
+                <span class="mtext"><strong>WebDAV 备份</strong><span id="rowSubtitle">已连接 · 点击配置</span></span>
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 5 7 7-7 7"/></svg>
+              </button>
+              <div class="row">
+                <span class="ricon" style="background:#eef4ff;color:#3f7ee8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <span class="mtext"><strong>上次备份</strong><span>昨天</span></span>
+              </div>
+              <div class="row" id="backupCountRow">
+                <span class="ricon" style="background:#eef4ff;color:#3f7ee8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 20h16"/></svg></span>
+                <span class="mtext"><strong>从备份恢复</strong><span>3 个备份 · 可在弹窗保存后查看</span></span>
+              </div>
+            </div>
+
+            <div class="hints"><span><span class="glyph">A</span>配置</span><span><span class="glyph">B</span>返回</span></div>
+
+            <div class="overlay">
+              <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+                <div class="modal-head">
+                  <div class="modal-title">
+                    <h3 id="modalTitle">WebDAV 配置</h3>
+                    <p>保存前会先验证连接；失败不会覆盖当前配置</p>
+                  </div>
+                  <button class="close" id="closeBtn" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                </div>
+
+                <div class="form">
+                  <div class="field">
+                    <label for="url">服务器地址</label>
+                    <div class="input-wrap"><input id="url" type="url" spellcheck="false" placeholder="https://dav.jianguoyun.com/dav/"></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="account">账号</label>
+                      <div class="input-wrap"><input id="account" type="text" spellcheck="false" autocomplete="username" placeholder="WebDAV 账号"></div>
+                    </div>
+                    <div class="field">
+                      <label for="password">密码</label>
+                      <div class="input-wrap">
+                        <input id="password" type="password" autocomplete="current-password" placeholder="WebDAV 密码">
+                        <button class="eye" id="eyeBtn" type="button" aria-label="显示密码" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="dir">目录</label>
+                      <div class="input-wrap"><input id="dir" type="text" spellcheck="false" placeholder="legado"></div>
+                    </div>
+                    <div class="field">
+                      <label for="device">设备名称</label>
+                      <div class="input-wrap"><input id="device" type="text" placeholder="用于备份文件名"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="status ok" id="status"><span class="dot"></span><span id="statusText">已连接 · WebDAV 备份可用</span></div>
+
+                <div class="modal-foot">
+                  <button class="clear" id="clearBtn">清除配置</button>
+                  <button class="btn ghost" id="cancelBtn">取消</button>
+                  <button class="btn" id="testBtn">测试连接</button>
+                  <button class="btn primary" id="saveBtn">保存</button>
+                </div>
+                <p class="mini-note">目录留空使用 <b>legado</b>；设备名称用于备份文件名。阅读进度同步开关不在此弹窗内。</p>
+              </div>
+            </div>
+            <div class="toast" id="toast"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stage-caption">
+      <span class="pipe"><kbd>预览</kbd> 右上角切换未配置 / 已连接 / 连接中 / 连接失败</span>
+      <span class="pipe">交互稿：可直接点击输入框、眼睛、清除配置和按钮</span>
+    </div>
+  </section>
+
+  <aside class="notes">
+    <h2>设计要点</h2>
+    <p class="lead">先确认交互和视觉，再写原生代码。弹窗只负责 WebDAV 连接配置，不抢占上屏预览。</p>
+    <div class="note"><span class="tag">入口</span><div><b>从备份页进入</b>备份与恢复页点击「WebDAV 备份」行打开弹窗；上屏保持当前备份概览。行右侧增加进入提示。</div></div>
+    <div class="note"><span class="tag">字段</span><div><b>5 个连接字段</b>地址、账号、密码、目录、设备名称。地址默认坚果云；目录默认 legado；设备名称默认当前机型。</div></div>
+    <div class="note accent"><span class="tag">状态</span><div><b>状态可感知</b>未配置提示、连接中禁用操作、连接失败显示原因；保存失败不清空输入，也不清除旧密码。</div></div>
+    <div class="note"><span class="tag">保存</span><div><b>先测试再保存</b>测试连接不改当前配置；保存成功后关闭并刷新备份页，失败留在弹窗。</div></div>
+    <div class="note"><span class="tag">清除</span><div><b>只对有配置显示</b>仅在已配置时显示「清除配置」，确认后回到未配置状态。</div></div>
+    <div class="note"><span class="tag">键盘</span><div><b>小屏输入</b>点击字段才弹键盘；内容可滚动，操作栏保持可见；返回键/B 关闭且不保存。</div></div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+
+const STATES = {
+  unconfigured: {
+    subtitle: '未配置 · 点击配置',
+    url: 'https://dav.jianguoyun.com/dav/',
+    account: '',
+    password: '',
+    dir: 'legado',
+    device: 'AYN Thor',
+    statusClass: 'info',
+    statusText: '首次使用：填写账号和密码后点击「保存」，会先测试连接',
+    showCount: false,
+    clear: false,
+    buttons: true
+  },
+  connected: {
+    subtitle: '已连接 · 点击配置',
+    url: 'https://dav.jianguoyun.com/dav/',
+    account: 'reader@example.com',
+    password: 'legado-2026',
+    dir: 'legado',
+    device: 'AYN Thor',
+    statusClass: 'ok',
+    statusText: '已连接 · WebDAV 备份可用',
+    showCount: true,
+    clear: true,
+    buttons: true
+  },
+  connecting: {
+    subtitle: '已连接 · 点击配置',
+    url: 'https://dav.jianguoyun.com/dav/',
+    account: 'reader@example.com',
+    password: 'legado-2026',
+    dir: 'legado',
+    device: 'AYN Thor',
+    statusClass: 'loading',
+    statusText: '正在测试连接…',
+    showCount: true,
+    clear: false,
+    buttons: false
+  },
+  error: {
+    subtitle: '已配置但未连接 · 点击配置',
+    url: 'https://dav.jianguoyun.com/dav/',
+    account: 'reader@example.com',
+    password: 'legado-2026',
+    dir: 'legado',
+    device: 'AYN Thor',
+    statusClass: 'error',
+    statusText: '连接失败：401 Unauthorized · 请检查账号或密码',
+    showCount: false,
+    clear: true,
+    buttons: true
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+const screen = $('screen');
+const wrap = $('screenWrap');
+const passwordInput = $('password');
+let currentState = 'connected';
+let passwordVisible = false;
+let toastTimer = null;
+let actionTimer = null;
+
+function fitScreen() {
+  if (!wrap || !screen) return;
+  const scale = Math.min(1, wrap.clientWidth / 960);
+  screen.style.transform = 'scale(' + scale + ')';
+  wrap.style.height = (720 * scale) + 'px';
+}
+
+function showToast(text) {
+  const toast = $('toast');
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+function render() {
+  const s = STATES[currentState];
+  $('rowSubtitle').textContent = s.subtitle;
+  $('url').value = s.url;
+  $('account').value = s.account;
+  $('password').value = s.password;
+  $('dir').value = s.dir;
+  $('device').value = s.device;
+  passwordInput.type = passwordVisible ? 'text' : 'password';
+  $('eyeBtn').setAttribute('aria-pressed', String(passwordVisible));
+  $('eyeBtn').setAttribute('aria-label', passwordVisible ? '隐藏密码' : '显示密码');
+  $('backupCountRow').style.display = s.showCount ? '' : 'none';
+  $('clearBtn').hidden = !s.clear;
+  $('clearBtn').disabled = !s.clear;
+  $('testBtn').disabled = !s.buttons;
+  $('saveBtn').disabled = !s.buttons;
+  $('cancelBtn').disabled = false;
+  const status = $('status');
+  status.className = 'status ' + s.statusClass;
+  status.innerHTML = s.statusClass === 'loading'
+    ? '<span class="spinner"></span><span>' + s.statusText + '</span>'
+    : '<span class="dot"></span><span>' + s.statusText + '</span>';
+  document.querySelectorAll('.state-switch button').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.state === currentState);
+  });
+}
+
+function setState(next) {
+  clearTimeout(actionTimer);
+  currentState = next;
+  render();
+}
+
+function simulateAction(success, message) {
+  clearTimeout(actionTimer);
+  currentState = 'connecting';
+  render();
+  actionTimer = setTimeout(() => {
+    currentState = success ? 'connected' : 'error';
+    render();
+    showToast(message);
+  }, 950);
+}
+
+document.querySelectorAll('.state-switch button').forEach(btn => {
+  btn.addEventListener('click', () => setState(btn.dataset.state));
+});
+
+$('eyeBtn').addEventListener('click', () => {
+  passwordVisible = !passwordVisible;
+  passwordInput.type = passwordVisible ? 'text' : 'password';
+  $('eyeBtn').setAttribute('aria-pressed', String(passwordVisible));
+  $('eyeBtn').setAttribute('aria-label', passwordVisible ? '隐藏密码' : '显示密码');
+});
+
+$('testBtn').addEventListener('click', () => simulateAction(true, '连接成功'));
+$('saveBtn').addEventListener('click', () => simulateAction(true, '连接成功，已保存配置'));
+$('clearBtn').addEventListener('click', () => {
+  setState('unconfigured');
+  showToast('已清除 WebDAV 配置');
+});
+$('cancelBtn').addEventListener('click', () => showToast('已取消，未保存'));
+$('closeBtn').addEventListener('click', () => showToast('已取消，未保存'));
+
+window.addEventListener('resize', fitScreen);
+fitScreen();
+render();
+</script>
+</body>
+</html>
