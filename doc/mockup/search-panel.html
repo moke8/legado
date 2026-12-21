@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 搜索弹窗设计稿</title>
+<style>
+@font-face{font-family:'Noto Sans SC Local';src:url('../promo/assets/fonts/NotoSansSC.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Noto Serif SC Local';src:url('../promo/assets/fonts/NotoSerifSC.ttf') format('truetype');font-weight:100 900;font-display:swap}
+:root{
+  --ink:#15171f;
+  --ink-soft:#3c4050;
+  --muted:#7c8090;
+  --line:#e6e8f0;
+  --field:#f4f5fa;
+  --accent:#c04f87;
+  --accent-2:#e66aa0;
+  --blue:#5b5bdc;
+  --blue-2:#3f7ee8;
+  --blue-soft:#eaf1ff;
+  --green:#1f9478;
+  --green-soft:#e7f7f1;
+  --red:#c64545;
+  --red-soft:#fff0f0;
+  --sans:"Noto Sans SC Local","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Noto Serif SC Local","Noto Serif CJK SC","Songti SC","STSong","SimSun",serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(1200px 700px at 50% -10%,#1b2030 0%,#0a0c12 55%,#06070a 100%);
+  color:#e8e9ef;
+  font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;
+}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #b7aaff;outline-offset:2px}
+svg{display:block}
+.page-head{width:min(1380px,94vw);margin:0 auto;padding:24px 0 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.brand{font-size:16px;font-weight:700;letter-spacing:.02em;color:#fff;white-space:nowrap}
+.brand span{font-weight:500;color:#b7aaff;font-size:13px;margin-left:4px}
+.head-sub{font-size:12.5px;color:#8d91a3}
+.state-switch{margin-left:auto;display:flex;align-items:center;gap:3px;padding:3px;border-radius:13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09)}
+.state-switch .label{font-size:11px;color:#8d91a3;padding:0 9px;white-space:nowrap}
+.state-switch button{border:0;background:transparent;color:#a7abbd;font-size:12px;padding:7px 12px;border-radius:9px;transition:background .15s,color .15s;white-space:nowrap}
+.state-switch button:hover{color:#fff}
+.state-switch button.on{background:linear-gradient(135deg,#6b5bff,#8b5cf6);color:#fff;box-shadow:0 4px 14px rgba(107,91,255,.32)}
+.board{width:min(1380px,94vw);margin:0 auto;padding-bottom:48px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start}
+.stage{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.stage-label{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#8d91a3;padding:0 2px}
+.stage-label b{color:#d7d9e6;font-weight:600}
+.stage-label span{font-variant-numeric:tabular-nums}
+.device{width:100%;padding:14px;border-radius:32px;background:linear-gradient(155deg,#30343f 0%,#1c1e26 42%,#111218 100%);box-shadow:0 36px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.14)}
+.screen-wrap{position:relative;width:100%;overflow:hidden;border-radius:18px;background:#f4f5fa;box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.06)}
+.screen{position:absolute;top:0;left:0;width:960px;height:720px;transform-origin:top left;overflow:hidden;background:linear-gradient(180deg,#f4f5fa 0%,#eceef6 100%);color:var(--ink)}
+.stage-caption{width:100%;font-size:11.5px;color:#8d91a3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
+.stage-caption .pipe{display:inline-flex;align-items:center;gap:7px}
+.stage-caption kbd{font-family:inherit;font-size:10px;padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#c9cbdb}
+.notes{padding:18px 18px 6px;border-radius:20px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.notes h2{margin:0 0 6px;font-size:14px;color:#fff;font-weight:700;letter-spacing:.02em}
+.notes .lead{margin:0 0 10px;font-size:11.5px;line-height:1.65;color:#9196a8}
+.note{display:flex;gap:10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.07);font-size:12px;line-height:1.65;color:#aeb2c4}
+.note b{display:block;color:#e6e8f0;font-size:12px;font-weight:600;margin-bottom:2px}
+.note .tag{flex:0 0 auto;height:20px;padding:0 7px;border-radius:6px;display:inline-flex;align-items:center;background:rgba(183,170,255,.14);color:#b9adff;font-size:10.5px;font-weight:600;white-space:nowrap}
+.note.accent .tag{background:rgba(224,112,162,.15);color:#ff9bc5}
+.note:last-child{padding-bottom:14px}
+
+/* ---------------- shelf behind the search sheet ---------------- */
+.shelf-bg{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#f4f5fa 0%,#eceef6 100%);color:#15171f;filter:blur(2.5px);transform:scale(1.015)}
+.bg-nav{height:58px;display:flex;align-items:center;gap:6px;padding:0 20px}
+.bg-tab{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:999px;color:#5b5f70;font-weight:600;font-size:14px;background:transparent}
+.bg-tab.active{background:#16171d;color:#fff}
+.bg-tab svg{width:17px;height:17px}
+.bg-key{width:25px;height:27px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#8b8fa1;background:rgba(20,22,32,.055);border:1px solid rgba(20,22,32,.07)}
+.bg-count{margin-left:auto;font-size:12px;color:#666b7c}
+.bg-head{height:50px;display:flex;align-items:center;padding:0 22px;font-size:19px;font-weight:700}
+.bg-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px 16px;padding:6px 22px}
+.bg-card .bg-cover{aspect-ratio:2/3;border-radius:12px;background:linear-gradient(150deg,#2b2148,#6d4fb5);box-shadow:0 8px 18px rgba(20,22,32,.12)}
+.bg-card:nth-child(2n) .bg-cover{background:linear-gradient(150deg,#153c3b,#2e8d80)}
+.bg-card:nth-child(3n) .bg-cover{background:linear-gradient(150deg,#41242e,#a35261)}
+.bg-card:nth-child(4n) .bg-cover{background:linear-gradient(150deg,#263456,#5c87bf)}
+.bg-card .bg-line{height:9px;border-radius:5px;background:rgba(20,22,32,.18);margin-top:7px;width:78%}
+.bg-card .bg-line.short{width:45%;height:7px;margin-top:5px;background:rgba(20,22,32,.11)}
+.search-overlay{position:absolute;inset:0;z-index:20;background:rgba(11,14,22,.4);backdrop-filter:blur(2px)}
+
+/* ---------------- search sheet ---------------- */
+.search-panel{position:absolute;z-index:30;inset:16px 18px;display:flex;flex-direction:column;overflow:hidden;border-radius:26px;background:rgba(251,251,253,.985);border:1px solid rgba(255,255,255,.9);box-shadow:0 28px 65px rgba(7,9,15,.35);color:var(--ink)}
+.search-head{display:flex;align-items:center;gap:10px;padding:18px 24px 0;flex:0 0 auto}
+.icon-btn{width:36px;height:36px;border-radius:50%;border:0;background:rgba(20,22,32,.055);color:#555a6b;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transition:background .15s}
+.icon-btn:hover{background:rgba(20,22,32,.1)}
+.icon-btn svg{width:17px;height:17px}
+.search-head h2{margin:0;font-size:22px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.scope-chip{height:25px;padding:0 9px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:#3f5fae;background:var(--blue-soft);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.scope-chip::before{content:'';width:5px;height:5px;border-radius:50%;background:#3f7ee8;flex:0 0 auto}
+.spacer{flex:1}
+.status-pill{height:28px;padding:0 11px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;white-space:nowrap;flex:0 0 auto}
+.status-pill.searching{background:var(--blue-soft);color:#3d62b8}
+.status-pill.done{background:var(--green-soft);color:#187a63}
+.status-pill.empty{background:#f1f2f6;color:#707586}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;flex:0 0 auto}
+.spinner{width:11px;height:11px;border:2px solid rgba(61,98,184,.22);border-top-color:#3f7ee8;border-radius:50%;animation:spin .8s linear infinite;display:inline-block;flex:0 0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.search-bar-row{display:flex;align-items:center;gap:10px;padding:14px 24px 0;flex:0 0 auto}
+.search-field{flex:1;min-width:0;height:46px;display:flex;align-items:center;gap:8px;padding:0 10px 0 14px;border-radius:15px;background:var(--field);border:1px solid #e4e6ef;transition:border-color .15s,box-shadow .15s,background .15s}
+.search-field:focus-within{background:#fff;border-color:#c04f87;box-shadow:0 0 0 3px rgba(192,79,135,.10)}
+.search-field > svg{width:18px;height:18px;color:#8a8fa1;flex:0 0 auto}
+.search-field input{flex:1;min-width:0;height:42px;border:0;outline:0;background:transparent;color:#181a22;font-size:15px;font-weight:500}
+.search-field input::placeholder{color:#a0a4b3;font-weight:400}
+.clear-q{width:28px;height:28px;border-radius:50%;border:0;background:rgba(20,22,32,.055);color:#7c8090;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.clear-q:hover{background:rgba(20,22,32,.1)}
+.clear-q svg{width:12px;height:12px}
+.go-btn{height:46px;padding:0 22px;border-radius:15px;border:0;background:linear-gradient(135deg,#c4538b,#e35d96);color:#fff;font-size:13px;font-weight:600;box-shadow:0 8px 18px rgba(192,79,135,.22);flex:0 0 auto;transition:filter .15s}
+.go-btn:hover{filter:brightness(1.04)}
+.search-sub{display:flex;align-items:center;gap:8px;padding:10px 26px 0;font-size:10.5px;color:#9a9eae;flex:0 0 auto}
+.search-sub .hint-dot{width:5px;height:5px;border-radius:50%;background:#c04f87;flex:0 0 auto}
+.results-wrap{flex:1;min-height:0;overflow-y:auto;padding:12px 24px 2px;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.15) transparent}
+.results-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 14px}
+.result-card{min-width:0;border:0;background:transparent;padding:0;text-align:left;color:inherit;cursor:pointer}
+.result-card .cover{position:relative;width:100%;aspect-ratio:2/3;border-radius:13px;overflow:hidden;padding:14px 11px 10px;display:flex;flex-direction:column;box-shadow:0 8px 18px rgba(20,22,32,.10);background:linear-gradient(150deg,#28213f,#6f4fb0);color:#fff;transition:transform .15s,box-shadow .15s}
+.result-card:hover .cover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(20,22,32,.16)}
+.result-card .cover::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 1px,transparent 1px 9px);pointer-events:none}
+.result-card .cover::after{content:'';position:absolute;right:-30%;top:-20%;width:85%;aspect-ratio:1;border-radius:50%;border:1px solid rgba(255,255,255,.2);box-shadow:0 0 0 18px rgba(255,255,255,.045);pointer-events:none}
+.result-card .c-title{position:relative;z-index:1;font-family:var(--serif);font-weight:700;font-size:15px;line-height:1.18;letter-spacing:.01em;word-break:break-word;text-shadow:0 2px 8px rgba(0,0,0,.25)}
+.result-card .c-author{position:relative;z-index:1;margin-top:auto;font-size:8px;letter-spacing:.06em;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result-card .c-title,.result-card .c-author{position:relative;z-index:1}
+.result-card.selected .cover{box-shadow:0 0 0 3px #5b5bdc,0 12px 24px rgba(91,91,220,.2)}
+.result-card .t{font-size:12.5px;font-weight:600;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result-card .a{font-size:10.5px;color:#85899a;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#7c8090;text-align:center;padding:26px}
+.empty-ico{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#f0f1f7;color:#8b90a3;margin-bottom:4px}
+.empty-ico svg{width:25px;height:25px}
+.empty-state strong{font-size:16px;color:#303341;font-weight:700}
+.empty-state span{font-size:12px;line-height:1.6;max-width:370px}
+.search-foot{height:36px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 24px 4px;font-size:11px;color:#8a8e9e}
+.search-foot .keys{display:flex;align-items:center;gap:13px}
+.keys kbd{font-family:inherit;font-size:10px;padding:2px 6px;border-radius:5px;background:#eef0f6;color:#64697a;margin-right:4px}
+.toast{position:absolute;left:50%;bottom:38px;transform:translate(-50%,10px);background:rgba(20,22,32,.92);color:#fff;padding:9px 15px;border-radius:999px;font-size:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:1100px){.board{grid-template-columns:minmax(0,1fr)}.notes{order:2}}
+@media (max-width:720px){.page-head{padding-top:16px}.state-switch{margin-left:0}.state-switch .label{display:none}.device{padding:9px;border-radius:24px}.search-head{padding:14px 14px 0}.search-bar-row{padding:10px 14px 0}.search-sub{padding:8px 16px 0}.results-wrap{padding-left:14px;padding-right:14px}.search-foot{padding-left:14px;padding-right:14px}.results-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.search-head h2{font-size:19px}.scope-chip{max-width:120px}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="head-sub">搜索弹窗 · 下屏设计确认稿</div>
+  <div class="state-switch" aria-label="预览状态">
+    <span class="label">预览状态</span>
+    <button data-state="searching">搜索中</button>
+    <button data-state="complete" class="on">搜索完成</button>
+    <button data-state="source">限定书源</button>
+    <button data-state="empty">无结果</button>
+  </div>
+</header>
+
+<main class="board">
+  <section class="stage">
+    <div class="stage-label"><b>下屏预览</b><span>960 × 720</span></div>
+    <div class="device">
+      <div class="screen-wrap" id="screenWrap">
+        <div class="screen" id="screen">
+          <div class="shelf-bg">
+            <nav class="bg-nav">
+              <span class="bg-key">L</span>
+              <span class="bg-tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></svg>书架</span>
+              <span class="bg-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>发现</span>
+              <span class="bg-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v13H4z"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg>订阅</span>
+              <span class="bg-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>管理</span>
+              <span class="bg-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.97 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06L4.2 16.97l.06-.06A1.7 1.7 0 0 0 4.6 15.03 1.7 1.7 0 0 0 3.04 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.97a1.7 1.7 0 0 0-.34-1.88L4.2 7.03 7.03 4.2l.06.06A1.7 1.7 0 0 0 8.97 4.6 1.7 1.7 0 0 0 10 3.04V3h4v.08a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.96 10H21v4h-.04A1.7 1.7 0 0 0 19.4 15Z"/></svg>设置</span>
+              <span class="bg-key">R</span>
+              <span class="bg-count">8 本</span>
+            </nav>
+            <div class="bg-head">我的书架</div>
+            <div class="bg-grid">
+              <div class="bg-card"><div class="bg-cover"></div><div class="bg-line"></div><div class="bg-line short"></div></div>
+              <div class="bg-card"><div class="bg-cover"></div><div class="bg-line"></div><div class="bg-line short"></div></div>
+              <div class="bg-card"><div class="bg-cover"></div><div class="bg-line"></div><div class="bg-line short"></div></div>
+              <div class="bg-card"><div class="bg-cover"></div><div class="bg-line"></div><div class="bg-line short"></div></div>
+              <div class="bg-card"><div class="bg-cover"></div><div class="bg-line"></div><div class="bg-line short"></div></div>
+              <div class="bg-card"><div class="bg-cover"></div><div class="bg-line"></div><div class="bg-line short"></div></div>
+              <div class="bg-card"><div class="bg-cover"></div><div class="bg-line"></div><div class="bg-line short"></div></div>
+              <div class="bg-card"><div class="bg-cover"></div><div class="bg-line"></div><div class="bg-line short"></div></div>
+            </div>
+          </div>
+
+          <div class="search-overlay"></div>
+
+          <section class="search-panel" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
+            <div class="search-head">
+              <button class="icon-btn" id="backBtn" aria-label="关闭搜索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5-7 7 7 7"/></svg></button>
+              <h2 id="searchTitle">搜索</h2>
+              <span class="scope-chip" id="scopeChip">全部书源</span>
+              <span class="spacer"></span>
+              <span class="status-pill done" id="statusPill"><span class="dot"></span><span id="statusText">100本 搜索完成</span></span>
+            </div>
+
+            <div class="search-bar-row">
+              <label class="search-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+                <input id="query" type="search" inputmode="search" autocomplete="off" spellcheck="false" placeholder="搜索书名或作者" value="诡秘之主">
+                <button class="clear-q" id="clearBtn" type="button" aria-label="清空搜索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+              </label>
+              <button class="go-btn" id="goBtn">搜索</button>
+            </div>
+
+            <div class="search-sub"><span class="hint-dot" id="hintDot"></span><span id="hintText">搜索全部已启用书源；在发现页搜索时只限定当前书源</span></div>
+
+            <div class="results-wrap" id="resultsWrap">
+              <div class="results-grid" id="resultsGrid"></div>
+            </div>
+
+            <div class="search-foot">
+              <span class="keys"><span><kbd>A</kbd>打开</span><span><kbd>X</kbd>加入书架</span><span><kbd>B</kbd>返回</span></span>
+              <span id="resultHint">点击结果可继续阅读</span>
+            </div>
+          </section>
+          <div class="toast" id="toast"></div>
+        </div>
+      </div>
+    </div>
+    <div class="stage-caption">
+      <span class="pipe"><kbd>预览</kbd> 右上角切换搜索中 / 搜索完成 / 限定书源 / 无结果</span>
+      <span class="pipe">交互稿：可输入、清空、点击搜索结果</span>
+    </div>
+  </section>
+
+  <aside class="notes">
+    <h2>设计要点</h2>
+    <p class="lead">搜索弹窗覆盖下屏书架，保留上屏当前详情或发现页作为上下文；不再出现“返回直接弹退出”。</p>
+    <div class="note"><span class="tag">入口</span><div><b>统一入口</b>下屏书架搜索图标、发现页书源菜单搜索都打开同一个弹窗；发现页搜索显示「限定：书源名」。</div></div>
+    <div class="note"><span class="tag">输入</span><div><b>搜索栏</b>大号输入框、独立清空按钮、粉色「搜索」按钮；键盘搜索键同样触发。</div></div>
+    <div class="note accent"><span class="tag">状态</span><div><b>右上角实时状态</b>显示「N本 搜索中」或「N本 搜索完成」；搜索中带旋转标识，结果每返回一批就更新。</div></div>
+    <div class="note"><span class="tag">结果</span><div><b>复用书架图书卡</b>6 列书籍卡片，保留选中描边；显示书名、作者；搜索结果实时追加，不等待全部完成。</div></div>
+    <div class="note"><span class="tag">范围</span><div><b>全部 / 单书源</b>顶部范围胶囊明确当前搜索范围；单书源搜索仍复用同一列表、状态和交互。</div></div>
+    <div class="note"><span class="tag">返回</span><div><b>关闭不退出</b>左上返回、输入框清空、键盘/B 返回；关闭只收起搜索弹窗，不会触发应用退出确认。</div></div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const RESULTS = [
+  { t:'诡秘之主', a:'爱潜水的乌贼', c1:'#1e1638', c2:'#5e3da0' },
+  { t:'宿命之环', a:'爱潜水的乌贼', c1:'#121a3c', c2:'#3f5caa' },
+  { t:'长夜余火', a:'爱潜水的乌贼', c1:'#2b1a20', c2:'#8a3f55' },
+  { t:'牧羊人', a:'爱潜水的乌贼', c1:'#26301c', c2:'#60703a' },
+  { t:'诡秘之主', a:'爱潜水的乌贼', c1:'#3a2c16', c2:'#a17a37' },
+  { t:'奥术神座', a:'爱潜水的乌贼', c1:'#1a2f36', c2:'#487f8d' },
+  { t:'一世之尊', a:'爱潜水的乌贼', c1:'#2d1b3e', c2:'#7a4c9f' },
+  { t:'武道宗师', a:'爱潜水的乌贼', c1:'#201c1a', c2:'#6b5a4e' },
+  { t:'灭运图录', a:'爱潜水的乌贼', c1:'#132d28', c2:'#3c7f6f' },
+  { t:'星之匙', a:'爱潜水的乌贼', c1:'#241b35', c2:'#7052a6' },
+  { t:'深海余烬', a:'远瞳', c1:'#102b37', c2:'#32758e' },
+  { t:'黎明之剑', a:'远瞳', c1:'#2a2035', c2:'#7b5b98' }
+];
+const STATES = {
+  searching: {
+    status:'47本 搜索中', statusClass:'searching', statusIcon:'spinner', scope:'全部书源',
+    query:'诡秘之主', hint:'正在搜索全部已启用书源，结果会实时出现…', count:8,
+    hintText:'持续返回中，已加载的结果可以立即点击'
+  },
+  complete: {
+    status:'100本 搜索完成', statusClass:'done', statusIcon:'dot', scope:'全部书源',
+    query:'诡秘之主', hint:'搜索全部已启用书源；在发现页搜索时只限定当前书源', count:12,
+    hintText:'点击结果可继续阅读'
+  },
+  source: {
+    status:'42本 搜索完成', statusClass:'done', statusIcon:'dot', scope:'限定：大灰狼聚合',
+    query:'诡秘之主', hint:'当前只在「大灰狼聚合」内搜索', count:6,
+    hintText:'搜索范围已限定为当前书源'
+  },
+  empty: {
+    status:'0本 搜索完成', statusClass:'empty', statusIcon:'dot', scope:'全部书源',
+    query:'不存在的书名', hint:'没有找到匹配结果', count:0,
+    hintText:'可以换个关键词，或去发现页限定书源搜索'
+  }
+};
+let currentState = 'complete';
+let selectedIndex = 0;
+let toastTimer = null;
+let actionTimer = null;
+const screen = $('screen');
+const wrap = $('screenWrap');
+
+function fitScreen() {
+  if (!wrap || !screen) return;
+  const scale = Math.min(1, wrap.clientWidth / 960);
+  screen.style.transform = 'scale(' + scale + ')';
+  wrap.style.height = (720 * scale) + 'px';
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function showToast(text) {
+  const toast = $('toast'); toast.textContent = text; toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+function renderResults() {
+  const state = STATES[currentState];
+  const grid = $('resultsGrid');
+  const wrapEl = $('resultsWrap');
+  if (state.count === 0) {
+    grid.innerHTML = '';
+    wrapEl.innerHTML = '<div class="empty-state"><div class="empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></div><strong>没有找到「' + esc(state.query) + '」</strong><span>换个关键词，或者去发现页限定一个书源再搜索。</span></div>';
+    return;
+  }
+  wrapEl.innerHTML = '<div class="results-grid" id="resultsGrid"></div>';
+  const target = document.getElementById('resultsGrid');
+  target.innerHTML = RESULTS.slice(0, state.count).map((b, i) => `<button class="result-card ${i === selectedIndex ? 'selected' : ''}" data-index="${i}">
+    <div class="cover" style="background:linear-gradient(150deg,${b.c1},${b.c2})">
+      <div class="c-title">${esc(b.t)}</div><div class="c-author">${esc(b.a)}</div>
+    </div>
+    <div class="t">${esc(b.t)}</div><div class="a">${esc(b.a)}</div>
+  </button>`).join('');
+}
+function render() {
+  const state = STATES[currentState];
+  $('scopeChip').textContent = state.scope;
+  $('query').value = state.query;
+  $('hintText').textContent = state.hint;
+  $('resultHint').textContent = state.hintText;
+  const pill = $('statusPill');
+  pill.className = 'status-pill ' + state.statusClass;
+  pill.innerHTML = (state.statusIcon === 'spinner' ? '<span class="spinner"></span>' : '<span class="dot"></span>') + '<span id="statusText">' + state.status + '</span>';
+  $('clearBtn').style.visibility = state.query ? 'visible' : 'hidden';
+  renderResults();
+  document.querySelectorAll('.state-switch button').forEach(btn => btn.classList.toggle('on', btn.dataset.state === currentState));
+}
+function setState(next) {
+  clearTimeout(actionTimer); currentState = next; selectedIndex = 0; render();
+}
+function startSearch() {
+  const q = $('query').value.trim();
+  if (!q) { showToast('请输入书名或作者'); return; }
+  clearTimeout(actionTimer);
+  STATES.complete.query = q;
+  STATES.searching.query = q;
+  currentState = 'searching'; selectedIndex = 0; render();
+  actionTimer = setTimeout(() => { currentState = 'complete'; render(); }, 850);
+}
+document.querySelectorAll('.state-switch button').forEach(btn => btn.addEventListener('click', () => setState(btn.dataset.state)));
+$('query').addEventListener('input', () => { $('clearBtn').style.visibility = $('query').value ? 'visible' : 'hidden'; });
+$('clearBtn').addEventListener('click', () => { $('query').value = ''; $('query').focus(); $('clearBtn').style.visibility = 'hidden'; });
+$('goBtn').addEventListener('click', startSearch);
+$('query').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); startSearch(); } });
+$('resultsWrap').addEventListener('click', (e) => {
+  const card = e.target.closest('.result-card');
+  if (!card) return;
+  selectedIndex = Number(card.dataset.index) || 0;
+  renderResults();
+});
+$('backBtn').addEventListener('click', () => showToast('已关闭搜索'));
+window.addEventListener('resize', fitScreen);
+fitScreen(); render();
+</script>
+</body>
+</html>
