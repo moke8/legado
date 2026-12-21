@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 简单输入弹窗设计稿</title>
+<style>
+@font-face{font-family:'Noto Sans SC Local';src:url('../promo/assets/fonts/NotoSansSC.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'DM Mono Local';src:url('../promo/assets/fonts/DMMono-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
+:root{
+  --ink:#15171f; --ink-soft:#3c4050; --muted:#7c8090; --line:#e6e8f0; --field:#f4f5fa;
+  --accent:#c04f87; --accent-2:#e66aa0; --blue:#5b5bdc; --blue-2:#3f7ee8; --blue-soft:#eaf1ff;
+  --green:#1f9478; --green-soft:#e7f7f1; --red:#c64545; --red-soft:#fff0f0;
+  --sans:"Noto Sans SC Local","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"DM Mono Local","Noto Sans SC Local",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(1200px 700px at 50% -10%,#1b2030 0%,#0a0c12 55%,#06070a 100%);color:#e8e9ef;font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button,input,textarea{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #b7aaff;outline-offset:2px}
+svg{display:block}
+.page-head{width:min(1380px,94vw);margin:0 auto;padding:24px 0 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.brand{font-size:16px;font-weight:700;letter-spacing:.02em;color:#fff;white-space:nowrap}
+.brand span{font-weight:500;color:#b7aaff;font-size:13px;margin-left:4px}
+.head-sub{font-size:12.5px;color:#8d91a3}
+.state-switch{margin-left:auto;display:flex;align-items:center;gap:3px;padding:3px;border-radius:13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09)}
+.state-switch .label{font-size:11px;color:#8d91a3;padding:0 9px;white-space:nowrap}
+.state-switch button{border:0;background:transparent;color:#a7abbd;font-size:12px;padding:7px 12px;border-radius:9px;transition:background .15s,color .15s;white-space:nowrap}
+.state-switch button:hover{color:#fff}
+.state-switch button.on{background:linear-gradient(135deg,#6b5bff,#8b5cf6);color:#fff;box-shadow:0 4px 14px rgba(107,91,255,.32)}
+.board{width:min(1380px,94vw);margin:0 auto;padding-bottom:48px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start}
+.stage{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.stage-label{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#8d91a3;padding:0 2px}
+.stage-label b{color:#d7d9e6;font-weight:600}
+.stage-label span{font-variant-numeric:tabular-nums}
+.device{width:100%;padding:14px;border-radius:32px;background:linear-gradient(155deg,#30343f 0%,#1c1e26 42%,#111218 100%);box-shadow:0 36px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.14)}
+.screen-wrap{position:relative;width:100%;overflow:hidden;border-radius:18px;background:#f4f5fa;box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.06)}
+.screen{position:absolute;top:0;left:0;width:960px;height:720px;transform-origin:top left;overflow:hidden;background:linear-gradient(180deg,#f4f5fa 0%,#eceef6 100%);color:var(--ink)}
+.stage-caption{width:100%;font-size:11.5px;color:#8d91a3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
+.stage-caption .pipe{display:inline-flex;align-items:center;gap:7px}
+.stage-caption kbd{font-family:inherit;font-size:10px;padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#c9cbdb}
+.notes{padding:18px 18px 6px;border-radius:20px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.notes h2{margin:0 0 6px;font-size:14px;color:#fff;font-weight:700;letter-spacing:.02em}
+.notes .lead{margin:0 0 10px;font-size:11.5px;line-height:1.65;color:#9196a8}
+.note{display:flex;gap:10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.07);font-size:12px;line-height:1.65;color:#aeb2c4}
+.note b{display:block;color:#e6e8f0;font-size:12px;font-weight:600;margin-bottom:2px}
+.note .tag{flex:0 0 auto;height:20px;padding:0 7px;border-radius:6px;display:inline-flex;align-items:center;background:rgba(183,170,255,.14);color:#b9adff;font-size:10.5px;font-weight:600;white-space:nowrap}
+.note.accent .tag{background:rgba(224,112,162,.15);color:#ff9bc5}
+.note:last-child{padding-bottom:14px}
+
+/* ---------------- background: source management page ---------------- */
+.bg-view{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#f4f5fa 0%,#eceef6 100%);color:#15171f;filter:blur(2.5px);transform:scale(1.015)}
+.bg-nav{height:58px;display:flex;align-items:center;gap:6px;padding:0 20px}
+.bg-tab{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:999px;color:#5b5f70;font-weight:600;font-size:14px}
+.bg-tab.active{background:#16171d;color:#fff}
+.bg-tab svg{width:17px;height:17px}
+.bg-key{width:25px;height:27px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#8b8fa1;background:rgba(20,22,32,.055);border:1px solid rgba(20,22,32,.07)}
+.bg-count{margin-left:auto;font-size:12px;color:#666b7c}
+.bg-head{display:flex;align-items:center;gap:10px;height:52px;padding:0 22px;font-size:19px;font-weight:700}
+.bg-head .bg-back{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.7);display:inline-flex;align-items:center;justify-content:center;color:#555b6c;font-size:16px}
+.bg-rows{padding:4px 22px;display:flex;flex-direction:column;gap:10px}
+.bg-row{display:flex;align-items:center;gap:13px;padding:13px 14px;border-radius:16px;background:rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(20,22,32,.04)}
+.bg-icon{width:40px;height:40px;border-radius:12px;background:#eaf1ff;color:#3f7ee8;display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-weight:700;font-size:15px}
+.bg-text{flex:1;min-width:0}
+.bg-text strong{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bg-text span{display:block;margin-top:2px;font-size:11px;color:#7d8191;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bg-dot{width:7px;height:7px;border-radius:50%;background:#1f9478;flex:0 0 auto}
+.overlay{position:absolute;inset:0;z-index:20;background:rgba(11,14,22,.4);backdrop-filter:blur(2px)}
+
+/* ---------------- shared dialog shell ---------------- */
+.dialog{position:absolute;z-index:30;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;overflow:hidden;border-radius:24px;background:rgba(251,251,253,.985);border:1px solid rgba(255,255,255,.9);box-shadow:0 28px 65px rgba(7,9,15,.35);color:var(--ink);max-height:650px}
+.dialog.import{width:680px}
+.dialog.compact{width:520px}
+.dialog-head{display:flex;align-items:flex-start;gap:12px;padding:20px 24px 0;flex:0 0 auto}
+.dialog-title{flex:1;min-width:0}
+.dialog-title h3{margin:0;font-size:19px;font-weight:700;letter-spacing:.01em}
+.dialog-title p{margin:5px 0 0;font-size:11.5px;line-height:1.55;color:#7c8090}
+.close{width:32px;height:32px;border-radius:50%;border:0;background:rgba(20,22,32,.055);color:#656a7b;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transition:background .15s}
+.close:hover{background:rgba(20,22,32,.1)}
+.close svg{width:15px;height:15px}
+.dialog-body{padding:16px 24px 0;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+.dialog-body[hidden]{display:none}
+.field{display:flex;flex-direction:column;gap:6px;min-height:0}
+.field label{font-size:11.5px;font-weight:600;color:#6e7282;padding-left:2px}
+.field input,.field textarea{width:100%;border:1px solid #e5e7f0;outline:0;background:var(--field);color:#181a22;border-radius:12px;padding:11px 13px;font-size:13.5px;line-height:1.6;transition:border-color .15s,box-shadow .15s,background .15s}
+.field input{height:42px}
+.field textarea{height:196px;resize:none;font-family:var(--mono);font-size:12px;line-height:1.7;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.16) transparent}
+.field input::placeholder,.field textarea::placeholder{color:#9fa3b2;font-family:var(--sans);font-size:12.5px}
+.field textarea::placeholder{font-family:var(--mono);font-size:11.5px;line-height:1.7}
+.field input:focus,.field textarea:focus{background:#fff;border-color:#c04f87;box-shadow:0 0 0 3px rgba(192,79,135,.10)}
+.helper{display:flex;align-items:center;gap:7px;font-size:10.5px;color:#8d91a2;line-height:1.5;padding-left:2px}
+.helper .dot{width:5px;height:5px;border-radius:50%;background:#c04f87;flex:0 0 auto}
+.dialog-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:16px 24px 20px;flex:0 0 auto}
+.btn{height:40px;padding:0 18px;border-radius:12px;border:1px solid #e3e5ee;background:#fff;color:#3e4252;font-size:12.5px;font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,filter .15s}
+.btn:hover{background:#f6f7fb}
+.btn.ghost{border-color:transparent;background:transparent;color:#74798a}
+.btn.ghost:hover{background:rgba(20,22,32,.05)}
+.btn.primary{border-color:transparent;background:linear-gradient(135deg,#c4538b,#e35d96);color:#fff;box-shadow:0 8px 18px rgba(192,79,135,.24);padding:0 22px}
+.btn.primary:hover{filter:brightness(1.04)}
+.toast{position:absolute;left:50%;bottom:38px;transform:translate(-50%,10px);background:rgba(20,22,32,.92);color:#fff;padding:9px 15px;border-radius:999px;font-size:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:1100px){.board{grid-template-columns:minmax(0,1fr)}.notes{order:2}}
+@media (max-width:720px){.page-head{padding-top:16px}.state-switch{margin-left:0}.state-switch .label{display:none}.device{padding:9px;border-radius:24px}.dialog.import,.dialog.compact{width:calc(100% - 32px)}.dialog-head,.dialog-body,.dialog-foot{padding-left:16px;padding-right:16px}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="head-sub">统一输入弹窗 · 简单表单复用设计稿</div>
+  <div class="state-switch" aria-label="预览状态">
+    <span class="label">预览状态</span>
+    <button data-state="import" class="on">导入书源</button>
+    <button data-state="group">新建分组</button>
+    <button data-state="rename">重命名分组</button>
+  </div>
+</header>
+
+<main class="board">
+  <section class="stage">
+    <div class="stage-label"><b>下屏预览</b><span>960 × 720</span></div>
+    <div class="device">
+      <div class="screen-wrap" id="screenWrap">
+        <div class="screen" id="screen">
+          <div class="bg-view">
+            <nav class="bg-nav">
+              <span class="bg-key">L</span>
+              <span class="bg-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></svg>书架</span>
+              <span class="bg-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>发现</span>
+              <span class="bg-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v13H4z"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg>订阅</span>
+              <span class="bg-tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>管理</span>
+              <span class="bg-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.97 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06L4.2 16.97l.06-.06A1.7 1.7 0 0 0 4.6 15.03 1.7 1.7 0 0 0 3.04 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.97a1.7 1.7 0 0 0-.34-1.88L4.2 7.03 7.03 4.2l.06.06A1.7 1.7 0 0 0 8.97 4.6 1.7 1.7 0 0 0 10 3.04V3h4v.08a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.96 10H21v4h-.04A1.7 1.7 0 0 0 19.4 15Z"/></svg>设置</span>
+              <span class="bg-key">R</span>
+              <span class="bg-count">8 本</span>
+            </nav>
+            <div class="bg-head"><span class="bg-back">←</span>书源管理</div>
+            <div class="bg-rows">
+              <div class="bg-row"><span class="bg-icon">源</span><span class="bg-text"><strong>示例书源</strong><span>https://example.com</span></span><span class="bg-dot"></span></div>
+              <div class="bg-row"><span class="bg-icon" style="background:#e8f7f0;color:#1f9478">源</span><span class="bg-text"><strong>第二个书源</strong><span>https://source.example.com</span></span><span class="bg-dot"></span></div>
+              <div class="bg-row"><span class="bg-icon" style="background:#fff0f6;color:#c04f87">源</span><span class="bg-text"><strong>第三个书源</strong><span>https://reading.example.com</span></span><span class="bg-dot"></span></div>
+              <div class="bg-row"><span class="bg-icon" style="background:#fff4e8;color:#c77a1a">源</span><span class="bg-text"><strong>第四个书源</strong><span>https://novel.example.com</span></span><span class="bg-dot"></span></div>
+            </div>
+          </div>
+          <div class="overlay"></div>
+
+          <div class="dialog import" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+            <div class="dialog-head">
+              <div class="dialog-title">
+                <h3 id="dialogTitle">导入书源</h3>
+                <p id="dialogSubtitle">粘贴书源 JSON（单个对象或数组），或输入书源 URL 后保存。</p>
+              </div>
+              <button class="close" id="closeBtn" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="dialog-body" id="bodyImport">
+              <div class="field">
+                <label for="importText">书源内容</label>
+                <textarea id="importText" spellcheck="false" placeholder="{&#10;  &quot;bookSourceName&quot;: &quot;示例书源&quot;,&#10;  &quot;bookSourceUrl&quot;: &quot;https://example.com&quot;&#10;}"></textarea>
+                <div class="helper"><span class="dot"></span><span>支持单个 JSON 对象、数组，或一个书源 URL</span></div>
+              </div>
+            </div>
+            <div class="dialog-body" id="bodySimple" hidden>
+              <div class="field">
+                <label for="simpleText" id="simpleLabel">分组名称</label>
+                <input id="simpleText" type="text" autocomplete="off" placeholder="输入分组名称">
+                <div class="helper"><span class="dot"></span><span id="simpleHelper">保存后可在分组管理中使用</span></div>
+              </div>
+            </div>
+            <div class="dialog-foot">
+              <button class="btn ghost" id="cancelBtn">取消</button>
+              <button class="btn primary" id="saveBtn">保存</button>
+            </div>
+          </div>
+          <div class="toast" id="toast"></div>
+        </div>
+      </div>
+    </div>
+    <div class="stage-caption">
+      <span class="pipe"><kbd>预览</kbd> 右上角切换导入书源 / 新建分组 / 重命名分组</span>
+      <span class="pipe">搜索弹窗使用同一个弹窗壳，只是内容更大</span>
+    </div>
+  </section>
+
+  <aside class="notes">
+    <h2>设计要点</h2>
+    <p class="lead">简单输入不再单独占满下屏，统一使用弹窗壳：标题、关闭、输入区、取消/保存保持一致。</p>
+    <div class="note"><span class="tag">复用</span><div><b>一个弹窗壳，多种内容</b>导入书源用多行文本框，新建分组/重命名用单行输入；搜索弹窗是同一套壳的搜索结果变体。</div></div>
+    <div class="note"><span class="tag">布局</span><div><b>输入区自适应</b>导入书源宽度约 680px，单行表单收紧到约 520px；居中显示，背景压暗模糊，不打断上屏上下文。</div></div>
+    <div class="note"><span class="tag">操作</span><div><b>取消与保存</b>底部固定右对齐；取消/关闭/返回键不保存；保存校验输入，失败留在弹窗内提示。</div></div>
+    <div class="note accent"><span class="tag">键盘</span><div><b>小屏输入</b>点击字段才弹键盘；多行输入区可滚动；键盘弹出时窗口 resize，标题和操作按钮保持可见。</div></div>
+    <div class="note"><span class="tag">状态</span><div><b>失败反馈</b>保存失败在输入区下方显示内联错误，不关闭，不丢内容。</div></div>
+    <div class="note"><span class="tag">搜索</span><div><b>同一套视觉</b>搜索仍保留独立的大弹窗：返回、清空、搜索、状态和图书列表都在同一个圆角壳内。</div></div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const STATES = {
+  import: {
+    cls:'dialog import',
+    title:'导入书源',
+    subtitle:'粘贴书源 JSON（单个对象或数组），或输入书源 URL 后保存。',
+    simple:false,
+    placeholder:'{ "bookSourceName": "示例书源", "bookSourceUrl": "https://example.com" }',
+    value:'',
+    helper:'支持单个 JSON 对象、数组，或一个书源 URL'
+  },
+  group: {
+    cls:'dialog compact',
+    title:'新建分组',
+    subtitle:'给分组起一个名字，保存后可在管理页看到。',
+    simple:true,
+    label:'分组名称',
+    placeholder:'输入分组名称',
+    value:'',
+    helper:'保存后可在分组管理中使用'
+  },
+  rename: {
+    cls:'dialog compact',
+    title:'重命名分组',
+    subtitle:'修改显示名称，不会影响已有书籍。',
+    simple:true,
+    label:'分组名称',
+    placeholder:'输入分组名称',
+    value:'玄幻',
+    helper:'保存后立即更新显示名称'
+  }
+};
+let currentState = 'import';
+let toastTimer = null;
+const screen = $('screen');
+const wrap = $('screenWrap');
+
+function fitScreen() {
+  if (!wrap || !screen) return;
+  const scale = Math.min(1, wrap.clientWidth / 960);
+  screen.style.transform = 'scale(' + scale + ')';
+  wrap.style.height = (720 * scale) + 'px';
+}
+function showToast(text) {
+  const toast = $('toast'); toast.textContent = text; toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2100);
+}
+function render() {
+  const state = STATES[currentState];
+  const dialog = $('dialog');
+  dialog.className = state.cls;
+  $('dialogTitle').textContent = state.title;
+  $('dialogSubtitle').textContent = state.subtitle;
+  $('bodyImport').hidden = state.simple;
+  $('bodySimple').hidden = !state.simple;
+  if (state.simple) {
+    $('simpleLabel').textContent = state.label;
+    $('simpleText').placeholder = state.placeholder;
+    $('simpleText').value = state.value;
+    $('simpleHelper').textContent = state.helper;
+  } else {
+    $('importText').placeholder = state.placeholder;
+    $('importText').value = state.value;
+  }
+  document.querySelectorAll('.state-switch button').forEach(btn => btn.classList.toggle('on', btn.dataset.state === currentState));
+}
+document.querySelectorAll('.state-switch button').forEach(btn => btn.addEventListener('click', () => {
+  currentState = btn.dataset.state;
+  render();
+}));
+$('saveBtn').addEventListener('click', () => {
+  const state = STATES[currentState];
+  const value = currentState === 'import' ? $('importText').value.trim() : $('simpleText').value.trim();
+  if (!value) { showToast('请先填写内容'); return; }
+  showToast(currentState === 'import' ? '书源已导入' : '已保存');
+});
+$('cancelBtn').addEventListener('click', () => showToast('已取消，未保存'));
+$('closeBtn').addEventListener('click', () => showToast('已取消，未保存'));
+window.addEventListener('resize', fitScreen);
+fitScreen(); render();
+</script>
+</body>
+</html>

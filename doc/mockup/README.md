@@ -102,6 +102,11 @@
 - `search-panel.html`：下屏搜索弹窗设计稿，可切换「搜索中 / 搜索完成 / 限定书源 / 无结果」状态，并演示输入、清空和结果选中。
 - `preview-search-panel.png`、`preview-search-panel-searching.png`、`preview-search-panel-source.png`、`preview-search-panel-empty.png`：对应静态预览图。
 
+## 简单输入弹窗确认稿
+
+- `input-dialog.html`：导入书源、新建分组、重命名分组共用的弹窗壳设计稿；搜索弹窗复用同一套弹窗视觉。
+- `preview-input-dialog.png`、`preview-input-dialog-group.png`、`preview-input-dialog-rename.png`：对应静态预览图。
+
 ## 视频播放控制器确认稿
 
 - `dual-video-controller.html`：视频播放时下屏视频专属控制器（封面/标题、播放暂停、进度、LB/RB ±10 秒、上下集）；右上角放“连播/选集”，画面比例和固定倍速做成两个小图标，分别放在“上一集”和“下一集”的外侧；长按上屏视频画面临时 2× 倍速。上屏只显示视频画面，视频模式不显示音乐监听页和“双屏阅读”按钮。
