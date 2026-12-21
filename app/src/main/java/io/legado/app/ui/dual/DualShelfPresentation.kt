@@ -787,6 +787,7 @@ class DualShelfPresentation(
         window?.apply {
             addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             setBackgroundDrawableResource(R.color.background)
             setLayout(
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -3339,7 +3340,10 @@ class DualShelfPresentation(
         rvSearchGrid.itemAnimator = null
         rvSearchGrid.layoutManager = GridLayoutManager(context, gridSpanCount())
         rvSearchGrid.adapter = searchAdapter
-        btnSearchResultsBack.setOnClickListener { goBack() }
+        btnSearchResultsBack.setOnClickListener {
+            hideSoftInputFrom(etSearchResults)
+            goBack()
+        }
         btnSearchResultsGo.setOnClickListener { submitResultsSearch() }
         etSearchResults.setOnEditorActionListener { _, actionId, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER &&
@@ -6630,6 +6634,14 @@ class DualShelfPresentation(
                 clearHeaderFocus()
             } else if (page == Page.SHELF && multiMode) {
                 toggleMulti(false)
+            } else if (page == Page.SHELF &&
+                shelfPageBinding.searchRow.visibility == View.VISIBLE
+            ) {
+                hideSoftInputFrom(shelfPageBinding.etShelfSearch)
+                closeSearch()
+            } else if (page == Page.SEARCH_RESULTS) {
+                hideSoftInputFrom(searchPageBinding.etSearchResults)
+                goBack()
             } else {
                 goBack()
             }
