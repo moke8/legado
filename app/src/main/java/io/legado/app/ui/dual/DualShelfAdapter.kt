@@ -9,6 +9,8 @@ import io.legado.app.databinding.ItemDualShelfBookBinding
 import io.legado.app.help.book.simulatedTotalChapterNum
 import kotlin.math.roundToInt
 
+private const val PAYLOAD_SELECTION = "selection"
+
 /**
  * 双屏书架封面网格，按 H5 原型显示封面进度、选中操作与多选标记。
  */
@@ -36,8 +38,8 @@ class DualShelfAdapter(
         val oldIndex = indexOf(selectedUrl)
         selectedUrl = url
         val newIndex = indexOf(url)
-        if (oldIndex in books.indices) notifyItemChanged(oldIndex)
-        if (newIndex in books.indices) notifyItemChanged(newIndex)
+        if (oldIndex in books.indices) notifyItemChanged(oldIndex, PAYLOAD_SELECTION)
+        if (newIndex in books.indices) notifyItemChanged(newIndex, PAYLOAD_SELECTION)
     }
 
     fun setMulti(multiMode: Boolean, checked: Set<String>) {
@@ -68,6 +70,18 @@ class DualShelfAdapter(
         holder.onBind(books[position])
     }
 
+    override fun onBindViewHolder(
+        holder: ViewHolder,
+        position: Int,
+        payloads: MutableList<Any>
+    ) {
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_SELECTION }) {
+            holder.bindSelection(books[position])
+        } else {
+            onBindViewHolder(holder, position)
+        }
+    }
+
     override fun getItemCount(): Int = books.size
 
     inner class ViewHolder(val binding: ItemDualShelfBookBinding) :
@@ -92,7 +106,12 @@ class DualShelfAdapter(
             ivCover.load(book.getDisplayCover(), book.name, book.author, false, book.origin)
             pbCoverProgress.progress = percent
             pbCoverProgress.visibility = if (hasProgress && percent > 0) android.view.View.VISIBLE else android.view.View.GONE
+            bindSelection(book)
+        }
 
+        fun bindSelection(book: Book) = binding.run {
+            val context = root.context
+            val hasProgress = book.durChapterIndex > 0 || !book.durChapterTitle.isNullOrBlank()
             val selected = !multiMode && book.bookUrl == selectedUrl
             tvAction.visibility = if (selected) android.view.View.VISIBLE else android.view.View.GONE
             tvAction.text = "A " + context.getString(

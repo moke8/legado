@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
+import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
@@ -258,6 +259,13 @@ class CoverImageView @JvmOverloads constructor(
         generatedCover = path.isNullOrBlank() && !AppConfig.useDefaultCover
         defaultCover = true
         invalidate()
+        if (generatedCover) {
+            // 纯文字封面直接绘制，不走 Glide 占位图，避免选中重绑时闪出默认白底封面。
+            Glide.with(this).clear(this)
+            setImageDrawable(null)
+            onLoadFinish?.invoke()
+            return
+        }
         if (AppConfig.useDefaultCover) {
             ImageLoader.load(context, BookCover.defaultDrawable)
                 .centerCrop()

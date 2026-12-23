@@ -8,6 +8,8 @@ import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.ItemDualShelfBookBinding
 
+private const val PAYLOAD_SELECTION = "selection"
+
 /**
  * 发现页书籍列表：复用书架书籍卡片，保持与主页一致的封面、标题、作者和选中样式。
  */
@@ -39,8 +41,8 @@ class DualExploreAdapter(
         if (next == selectedIndex) return
         val old = selectedIndex
         selectedIndex = next
-        if (old in books.indices) notifyItemChanged(old)
-        if (next in books.indices) notifyItemChanged(next)
+        if (old in books.indices) notifyItemChanged(old, PAYLOAD_SELECTION)
+        if (next in books.indices) notifyItemChanged(next, PAYLOAD_SELECTION)
     }
 
     fun selectedIndex() = selectedIndex
@@ -59,17 +61,36 @@ class DualExploreAdapter(
         holder.bind(books[position], position)
     }
 
+    override fun onBindViewHolder(
+        holder: ViewHolder,
+        position: Int,
+        payloads: MutableList<Any>
+    ) {
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_SELECTION }) {
+            holder.bindSelection(position)
+        } else {
+            onBindViewHolder(holder, position)
+        }
+    }
+
     override fun getItemCount() = books.size
 
     inner class ViewHolder(private val binding: ItemDualShelfBookBinding) :
         androidx.recyclerview.widget.RecyclerView.ViewHolder(binding.root) {
 
         fun bind(book: SearchBook, position: Int) = binding.run {
-            val selected = position == selectedIndex
             tvName.text = book.name
             tvSub.text = book.author
             ivCover.load(book.coverUrl, book.name, book.author, false, book.origin)
             pbCoverProgress.visibility = View.GONE
+            tvAction.visibility = View.GONE
+            ivEdit.visibility = View.GONE
+            tvCheck.visibility = View.GONE
+            bindSelection(position)
+        }
+
+        fun bindSelection(position: Int) = binding.run {
+            val selected = position == selectedIndex
             tvAction.visibility = View.GONE
             ivEdit.visibility = View.GONE
             tvCheck.visibility = View.GONE

@@ -150,6 +150,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
     // 系统文件选择器返回时，下屏 Presentation 会因 onPause 已被关闭；
     // 先暂存结果，等 onResume 重建下屏并恢复当前页面后再交给它。
     private var pendingImportUris: List<Uri>? = null
+    private var topCoverKey: String? = null
+    private var topBackgroundKey: String? = null
 
     private val importPicker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -730,6 +732,8 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             binding.clContent.visibility = View.GONE
             binding.llEmpty.visibility = View.VISIBLE
             binding.ivBackground.setImageDrawable(null)
+            topCoverKey = null
+            topBackgroundKey = null
             binding.tvUpperHints.visibility = View.GONE
             return
         }
@@ -799,9 +803,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             binding.tvChapterTitle.text = getString(R.string.dual_last_chapter_format, chapterTitle)
         }
 
-        val cover = book.getDisplayCover()
-        binding.ivCover.load(cover, book.name, book.author, false, book.origin)
-        BookCover.loadBlur(this, cover, false, book.origin).into(binding.ivBackground)
+        loadTopCover(book.getDisplayCover(), book.name, book.author, book.origin)
 
         loadReadStats(book)
     }
@@ -848,8 +850,21 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         binding.tvHints.visibility = View.GONE
         binding.tvUpperHints.text = getString(R.string.dual_explore_key_hints)
         binding.tvUpperHints.visibility = View.VISIBLE
-        binding.ivCover.load(book.coverUrl, book.name, book.author, false, book.origin)
-        BookCover.loadBlur(this, book.coverUrl, false, book.origin).into(binding.ivBackground)
+        loadTopCover(book.coverUrl, book.name, book.author, book.origin)
+    }
+
+    private fun loadTopCover(cover: String?, name: String, author: String, origin: String?) {
+        val coverKey = listOf(cover.orEmpty(), name, author, origin.orEmpty())
+            .joinToString("\u0000")
+        if (coverKey != topCoverKey) {
+            topCoverKey = coverKey
+            binding.ivCover.load(cover, name, author, false, origin)
+        }
+        val backgroundKey = listOf(cover.orEmpty(), origin.orEmpty()).joinToString("\u0000")
+        if (backgroundKey != topBackgroundKey) {
+            topBackgroundKey = backgroundKey
+            BookCover.loadBlur(this, cover, false, origin).into(binding.ivBackground)
+        }
     }
 
     private fun loadReadStats(book: Book) {
