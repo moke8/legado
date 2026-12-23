@@ -1725,4 +1725,5 @@ Start
     <string name="dual_cache_local_unsupported">Local books do not need caching</string>
     <string name="change_source_current">Current</string>
     <string name="change_source_current_source">Current source: %1$s</string>
+    <string name="dual_lock">Lock</string>
 </resources>

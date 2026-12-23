@@ -18,6 +18,7 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
@@ -45,6 +46,7 @@ import io.legado.app.constant.AppConst
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.BookType
 import io.legado.app.constant.EventBus
+import io.legado.app.constant.PageAnim
 import io.legado.app.constant.PreferKey
 import io.legado.app.constant.Status
 import io.legado.app.data.appDb
@@ -282,9 +284,21 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
         }
     }
-    private var dualPortraitOrientationReminderShown = false
     private var dualPortraitOrientationCheck: Runnable? = null
     private var dualMangaActive = false
+    private var dualOrientationLocked = false
+    private val dualSensorLandscapeTarget = 4
+    private var dualOrientationSensorEnabled = false
+    private var lastDualSensorTarget: Int? = null
+    private var lastDualSensorPortrait: Boolean? = null
+    private var dualPortraitReminderTarget: Int? = null
+    private val dualOrientationListener by lazy {
+        object : OrientationEventListener(this) {
+            override fun onOrientationChanged(orientation: Int) {
+                onDualOrientationChanged(orientation)
+            }
+        }
+    }
     private val dualMangaController by lazy { DualMangaController(applicationContext) }
     private var pageChanged = false
     private val handler by lazy { buildMainHandler() }
@@ -469,6 +483,12 @@ class ReadBookActivity : BaseReadBookActivity(),
             targetBookUrl.isNullOrEmpty() || it.bookUrl == targetBookUrl
         } ?: return
         val display = DualScreenHelper.otherDisplay(this) ?: return
+        if (!dualPortraitMode && !dualOrientationLocked &&
+            requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        ) {
+            // 双屏阅读默认横屏；竖屏模式由方向传感器（或手动按钮）触发。
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
         var presentation = dualReaderPresentation
         if (presentation != null &&
             (!presentation.isShowing || presentation.bookUrl != book.bookUrl ||
@@ -659,6 +679,10 @@ class ReadBookActivity : BaseReadBookActivity(),
                         override fun onDualPortraitOrientationBlocked() {
                             this@ReadBookActivity.showDualPortraitForceLandscapeReminder()
                         }
+
+                        override fun onToggleOrientationLock() {
+                            this@ReadBookActivity.toggleDualOrientationLock()
+                        }
                     },
                     dualMangaController
                 )
@@ -691,6 +715,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 return
             }
             dualReaderPresentation = created
+            created.setOrientationLocked(dualOrientationLocked)
             dualChaptersBookUrl = null
             dualChaptersExpected = -1
             presentation = created
@@ -698,7 +723,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         val current = presentation ?: return
         // ReadBook 初始化在 IO 线程完成前，先用首页传入的书籍信息占位，
         // 这样进入阅读的瞬间下屏已经有阅读面板，不会露出桌面。
-        val manga = liveBook != null && book.isImage
+        val manga = dualPortraitMode && book.isImage
         val chapterIndex = liveBook?.durChapterIndex ?: book.durChapterIndex
         val chapterTitle = if (liveBook != null) {
             ReadBook.curTextChapter?.title ?: book.durChapterTitle
@@ -746,6 +771,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         ) {
             loadDualChapters(book, current)
         }
+        applyDualPageAnimOverride()
+        startDualOrientationSensor()
     }
 
     private fun loadDualReadTime(book: Book, presentation: DualReaderPresentation) {
@@ -801,6 +828,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         dualReadTimeJob?.cancel()
         dualReadTimeJob = null
         dualReadTimeBookUrl = null
+        stopDualOrientationSensor()
+        val hadPageAnimOverride = ReadBook.pageAnimOverride != null
+        ReadBook.pageAnimOverride = null
         val presentation = dualReaderPresentation ?: return
         dualReaderPresentation = null
         if (dualMangaActive) {
@@ -814,6 +844,10 @@ class ReadBookActivity : BaseReadBookActivity(),
             presentation.dismiss()
         } catch (e: Exception) {
             AppLog.put("关闭下屏阅读面板失败", e)
+        }
+        if (hadPageAnimOverride && dualPanelResumed && ReadBook.book != null) {
+            binding.readView.upPageAnim()
+            ReadBook.loadContent(false)
         }
     }
 
@@ -1274,10 +1308,13 @@ class ReadBookActivity : BaseReadBookActivity(),
         startDualScreenMonitor()
         syncDualScreenChrome()
         showDualReaderPanel()
+        startDualOrientationSensor()
         dualReaderPresentation?.upMusicState()
     }
 
     override fun onPause() {
+        stopDualOrientationSensor()
+        cancelDualPortraitOrientationCheck()
         stopDualScreenMonitor()
         stopVideoLongPressBoost()
         videoPlayer?.let {
@@ -1492,7 +1529,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
 
             R.id.menu_page_anim -> showPageAnimConfig {
-                binding.readView.upPageAnim()
+                upPageAnim()
                 ReadBook.loadContent(false)
             }
 
@@ -1520,7 +1557,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                     ReadBook.book?.setImageStyle(imageStyle)
                     if (imageStyle == Book.imgStyleSingle) {
                         ReadBook.book?.setPageAnim(0)  // 切换图片样式single后，自动切换为覆盖
-                        binding.readView.upPageAnim()
+                        upPageAnim()
                     }
                     ReadBook.loadContent(false)
                 }
@@ -2166,8 +2203,43 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun upPageAnim(upRecorder: Boolean) {
+        updateDualPageAnimOverride()
         lifecycleScope.launch {
             binding.readView.upPageAnim(upRecorder)
+        }
+    }
+
+    /**
+     * 双屏时当前页面的有效翻页方式：
+     * 横屏双屏强制滚动；竖屏双屏强制翻页（配置为滚动时退化为覆盖）。
+     * 仅作为运行时覆盖，不修改 ReadBookConfig 或书籍自身的界面配置。
+     */
+    private fun updateDualPageAnimOverride(): Boolean {
+        val active = dualPanelResumed &&
+            dualReaderPresentation?.isShowing == true &&
+            ReadBook.book != null
+        val next = when {
+            !active -> null
+            dualPortraitMode -> {
+                val configured = ReadBook.book?.getPageAnim() ?: ReadBookConfig.pageAnim
+                if (configured == PageAnim.scrollPageAnim) {
+                    PageAnim.coverPageAnim
+                } else {
+                    configured
+                }
+            }
+            else -> PageAnim.scrollPageAnim
+        }
+        if (ReadBook.pageAnimOverride == next) return false
+        ReadBook.pageAnimOverride = next
+        return true
+    }
+
+    private fun applyDualPageAnimOverride() {
+        if (!updateDualPageAnimOverride()) return
+        binding.readView.upPageAnim()
+        if (ReadBook.book != null) {
+            ReadBook.loadContent(false)
         }
     }
 
@@ -2467,7 +2539,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         when {
             !BaseReadAloudService.isRun -> {
                 ReadAloud.upReadAloudClass()
-                val scrollPageAnim = ReadBook.pageAnim() == 3
+                val scrollPageAnim = ReadBook.effectivePageAnim() == 3
                 if (scrollPageAnim) {
                     val pos = binding.readView.getReadAloudPos()
                     if (pos != null) {
@@ -2489,7 +2561,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
 
             BaseReadAloudService.pause -> {
-                val scrollPageAnim = ReadBook.pageAnim() == 3
+                val scrollPageAnim = ReadBook.effectivePageAnim() == 3
                 if (scrollPageAnim && pageChanged) {
                     pageChanged = false
                     val pos = binding.readView.getReadAloudPos()
@@ -2771,10 +2843,9 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     private fun enterDualPortraitReading() {
-        if (dualPortraitMode || videoPlayer != null) return
+        if (dualPortraitMode || dualOrientationLocked || videoPlayer != null) return
         val panel = dualReaderPresentation ?: return
         dualPortraitMode = true
-        dualPortraitOrientationReminderShown = false
         dualPortraitReverse = false
         registerDualDisplayListener()
         dualPortraitRestoreOrientation = requestedOrientation
@@ -2784,21 +2855,114 @@ class ReadBookActivity : BaseReadBookActivity(),
         panel.setPortraitOrientation(false)
         panel.updatePortraitPreview()
         scheduleDualPortraitOrientationCheck()
+        // 同步漫画/小说面板状态，并按竖屏双屏规则切换有效翻页方式。
+        showDualReaderPanel()
     }
 
     private fun exitDualPortraitReading() {
         if (!dualPortraitMode) return
         dualPortraitMode = false
         dualPortraitReverse = false
+        dualPortraitReminderTarget = null
         unregisterDualDisplayListener()
         cancelDualPortraitOrientationCheck()
-        dualPortraitOrientationReminderShown = false
-        requestedOrientation = if (DualScreenHelper.otherDisplay(this) != null) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
-            dualPortraitRestoreOrientation
+        requestedOrientation = when {
+            dualOrientationLocked -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            DualScreenHelper.otherDisplay(this) != null ->
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else -> dualPortraitRestoreOrientation
         }
         dualReaderPresentation?.setPortraitReadingMode(false)
+        // 退出竖屏后恢复小说/漫画的默认横屏面板状态和有效翻页方式。
+        showDualReaderPanel()
+    }
+
+    private fun toggleDualOrientationLock() {
+        val locked = !dualOrientationLocked
+        dualOrientationLocked = locked
+        dualReaderPresentation?.setOrientationLocked(locked)
+        if (locked) {
+            stopDualOrientationSensor()
+            cancelDualPortraitOrientationCheck()
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        } else {
+            requestedOrientation = if (dualPortraitMode) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            startDualOrientationSensor()
+            if (dualPortraitMode) scheduleDualPortraitOrientationCheck()
+        }
+    }
+
+    private fun startDualOrientationSensor() {
+        if (dualOrientationLocked || dualOrientationSensorEnabled) return
+        if (!dualPanelResumed || dualReaderPresentation?.isShowing != true) return
+        if (!dualOrientationListener.canDetectOrientation()) return
+        lastDualSensorTarget = null
+        lastDualSensorPortrait = null
+        dualPortraitReminderTarget = null
+        dualOrientationListener.enable()
+        dualOrientationSensorEnabled = true
+    }
+
+    private fun stopDualOrientationSensor() {
+        if (!dualOrientationSensorEnabled) return
+        dualOrientationListener.disable()
+        dualOrientationSensorEnabled = false
+        lastDualSensorTarget = null
+        lastDualSensorPortrait = null
+        dualPortraitReminderTarget = null
+    }
+
+    private fun onDualOrientationChanged(orientation: Int) {
+        if (orientation == OrientationEventListener.ORIENTATION_UNKNOWN) return
+        if (dualOrientationLocked || !dualPanelResumed) return
+        if (dualReaderPresentation?.isShowing != true) return
+        val quadrant = ((orientation + 45) / 90) % 4
+        val naturalLandscape = isDualNaturalLandscape()
+        val portrait = if (naturalLandscape) {
+            quadrant % 2 == 1
+        } else {
+            quadrant % 2 == 0
+        }
+        // 设备不支持反向横屏：两块横屏方向视为同一个目标，仅竖屏区分正反向。
+        val sensorTarget = if (portrait) quadrant else dualSensorLandscapeTarget
+        if (lastDualSensorTarget == sensorTarget && lastDualSensorPortrait == portrait) {
+            return
+        }
+        lastDualSensorTarget = sensorTarget
+        lastDualSensorPortrait = portrait
+        if (portrait) {
+            if (!dualPortraitMode) {
+                enterDualPortraitReading()
+            } else {
+                // 同一竖屏方向不再重复检查；切换到另一侧竖屏或新的竖屏需求才重新检查。
+                scheduleDualPortraitOrientationCheck()
+            }
+        } else {
+            dualPortraitReminderTarget = null
+            cancelDualPortraitOrientationCheck()
+            if (dualPortraitMode) {
+                exitDualPortraitReading()
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isDualNaturalLandscape(): Boolean {
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            this.display
+        } else {
+            windowManager.defaultDisplay
+        }
+        val mode = display?.mode
+        if (mode != null) {
+            return mode.physicalWidth > mode.physicalHeight
+        }
+        val metrics = resources.displayMetrics
+        return metrics.widthPixels > metrics.heightPixels
     }
 
     private fun registerDualDisplayListener() {
@@ -2858,11 +3022,10 @@ class ReadBookActivity : BaseReadBookActivity(),
         cancelDualPortraitOrientationCheck()
         val check = Runnable {
             dualPortraitOrientationCheck = null
-            if (!dualPortraitMode || isFinishing || isDestroyed) return@Runnable
-            val portrait = resources.configuration.orientation ==
-                Configuration.ORIENTATION_PORTRAIT ||
-                window.decorView.height > window.decorView.width
-            if (!portrait) {
+            if (!dualPanelResumed || isFinishing || isDestroyed) return@Runnable
+            if (!dualPortraitMode || dualOrientationLocked) return@Runnable
+            // 仅在陀螺仪仍要求竖屏、但实际屏幕仍为横屏时提示一次。
+            if (lastDualSensorPortrait == true && !isDualPortraitDisplayed()) {
                 showDualPortraitForceLandscapeReminder()
             }
         }
@@ -2875,9 +3038,18 @@ class ReadBookActivity : BaseReadBookActivity(),
         dualPortraitOrientationCheck = null
     }
 
+    private fun isDualPortraitDisplayed(): Boolean {
+        return resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT ||
+            window.decorView.height > window.decorView.width
+    }
+
     private fun showDualPortraitForceLandscapeReminder() {
-        if (!dualPortraitMode || dualPortraitOrientationReminderShown) return
-        dualPortraitOrientationReminderShown = true
+        if (!dualPortraitMode || isFinishing || isDestroyed) return
+        // 必须确实是陀螺仪当前要求竖屏；同一竖屏方向只提示一次。
+        if (lastDualSensorPortrait != true) return
+        val target = lastDualSensorTarget ?: return
+        if (dualPortraitReminderTarget == target) return
+        dualPortraitReminderTarget = target
         longToastOnUi(R.string.dual_portrait_force_landscape_hint)
     }
 

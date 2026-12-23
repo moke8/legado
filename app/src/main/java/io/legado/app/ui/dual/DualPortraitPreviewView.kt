@@ -38,6 +38,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
     private var textScale = 1f
     private var alignBottom = false
     var onTurnPage: ((Boolean) -> Unit)? = null
+    var onToggleControls: (() -> Unit)? = null
 
     private val gestureDetector = GestureDetector(
         context,
@@ -58,12 +59,8 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (width <= 0) return false
-                when {
-                    e.x < width / 3f -> onTurnPage?.invoke(false)
-                    e.x > width * 2f / 3f -> onTurnPage?.invoke(true)
-                    else -> return true
-                }
+                // 和漫画下屏一致：单击显示/隐藏控制覆盖层，横向滑动翻页。
+                onToggleControls?.invoke()
                 return true
             }
         }

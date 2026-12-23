@@ -132,6 +132,7 @@ class DualReaderPresentation(
         fun onEnterDualPortraitReading()
         fun onExitDualPortraitReading()
         fun onDualPortraitOrientationBlocked() {}
+        fun onToggleOrientationLock()
 
         fun onVideoPlayPause() {}
         fun onVideoSeekTo(positionMs: Long) {}
@@ -233,6 +234,8 @@ class DualReaderPresentation(
     private var portraitMode = false
     private var portraitReverse = false
     private var portraitOrientationCheck: Runnable? = null
+    private var portraitControlsVisible = false
+    private var orientationLocked = false
     private var mangaMode = false
     private var mangaControlsVisible = false
     private var videoMode = false
@@ -296,6 +299,12 @@ class DualReaderPresentation(
         )
         portraitPreviewView.visibility = View.GONE
         portraitPreviewView.onTurnPage = { next -> callback.onTurnPage(next) }
+        portraitPreviewView.onToggleControls = {
+            if (portraitMode && !mangaMode) {
+                portraitControlsVisible = !portraitControlsVisible
+                updatePortraitChrome()
+            }
+        }
         styleBinding.styleHost.addView(
             styleConfigBinding.root,
             FrameLayout.LayoutParams(
@@ -315,7 +324,13 @@ class DualReaderPresentation(
 
     private fun setupHome() = homeBinding.run {
         root.setOnClickListener {
-            if (mangaMode) mangaController?.toggleControls()
+            when {
+                mangaMode -> mangaController?.toggleControls()
+                portraitMode && page == Page.HOME -> {
+                    portraitControlsVisible = false
+                    updatePortraitChrome()
+                }
+            }
         }
         val homeGestureDetector = GestureDetector(
             context,
@@ -405,6 +420,7 @@ class DualReaderPresentation(
         btnReaderReadAloud.setOnClickListener { showPage(Page.TTS) }
         btnReaderStyle.setOnClickListener { showPage(Page.STYLE) }
         btnReaderSettings.setOnClickListener { showPage(Page.SETTINGS) }
+        btnReaderLock.setOnClickListener { callback.onToggleOrientationLock() }
         vpReaderCards.adapter = cardAdapter
         vpReaderCards.offscreenPageLimit = 1
         vpReaderCards.overScrollMode = View.OVER_SCROLL_NEVER
@@ -427,6 +443,10 @@ class DualReaderPresentation(
             return
         }
         if (videoMode) return
+        if (portraitMode) {
+            updatePortraitChrome()
+            return
+        }
         val pageIndex = homeBinding.vpReaderCards.currentItem
         val hasMusicPage = cardAdapter.itemCount > 1
         val musicPage = pageIndex == 1 && hasMusicPage
@@ -454,6 +474,7 @@ class DualReaderPresentation(
         val dotsParams = homeBinding.llReaderPageDots.layoutParams as FrameLayout.LayoutParams
         dotsParams.bottomMargin = ((if (musicPage) 14f else 100f) * density).toInt()
         homeBinding.llReaderPageDots.layoutParams = dotsParams
+        updateDualReadingButtons()
     }
 
     private fun setupToc() = tocBinding.run {
@@ -957,6 +978,7 @@ class DualReaderPresentation(
             styleBinding.root.visibility = View.GONE
             settingsBinding.root.visibility = View.GONE
             portraitPreviewView.visibility = View.GONE
+            updateDualReadingButtons()
             if (target == Page.HOME) updateVideoPage()
             return
         }
@@ -972,6 +994,26 @@ class DualReaderPresentation(
                 if (target == Page.SETTINGS) View.VISIBLE else View.GONE
             portraitPreviewView.visibility = View.GONE
             updateMangaChrome()
+            return
+        }
+        if (portraitMode) {
+            // 竖屏双屏：小说下屏显示预览，触摸预览显示同一套控制覆盖层。
+            homeBinding.root.visibility = View.GONE
+            tocBinding.root.visibility =
+                if (target == Page.TOC) View.VISIBLE else View.GONE
+            ttsBinding.root.visibility =
+                if (target == Page.TTS) View.VISIBLE else View.GONE
+            styleBinding.root.visibility =
+                if (target == Page.STYLE) View.VISIBLE else View.GONE
+            settingsBinding.root.visibility =
+                if (target == Page.SETTINGS) View.VISIBLE else View.GONE
+            portraitPreviewView.visibility =
+                if (target == Page.HOME) View.VISIBLE else View.GONE
+            if (target == Page.HOME) {
+                updatePortraitChrome()
+                updateHomePageHeader()
+            }
+            updateDualReadingButtons()
             return
         }
         homeBinding.root.visibility =
@@ -1020,10 +1062,58 @@ class DualReaderPresentation(
     }
 
     private fun updateVideoModeChrome() {
-        homeBinding.btnDualReading.visibility = if (videoMode) View.GONE else View.VISIBLE
+        updateDualReadingButtons()
         if (videoMode) {
             homeBinding.tvNotificationTip.visibility = View.GONE
         }
+    }
+
+    private fun updateDualReadingButtons() {
+        val hideDualReading = videoMode || portraitMode || orientationLocked
+        homeBinding.btnDualReading.visibility =
+            if (hideDualReading) View.GONE else View.VISIBLE
+        homeBinding.btnReaderLock.visibility =
+            if (videoMode) View.GONE else View.VISIBLE
+    }
+
+    fun setOrientationLocked(locked: Boolean) {
+        orientationLocked = locked
+        updateOrientationLockButton()
+        updateDualReadingButtons()
+        val w = window ?: return
+        val attrs = w.attributes
+        attrs.screenOrientation = if (locked) {
+            ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        } else if (portraitMode) {
+            if (portraitReverse) {
+                ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        w.attributes = attrs
+    }
+
+    private fun updateOrientationLockButton() {
+        val iconRes = if (orientationLocked) {
+            R.drawable.ic_lock_outline
+        } else {
+            R.drawable.ic_lock_open
+        }
+        val icon = androidx.core.content.ContextCompat.getDrawable(context, iconRes)
+            ?.mutate()
+        if (icon != null) {
+            androidx.core.graphics.drawable.DrawableCompat.setTint(icon, Color.WHITE)
+            homeBinding.btnReaderLock.setCompoundDrawablesWithIntrinsicBounds(
+                icon,
+                null,
+                null,
+                null
+            )
+        }
+        homeBinding.btnReaderLock.text = context.getString(R.string.dual_lock)
     }
 
     fun isMangaHome(): Boolean = mangaMode && page == Page.HOME
@@ -1062,6 +1152,7 @@ class DualReaderPresentation(
             musicHandler.removeCallbacks(musicPollRunnable)
             musicHandler.post(musicPollRunnable)
         }
+        updateDualReadingButtons()
         showPageSilently(page)
     }
 
@@ -1082,6 +1173,7 @@ class DualReaderPresentation(
         homeBinding.tvNotificationTip.visibility = View.GONE
         homeTouchLayer.visibility = View.GONE
         portraitPreviewView.visibility = View.GONE
+        updateDualReadingButtons()
     }
 
     private fun showPage(target: Page) {
@@ -1679,12 +1771,16 @@ class DualReaderPresentation(
             return
         }
         portraitMode = enabled
+        portraitControlsVisible = false
         applyPortraitWindowOrientation(enabled)
         mangaController?.setPortraitMode(enabled)
         if (!enabled) {
             mangaController?.setPortraitReverse(false)
         }
         if (enabled) {
+            if (!mangaMode) {
+                homeBinding.root.setBackgroundColor(Color.TRANSPARENT)
+            }
             showPageSilently(page)
             if (!mangaMode) {
                 portraitPreviewView.refreshStyle()
@@ -1693,8 +1789,46 @@ class DualReaderPresentation(
             schedulePortraitOrientationCheck()
         } else {
             cancelPortraitOrientationCheck()
+            if (!mangaMode) {
+                homeBinding.root.setBackgroundColor(
+                    androidx.core.content.ContextCompat.getColor(context, R.color.background)
+                )
+            }
             showPage(Page.HOME)
         }
+        updateDualReadingButtons()
+    }
+
+    private fun updatePortraitChrome() {
+        if (!portraitMode || mangaMode) return
+        val home = page == Page.HOME
+        if (!home) {
+            homeBinding.root.visibility = View.GONE
+            portraitPreviewView.visibility = View.GONE
+            return
+        }
+        val showOverlay = portraitControlsVisible
+        portraitPreviewView.visibility = View.VISIBLE
+        homeBinding.root.visibility = if (showOverlay) View.VISIBLE else View.GONE
+        homeBinding.llHomeHeader.visibility =
+            if (showOverlay) View.VISIBLE else View.GONE
+        homeBinding.llHomeButtons.visibility =
+            if (showOverlay) View.VISIBLE else View.GONE
+        homeBinding.vpReaderCards.visibility = View.GONE
+        homeBinding.llReaderPageDots.visibility = View.GONE
+        homeBinding.tvNotificationTip.visibility = View.GONE
+        homeTouchLayer.visibility = View.GONE
+        if (showOverlay) {
+            homeBinding.root.setBackgroundColor(Color.TRANSPARENT)
+            homeBinding.root.bringToFront()
+            homeBinding.tvHomeTitle.visibility = View.VISIBLE
+            updateHomePageHeader()
+        } else {
+            homeBinding.root.setBackgroundColor(
+                androidx.core.content.ContextCompat.getColor(context, R.color.background)
+            )
+        }
+        updateDualReadingButtons()
     }
 
     private fun schedulePortraitOrientationCheck() {
@@ -1718,14 +1852,14 @@ class DualReaderPresentation(
     private fun applyPortraitWindowOrientation(portrait: Boolean) {
         val w = window ?: return
         val attrs = w.attributes
-        attrs.screenOrientation = if (portrait) {
-            if (portraitReverse) {
+        attrs.screenOrientation = when {
+            portrait -> if (portraitReverse) {
                 ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             } else {
                 ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            orientationLocked -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         }
         w.attributes = attrs
     }

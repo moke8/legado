@@ -520,9 +520,9 @@ class ReadView(context: Context, attrs: AttributeSet) :
      * 更新翻页动画
      */
     fun upPageAnim(upRecorder: Boolean = false) {
-        isScroll = ReadBook.pageAnim() == 3
+        isScroll = ReadBook.effectivePageAnim() == 3
         ChapterProvider.upLayout()
-        when (ReadBook.pageAnim()) {
+        when (ReadBook.effectivePageAnim()) {
             PageAnim.coverPageAnim -> if (pageDelegate !is CoverPageDelegate) {
                 pageDelegate = CoverPageDelegate(this)
             }

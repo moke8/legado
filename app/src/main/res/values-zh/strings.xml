@@ -1723,4 +1723,5 @@ Start
     <string name="dual_cache_local_unsupported">本地书籍无需缓存</string>
     <string name="change_source_current">当前</string>
     <string name="change_source_current_source">当前书源：%1$s</string>
+    <string name="dual_lock">锁定</string>
 </resources>

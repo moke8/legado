@@ -993,12 +993,12 @@ object ChapterProvider {
             "1" -> doublePage = true
             "2" -> {
                 doublePage = (viewWidth > viewHeight)
-                        && ReadBook.pageAnim() != 3
+                        && ReadBook.effectivePageAnim() != 3
             }
 
             "3" -> {
                 doublePage = (viewWidth > viewHeight || appCtx.isPad)
-                        && ReadBook.pageAnim() != 3
+                        && ReadBook.effectivePageAnim() != 3
             }
         }
 
