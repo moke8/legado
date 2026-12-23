@@ -147,15 +147,16 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
     private var editDraftAuthor = ""
     private var changeSourceTarget: Book? = null
 
+    // 系统文件选择器返回时，下屏 Presentation 会因 onPause 已被关闭；
+    // 先暂存结果，等 onResume 重建下屏并恢复当前页面后再交给它。
+    private var pendingImportUris: List<Uri>? = null
+
     private val importPicker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (!uris.isNullOrEmpty()) {
-            if (upperSecondaryActive) {
-                upperSecondary?.onImportFilesPicked(uris)
-            } else {
-                shelf?.onImportFilesPicked(uris)
-            }
+            pendingImportUris = uris
+            deliverPendingImport()
         }
     }
 
@@ -285,6 +286,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             shelf?.restoreNavigationState(pendingNavigation)
         }
         render()
+        deliverPendingImport()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1451,6 +1453,14 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
 
     fun onShelfPickImportFiles() {
         importPicker.launch(arrayOf("*/*"))
+    }
+
+    private fun deliverPendingImport() {
+        val uris = pendingImportUris ?: return
+        val target = if (upperSecondaryActive) upperSecondary else shelf
+        if (target == null) return
+        pendingImportUris = null
+        target.onImportFilesPicked(uris)
     }
 
     fun onShelfApplyTheme(config: ThemeConfig.Config) {
