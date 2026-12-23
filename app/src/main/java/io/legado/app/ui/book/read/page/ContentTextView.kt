@@ -57,6 +57,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     private val pageFactory get() = callBack.pageFactory
     private val pageDelegate get() = callBack.pageDelegate
     private var pageOffset = 0
+    var onScrollChanged: (() -> Unit)? = null
     private var autoPager: AutoPager? = null
     private var isScroll = false
     private val renderRunnable by lazy { Runnable { preRenderPage() } }
@@ -167,7 +168,12 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
             }
         }
         postInvalidate()
+        onScrollChanged?.invoke()
     }
+
+    fun currentScrollOffset(): Int = pageOffset
+
+    fun currentScrollHeight(): Int = textPage.height.toInt().coerceAtLeast(1)
 
     fun submitRenderTask() {
         renderThread.submit(renderRunnable)
@@ -203,6 +209,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
      */
     fun resetPageOffset() {
         pageOffset = 0
+        onScrollChanged?.invoke()
     }
 
     /**

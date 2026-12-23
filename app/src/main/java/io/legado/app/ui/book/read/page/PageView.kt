@@ -390,6 +390,14 @@ class PageView(context: Context) : FrameLayout(context) {
         binding.contentTextView.scroll(offset)
     }
 
+    fun currentScrollOffset(): Int = binding.contentTextView.currentScrollOffset()
+
+    fun currentScrollHeight(): Int = binding.contentTextView.currentScrollHeight()
+
+    fun setOnScrollChanged(listener: (() -> Unit)?) {
+        binding.contentTextView.onScrollChanged = listener
+    }
+
     /**
      * 更新是否开启选择功能
      */

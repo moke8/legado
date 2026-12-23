@@ -132,6 +132,7 @@ class DualReaderPresentation(
         fun onEnterDualPortraitReading()
         fun onExitDualPortraitReading()
         fun onDualPortraitOrientationBlocked() {}
+        fun onLowerNovelScrollProgress(delta: Float) {}
         fun onToggleOrientationLock()
 
         fun onVideoPlayPause() {}
@@ -232,6 +233,8 @@ class DualReaderPresentation(
 
     private var page = Page.HOME
     private var portraitMode = false
+    /** 上下屏内容模式当前是否实际处于竖屏。 */
+    private var contentPortrait = false
     private var portraitReverse = false
     private var portraitOrientationCheck: Runnable? = null
     private var portraitControlsVisible = false
@@ -299,6 +302,9 @@ class DualReaderPresentation(
         )
         portraitPreviewView.visibility = View.GONE
         portraitPreviewView.onTurnPage = { next -> callback.onTurnPage(next) }
+        portraitPreviewView.onScrollProgress = { delta ->
+            callback.onLowerNovelScrollProgress(delta)
+        }
         portraitPreviewView.onToggleControls = {
             if (portraitMode && !mangaMode) {
                 portraitControlsVisible = !portraitControlsVisible
@@ -1073,7 +1079,7 @@ class DualReaderPresentation(
         homeBinding.btnDualReading.visibility =
             if (hideDualReading) View.GONE else View.VISIBLE
         homeBinding.btnReaderLock.visibility =
-            if (videoMode) View.GONE else View.VISIBLE
+            if (!videoMode && portraitMode) View.VISIBLE else View.GONE
     }
 
     fun setOrientationLocked(locked: Boolean) {
@@ -1084,7 +1090,7 @@ class DualReaderPresentation(
         val attrs = w.attributes
         attrs.screenOrientation = if (locked) {
             ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        } else if (portraitMode) {
+        } else if (portraitMode && contentPortrait) {
             if (portraitReverse) {
                 ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             } else {
@@ -1098,7 +1104,7 @@ class DualReaderPresentation(
 
     private fun updateOrientationLockButton() {
         val iconRes = if (orientationLocked) {
-            R.drawable.ic_lock_outline
+            R.drawable.ic_lock_closed
         } else {
             R.drawable.ic_lock_open
         }
@@ -1752,13 +1758,36 @@ class DualReaderPresentation(
         )
     }
 
+    /** 上下屏内容模式切换实际屏幕方向（横屏/竖屏）。 */
+    fun setDualContentOrientation(portrait: Boolean) {
+        if (contentPortrait == portrait) return
+        contentPortrait = portrait
+        if (!portraitMode) return
+        portraitPreviewView.setScrollMode(!portrait)
+        applyPortraitWindowOrientation(portrait)
+        mangaController?.setPortraitMode(portrait)
+        if (portrait) {
+            schedulePortraitOrientationCheck()
+        } else {
+            cancelPortraitOrientationCheck()
+            portraitReverse = false
+            mangaController?.setPortraitReverse(false)
+        }
+        if (!mangaMode) {
+            updatePortraitPreview()
+        }
+        updateDualReadingButtons()
+    }
+
     /** 由宿主根据上屏当前旋转方向设置，保证下屏跟随上屏。 */
     fun setPortraitOrientation(reverse: Boolean) {
         if (portraitReverse == reverse) return
         portraitReverse = reverse
         mangaController?.setPortraitReverse(reverse)
         if (portraitMode) {
-            applyPortraitWindowOrientation(true)
+            if (contentPortrait) {
+                applyPortraitWindowOrientation(true)
+            }
             if (!mangaMode) {
                 updatePortraitPreview()
             }
@@ -1767,13 +1796,19 @@ class DualReaderPresentation(
 
     fun setPortraitReadingMode(enabled: Boolean) {
         if (portraitMode == enabled) {
-            if (enabled) updatePortraitPreview()
+            if (enabled) {
+                if (!mangaMode) updatePortraitPreview()
+            }
             return
         }
         portraitMode = enabled
         portraitControlsVisible = false
-        applyPortraitWindowOrientation(enabled)
-        mangaController?.setPortraitMode(enabled)
+        if (!enabled) {
+            contentPortrait = false
+        }
+        portraitPreviewView.setScrollMode(enabled && !contentPortrait)
+        applyPortraitWindowOrientation(if (enabled) contentPortrait else false)
+        mangaController?.setPortraitMode(if (enabled) contentPortrait else false)
         if (!enabled) {
             mangaController?.setPortraitReverse(false)
         }
@@ -1786,7 +1821,7 @@ class DualReaderPresentation(
                 portraitPreviewView.refreshStyle()
                 updatePortraitPreview()
             }
-            schedulePortraitOrientationCheck()
+            if (contentPortrait) schedulePortraitOrientationCheck()
         } else {
             cancelPortraitOrientationCheck()
             if (!mangaMode) {
@@ -1794,6 +1829,8 @@ class DualReaderPresentation(
                     androidx.core.content.ContextCompat.getColor(context, R.color.background)
                 )
             }
+            // 覆盖层隐藏过封面/音乐卡片，退出内容模式后必须恢复，否则下屏只剩空白背景。
+            homeBinding.vpReaderCards.visibility = View.VISIBLE
             showPage(Page.HOME)
         }
         updateDualReadingButtons()
@@ -1835,7 +1872,7 @@ class DualReaderPresentation(
         cancelPortraitOrientationCheck()
         val check = Runnable {
             portraitOrientationCheck = null
-            if (!portraitMode) return@Runnable
+            if (!portraitMode || !contentPortrait) return@Runnable
             if (binding.root.width > binding.root.height) {
                 callback.onDualPortraitOrientationBlocked()
             }
@@ -1853,12 +1890,12 @@ class DualReaderPresentation(
         val w = window ?: return
         val attrs = w.attributes
         attrs.screenOrientation = when {
+            orientationLocked -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
             portrait -> if (portraitReverse) {
                 ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             } else {
                 ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
-            orientationLocked -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             else -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         }
         w.attributes = attrs
@@ -1880,6 +1917,11 @@ class DualReaderPresentation(
 
     fun updatePortraitPreview() {
         if (!portraitMode || mangaMode) return
+        if (!contentPortrait) {
+            val (text, anchor) = buildNextPagePreview()
+            patchPreviewText(text, alignBottom = false, anchorLength = anchor)
+            return
+        }
         val previous = !portraitReverse
         val text = if (portraitReverse) {
             // 设备向左旋转：上屏在左、当前页在上屏，下屏在右显示下一页。
@@ -1890,6 +1932,23 @@ class DualReaderPresentation(
             buildPreviousPagePreviewText()
         }
         portraitPreviewView.setPreviewText(text, alignBottom = previous)
+    }
+
+    fun updatePortraitScroll(progress: Float) {
+        if (!portraitMode || mangaMode || contentPortrait) return
+        portraitPreviewView.setScrollProgress(progress)
+    }
+
+    private fun patchPreviewText(
+        text: String,
+        alignBottom: Boolean,
+        anchorLength: Int = 0
+    ) {
+        portraitPreviewView.setPreviewText(
+            text,
+            alignBottom = alignBottom,
+            anchorLength = anchorLength
+        )
     }
 
     private fun buildPreviousPagePreviewText(): String {
@@ -1911,23 +1970,43 @@ class DualReaderPresentation(
         return builder.toString().trimStart()
     }
 
-    private fun buildNextPagePreviewText(): String {
-        val chapter = ReadBook.curTextChapter ?: return ""
+    private fun buildNextPagePreviewText(): String = buildNextPagePreview().first
+
+    /**
+     * 返回下屏预览文本以及其中第一页（即上屏下一页）的字符长度。
+     * 横屏上下屏滚动时，下屏以上屏当前页滚动比例为准，在第一页预览中连续滚动；
+     * 跨页时上屏进入下一页，下屏文本会同步重建为新的下一页预览。
+     */
+    private fun buildNextPagePreview(): Pair<String, Int> {
+        val chapter = ReadBook.curTextChapter ?: return "" to 0
         val current = ReadBook.durPageIndex.coerceAtLeast(0)
         val builder = StringBuilder()
+        var anchorRaw = 0
+        var firstPageAdded = false
+        fun appendPage(text: String) {
+            val before = builder.length
+            builder.append(text)
+            if (!firstPageAdded && builder.length > before) {
+                anchorRaw = builder.length
+                firstPageAdded = true
+            }
+        }
         for (i in (current + 1)..chapter.lastIndex) {
-            chapter.getPage(i)?.text?.let { builder.append(it) }
+            chapter.getPage(i)?.text?.let { appendPage(it) }
             if (builder.length >= 6000) break
         }
         if (builder.length < 6000) {
             ReadBook.nextTextChapter?.let { next ->
                 for (i in 0 until next.pageSize) {
-                    next.getPage(i)?.text?.let { builder.append(it) }
+                    next.getPage(i)?.text?.let { appendPage(it) }
                     if (builder.length >= 6000) break
                 }
             }
         }
-        return builder.toString().trimStart()
+        val raw = builder.toString()
+        val text = raw.trimStart()
+        val trimmed = raw.length - text.length
+        return text to (anchorRaw - trimmed).coerceAtLeast(0)
     }
 
     val isReadingExitPromptShowing: Boolean

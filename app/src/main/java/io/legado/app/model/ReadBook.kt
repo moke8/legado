@@ -81,8 +81,6 @@ object ReadBook : CoroutineScope by MainScope() {
     private val nextChapterLoadingLock = Mutex()
     var readStartTime: Long = System.currentTimeMillis()
 
-    /** 双屏阅读时临时覆盖翻页方式；不改写用户/书籍的界面配置。 */
-    var pageAnimOverride: Int? = null
 
     /* 跳转进度前进度记录 */
     var lastBookProgress: BookProgress? = null
@@ -100,7 +98,6 @@ object ReadBook : CoroutineScope by MainScope() {
 
     fun resetData(book: Book) {
         releaseAndCancel()
-        pageAnimOverride = null
         ReadBook.book = book
         readRecord.bookName = book.name
         readRecord.readTime = appDb.readRecordDao.getReadTime(book.name) ?: 0
@@ -892,10 +889,6 @@ object ReadBook : CoroutineScope by MainScope() {
 
     fun pageAnim(): Int {
         return book?.getPageAnim() ?: ReadBookConfig.pageAnim
-    }
-
-    fun effectivePageAnim(): Int {
-        return pageAnimOverride ?: pageAnim()
     }
 
     fun setCharset(charset: String) {

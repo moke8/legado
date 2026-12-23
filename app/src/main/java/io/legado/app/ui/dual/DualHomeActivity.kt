@@ -741,6 +741,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             binding.clContent.visibility = View.GONE
             binding.llEmpty.visibility = View.VISIBLE
             binding.ivBackground.setImageDrawable(null)
+            binding.ivBackground.setBackgroundColor(Color.TRANSPARENT)
             topCoverKey = null
             topBackgroundKey = null
             binding.tvUpperHints.visibility = View.GONE
@@ -872,7 +873,14 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         val backgroundKey = listOf(cover.orEmpty(), origin.orEmpty()).joinToString("\u0000")
         if (backgroundKey != topBackgroundKey) {
             topBackgroundKey = backgroundKey
-            BookCover.loadBlur(this, cover, false, origin).into(binding.ivBackground)
+            if (cover.isNullOrBlank() && !AppConfig.useDefaultCover) {
+                // 纯文字自动封面没有图片，不能回退到默认浅色封面作背景，否则选中时会整块变白。
+                binding.ivBackground.setImageDrawable(null)
+                binding.ivBackground.setBackgroundColor(0xFF191928.toInt())
+            } else {
+                binding.ivBackground.setBackgroundColor(Color.TRANSPARENT)
+                BookCover.loadBlur(this, cover, false, origin).into(binding.ivBackground)
+            }
         }
     }
 

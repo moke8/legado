@@ -51,6 +51,7 @@ class DualMangaController(private val context: Context) {
 
     private var orientation = Orientation.LANDSCAPE
     private var portraitReverse = false
+    private var lowerScreenEnabled = true
     private var book: Book? = null
     private var currentUrls: List<String> = emptyList()
     private var nextUrls: List<String> = emptyList()
@@ -68,6 +69,8 @@ class DualMangaController(private val context: Context) {
     private var zoom = 1f
     private var panX = 0f
     private var panY = 0f
+    // 竖屏时上下/左右两块屏各显示一张图，必须各自独立滚动。
+    private val portraitPanY = floatArrayOf(0f, 0f)
     private var loadJob: Job? = null
     private var requestId = 0
     private val views = ArrayList<DualMangaView>()
@@ -118,6 +121,15 @@ class DualMangaController(private val context: Context) {
      * 竖屏双屏中，向左/向右旋转会让上下屏互换左右位置。
      * 阅读顺序要求左边的物理屏幕显示当前页（上一页），右边显示下一页。
      */
+    /** 横屏下屏显示控制面板时，漫画只占用上屏视口并保持连续滚动。 */
+    fun setLowerScreenEnabled(enabled: Boolean) {
+        if (lowerScreenEnabled == enabled) return
+        lowerScreenEnabled = enabled
+        resetTransform()
+        clampTransform()
+        invalidateViews()
+    }
+
     fun setPortraitReverse(reverse: Boolean) {
         if (portraitReverse == reverse) return
         portraitReverse = reverse
@@ -290,6 +302,9 @@ class DualMangaController(private val context: Context) {
     }
 
     private fun combinedHeight(): Float {
+        if (!lowerScreenEnabled) {
+            return upperHeight.toFloat().coerceAtLeast(1f)
+        }
         return (upperHeight + lowerHeight / lowerScale().coerceAtLeast(0.01f))
             .coerceAtLeast(1f)
     }
@@ -314,9 +329,12 @@ class DualMangaController(private val context: Context) {
 
     private fun clampTransform() {
         if (isPortraitMode()) {
+            zoom = zoom.coerceIn(1f, 4f)
             panX = 0f
             panY = 0f
-            zoom = zoom.coerceIn(1f, 4f)
+            for (index in portraitPanY.indices) {
+                portraitPanY[index] = portraitPanY[index].coerceIn(0f, portraitMaxPanY(index))
+            }
             return
         }
         zoom = zoom.coerceIn(1f, 4f)
@@ -328,6 +346,8 @@ class DualMangaController(private val context: Context) {
         zoom = 1f
         panX = 0f
         panY = 0f
+        portraitPanY[0] = 0f
+        portraitPanY[1] = 0f
     }
 
     private fun invalidateViews() {
@@ -385,7 +405,9 @@ class DualMangaController(private val context: Context) {
     }
 
     private fun scrollStep(): Float {
-        return maxOf(upperHeight, lowerHeight, 1) * 0.6f
+        val upper = upperHeight.toFloat()
+        val lower: Float = if (lowerScreenEnabled) lowerHeight.toFloat() else 0f
+        return maxOf(upper, lower, 1f) * 0.6f
     }
 
     fun scrollBy(delta: Float) {
@@ -400,9 +422,10 @@ class DualMangaController(private val context: Context) {
     fun onDrag(distanceX: Float, distanceY: Float, screenIndex: Int) {
         if (!isActive) return
         if (isPortraitMode()) {
-            if (zoom > 1f) {
-                // 竖屏只支持缩放查看，不提供自由滚动
-            }
+            val index = screenIndex.coerceIn(0, 1)
+            val maxY = portraitMaxPanY(index)
+            portraitPanY[index] = (portraitPanY[index] + distanceY).coerceIn(0f, maxY)
+            invalidateViews()
             return
         }
         val scale = if (screenIndex == 1) lowerScale() else 1f
@@ -433,8 +456,7 @@ class DualMangaController(private val context: Context) {
         if (newZoom == oldZoom) return
         if (isPortraitMode()) {
             zoom = newZoom
-            panX = 0f
-            panY = 0f
+            clampTransform()
             invalidateViews()
             return
         }
@@ -575,21 +597,45 @@ class DualMangaController(private val context: Context) {
             if (waiting) drawLoading(canvas, view)
             return
         }
-        val baseScale = min(
-            view.width / bitmap.width.toFloat(),
-            view.height / bitmap.height.toFloat()
-        )
+        // 长图按宽度 100% 铺满；高度超出屏幕时由本屏独立纵向滚动查看。
+        val baseScale = view.width / bitmap.width.toFloat()
         val scale = baseScale * zoom
         val drawWidth = bitmap.width.toFloat() * scale
         val drawHeight = bitmap.height.toFloat() * scale
         val left = (view.width.toFloat() - drawWidth) / 2f
-        val top = (view.height.toFloat() - drawHeight) / 2f
+        val top = if (drawHeight <= view.height) {
+            (view.height.toFloat() - drawHeight) / 2f
+        } else {
+            -portraitPanY[view.screenIndex.coerceIn(0, 1)]
+        }
         canvas.drawBitmap(
             bitmap,
             null,
             RectF(left, top, left + drawWidth, top + drawHeight),
             null
         )
+    }
+
+    private fun portraitMaxPanY(screenIndex: Int): Float {
+        val bitmap = portraitBitmap(screenIndex) ?: return 0f
+        val width = if (screenIndex == 0) upperWidth else lowerWidth
+        val height = if (screenIndex == 0) upperHeight else lowerHeight
+        if (width <= 0 || height <= 0) return 0f
+        val drawHeight = bitmap.height.toFloat() * width / bitmap.width * zoom
+        return max(0f, drawHeight - height)
+    }
+
+    private fun portraitBitmap(screenIndex: Int): Bitmap? {
+        val showsCurrent = if (portraitReverse) {
+            screenIndex == 0
+        } else {
+            screenIndex == 1
+        }
+        return if (showsCurrent) {
+            currentBitmaps.firstOrNull()
+        } else {
+            nextBitmaps.firstOrNull()
+        }
     }
 
     private fun drawLoading(canvas: Canvas, view: DualMangaView) {

@@ -109,6 +109,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
     private val brRect = RectF()
     private val boundary by lazy { BreakIterator.getWordInstance(Locale.getDefault()) }
     private val upProgressThrottle = throttle(200) { post { upProgress() } }
+    private var dualScrollListener: (() -> Unit)? = null
     val autoPager = AutoPager(this)
     val isAutoPage get() = autoPager.isRunning
 
@@ -520,9 +521,9 @@ class ReadView(context: Context, attrs: AttributeSet) :
      * 更新翻页动画
      */
     fun upPageAnim(upRecorder: Boolean = false) {
-        isScroll = ReadBook.effectivePageAnim() == 3
+        isScroll = ReadBook.pageAnim() == 3
         ChapterProvider.upLayout()
-        when (ReadBook.effectivePageAnim()) {
+        when (ReadBook.pageAnim()) {
             PageAnim.coverPageAnim -> if (pageDelegate !is CoverPageDelegate) {
                 pageDelegate = CoverPageDelegate(this)
             }
@@ -702,6 +703,20 @@ class ReadView(context: Context, attrs: AttributeSet) :
     fun onPageChange() {
         autoPager.reset()
         submitRenderTask()
+    }
+
+    /** 双屏小说滚动时，把上屏连续滚动状态同步给下屏。 */
+    fun setDualScrollListener(listener: (() -> Unit)?) {
+        dualScrollListener = listener
+        curPage.setOnScrollChanged { dualScrollListener?.invoke() }
+    }
+
+    fun currentScrollOffset(): Int = curPage.currentScrollOffset()
+
+    fun currentScrollHeight(): Int = curPage.currentScrollHeight()
+
+    fun scrollByDual(offset: Int) {
+        if (offset != 0) curPage.scroll(offset)
     }
 
     fun submitRenderTask() {

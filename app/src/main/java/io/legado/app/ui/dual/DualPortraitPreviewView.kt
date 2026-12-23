@@ -12,6 +12,8 @@ import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.LinearInterpolator
+import android.widget.Scroller
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import kotlin.math.abs
@@ -37,13 +39,50 @@ class DualPortraitPreviewView @JvmOverloads constructor(
     private var paddingBottomPx = 0
     private var textScale = 1f
     private var alignBottom = false
+    private var scrollMode = false
+    private var scrollProgress = 0f
+    private var anchorLength = 0
+    private var anchorHeight = 0
+    private val scroller = Scroller(context, LinearInterpolator())
+    private var lastFlingY = 0
+    private val flingRunnable = object : Runnable {
+        override fun run() {
+            if (!scrollMode || !scroller.computeScrollOffset()) return
+            val currentY = scroller.currY
+            val dy = currentY - lastFlingY
+            lastFlingY = currentY
+            if (dy != 0) {
+                onScrollProgress?.invoke((-dy).toFloat() / anchorHeight.coerceAtLeast(1))
+            }
+            if (!scroller.isFinished) postOnAnimation(this)
+        }
+    }
     var onTurnPage: ((Boolean) -> Unit)? = null
     var onToggleControls: (() -> Unit)? = null
+    var onScrollProgress: ((Float) -> Unit)? = null
 
     private val gestureDetector = GestureDetector(
         context,
         object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent): Boolean = true
+            override fun onDown(e: MotionEvent): Boolean {
+                scroller.forceFinished(true)
+                removeCallbacks(flingRunnable)
+                lastFlingY = 0
+                return true
+            }
+
+            override fun onScroll(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                distanceX: Float,
+                distanceY: Float
+            ): Boolean {
+                if (!scrollMode) return false
+                if (distanceY != 0f) {
+                    onScrollProgress?.invoke(distanceY / anchorHeight.coerceAtLeast(1))
+                }
+                return true
+            }
 
             override fun onFling(
                 e1: MotionEvent?,
@@ -51,6 +90,19 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 velocityX: Float,
                 velocityY: Float
             ): Boolean {
+                if (scrollMode) {
+                    if (abs(velocityY) > abs(velocityX) && abs(velocityY) > 300f) {
+                        scroller.forceFinished(true)
+                        lastFlingY = 0
+                        scroller.fling(
+                            0, 0, 0, velocityY.toInt(),
+                            0, 0, Int.MIN_VALUE, Int.MAX_VALUE
+                        )
+                        postOnAnimation(flingRunnable)
+                        return true
+                    }
+                    return false
+                }
                 if (abs(velocityX) > abs(velocityY) && abs(velocityX) > 300f) {
                     onTurnPage?.invoke(velocityX < 0)
                     return true
@@ -59,7 +111,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                // 和漫画下屏一致：单击显示/隐藏控制覆盖层，横向滑动翻页。
+                // 单击显示/隐藏控制覆盖层；横屏下屏纵向滚动，竖屏下屏横向翻页。
                 onToggleControls?.invoke()
                 return true
             }
@@ -86,11 +138,39 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         rebuild()
     }
 
-    fun setPreviewText(text: String, alignBottom: Boolean = false) {
-        if (previewText == text && this.alignBottom == alignBottom) return
+    fun setPreviewText(
+        text: String,
+        alignBottom: Boolean = false,
+        anchorLength: Int = 0
+    ) {
+        if (previewText == text && this.alignBottom == alignBottom &&
+            this.anchorLength == anchorLength
+        ) {
+            return
+        }
         previewText = text
         this.alignBottom = alignBottom
+        this.anchorLength = anchorLength
         rebuild()
+    }
+
+    fun setScrollMode(enabled: Boolean) {
+        if (scrollMode == enabled) return
+        scrollMode = enabled
+        if (!enabled) {
+            scrollProgress = 0f
+            scroller.forceFinished(true)
+            removeCallbacks(flingRunnable)
+        }
+        invalidate()
+    }
+
+    fun setScrollProgress(progress: Float) {
+        if (!scrollMode) return
+        val value = progress.coerceIn(0f, 1f)
+        if (scrollProgress == value) return
+        scrollProgress = value
+        invalidate()
     }
 
     fun refreshStyle() {
@@ -115,6 +195,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         val availableWidth = width - paddingLeftPx - paddingRightPx
         if (availableWidth <= 0 || previewText.isEmpty()) {
             layout = null
+            anchorHeight = 0
             invalidate()
             return
         }
@@ -134,6 +215,14 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             .setLineSpacing(extraLineSpacing, 1f)
             .build()
         paint = textPaint
+        val built = layout ?: return
+        anchorHeight = when {
+            anchorLength <= 0 -> built.height
+            anchorLength >= spanned.length -> built.height
+            else -> built.getLineBottom(
+                built.getLineForOffset((anchorLength - 1).coerceAtLeast(0))
+            )
+        }.coerceAtLeast(1)
         invalidate()
     }
 
@@ -176,7 +265,9 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             height - paddingBottomPx
         )
         val availableHeight = (height - paddingTopPx - paddingBottomPx).coerceAtLeast(0)
-        val offsetY = if (alignBottom && textLayout.height > availableHeight) {
+        val offsetY = if (scrollMode) {
+            -scrollProgress * anchorHeight
+        } else if (alignBottom && textLayout.height > availableHeight) {
             (availableHeight - textLayout.height).toFloat()
         } else {
             0f

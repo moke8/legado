@@ -103,7 +103,9 @@ class DualExploreAdapter(
                 null
             }
             root.background = null
-            root.isSelected = selected
+            // 选中态只由描边和操作按钮表达，不向子 View 传播 selected 状态，
+            // 避免纯文字自动封面在选中时被状态化绘制成白色。
+            root.isSelected = false
             root.setOnClickListener { onClick(position) }
         }
     }

@@ -55,7 +55,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_dual_reader_lock_button"
+            android:background="@drawable/bg_dual_reader_dual_button"
             android:clickable="true"
             android:drawableStart="@drawable/ic_lock_open"
             android:drawablePadding="5dp"
