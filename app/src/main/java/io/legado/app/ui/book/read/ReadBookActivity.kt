@@ -314,6 +314,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var dualChaptersBookUrl: String? = null
     private var dualPanelResumed = false
     private var dualTargetBookUrl: String? = null
+    private var dualInitialBook: Book? = null
     private var dualChaptersExpected = -1
     private var dualChaptersRequest = 0
     private var dualScreenMonitor: DualScreenHelper.Monitor? = null
@@ -351,6 +352,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
         dualTargetBookUrl = intent.getStringExtra("bookUrl")
+        dualInitialBook = intent.getParcelableExtra<Book>("book")
         binding.cursorLeft.setColorFilter(accentColor)
         binding.cursorRight.setColorFilter(accentColor)
         binding.cursorLeft.setOnTouchListener(this)
@@ -459,9 +461,13 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private fun showDualReaderPanel() {
         if (!dualPanelResumed) return
-        val book = ReadBook.book ?: return
         val targetBookUrl = dualTargetBookUrl
-        if (!targetBookUrl.isNullOrEmpty() && targetBookUrl != book.bookUrl) return
+        val liveBook = ReadBook.book?.takeIf {
+            targetBookUrl.isNullOrEmpty() || it.bookUrl == targetBookUrl
+        }
+        val book = liveBook ?: dualInitialBook?.takeIf {
+            targetBookUrl.isNullOrEmpty() || it.bookUrl == targetBookUrl
+        } ?: return
         val display = DualScreenHelper.otherDisplay(this) ?: return
         var presentation = dualReaderPresentation
         if (presentation != null &&
@@ -690,7 +696,16 @@ class ReadBookActivity : BaseReadBookActivity(),
             presentation = created
         }
         val current = presentation ?: return
-        val manga = book.isImage
+        // ReadBook 初始化在 IO 线程完成前，先用首页传入的书籍信息占位，
+        // 这样进入阅读的瞬间下屏已经有阅读面板，不会露出桌面。
+        val manga = liveBook != null && book.isImage
+        val chapterIndex = liveBook?.durChapterIndex ?: book.durChapterIndex
+        val chapterTitle = if (liveBook != null) {
+            ReadBook.curTextChapter?.title ?: book.durChapterTitle
+        } else {
+            book.durChapterTitle
+        }
+        val chapterCount = if (liveBook != null) ReadBook.chapterSize else book.totalChapterNum
         dualMangaActive = manga
         binding.dualMangaView.visibility = if (manga) View.VISIBLE else View.GONE
         binding.readView.visibility =
@@ -710,9 +725,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         current.update(
             book,
-            ReadBook.durChapterIndex,
-            ReadBook.curTextChapter?.title ?: book.durChapterTitle,
-            ReadBook.chapterSize
+            chapterIndex,
+            chapterTitle,
+            chapterCount
         )
         if (videoPlayer != null) updateDualVideoState()
         if (dualPortraitMode) {
@@ -724,8 +739,10 @@ class ReadBookActivity : BaseReadBookActivity(),
             dualReadTimeBookUrl = book.bookUrl
             loadDualReadTime(book, current)
         }
-        if (dualChaptersBookUrl != book.bookUrl ||
-            (dualChaptersJob?.isActive != true && dualChaptersExpected != ReadBook.chapterSize)
+        if (liveBook != null && (
+                dualChaptersBookUrl != book.bookUrl ||
+                    (dualChaptersJob?.isActive != true && dualChaptersExpected != chapterCount)
+                )
         ) {
             loadDualChapters(book, current)
         }
@@ -1184,6 +1201,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         dualTargetBookUrl = intent.getStringExtra("bookUrl")
+        dualInitialBook = intent.getParcelableExtra<Book>("book")
         viewModel.initData(intent)
     }
 

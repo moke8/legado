@@ -303,10 +303,19 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         val navigation = shelf?.captureNavigationState()
         if (navigation != null) pendingShelfNavigation = navigation
         DualShelfNavigationMemory.pending = pendingShelfNavigation
-        // 阅读时保留下屏状态是为了返回后恢复；Presentation 本身必须关闭。
-        // 否则从阅读界面按 Home 后，宿主 Activity 的下屏书架仍会占用副屏。
-        dismissShelf()
+        // 进入阅读时先把书架保留到 onStop，等阅读面板显示后再撤掉，
+        // 避免下屏在两个 Activity 切换的间隙露出桌面。
+        if (!keepShelfOnPause) {
+            dismissShelf()
+        }
         super.onPause()
+    }
+
+    override fun onStop() {
+        // 阅读面板已在 ReadBookActivity.onResume 中显示，此时再撤掉旧书架。
+        closeUpperSecondary()
+        dismissShelf()
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -1545,6 +1554,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             Intent(this, ReadBookActivity::class.java)
                 .putExtra("bookUrl", book.bookUrl)
                 .putExtra("inBookshelf", inBookshelf)
+                .putExtra("book", book)
         )
     }
 }
