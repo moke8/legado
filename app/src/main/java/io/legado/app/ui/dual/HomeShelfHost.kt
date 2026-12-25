@@ -62,8 +62,9 @@ class HomeShelfHost(private val activity: DualHomeActivity) : DualShelfHost, Lif
         title: String,
         summary: String,
         rows: List<DualRowAdapter.DualRowItem>,
+        onBack: (() -> Unit)?,
         onPick: (String) -> Unit
-    ) = activity.showUpperChooser(title, summary, rows, onPick)
+    ) = activity.showUpperChooser(title, summary, rows, onBack, onPick)
 
     override fun onShelfRequestBookMenu(book: Book) = activity.onShelfRequestBookMenu(book)
 

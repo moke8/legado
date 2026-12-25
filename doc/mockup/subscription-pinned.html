@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 订阅页置顶订阅源与管理入口</title>
+<style>
+@font-face{
+  font-family:"DUO Sans SC";
+  src:url("../promo/assets/fonts/NotoSansSC.ttf") format("truetype");
+  font-weight:100 900;
+  font-display:swap;
+}
+:root{
+  --accent:#5B5BDC;
+  --accent-soft:#ECEEFF;
+  --ink:#1c2030;
+  --muted:#7d8498;
+  --line:#e4e7f1;
+  --bg:#f5f6fb;
+  --pin:#e8a63c;
+  --pin-deep:#8a5a00;
+  --pin-soft:#fff3d6;
+  --pin-line:#eed8a5;
+  --sans:"DUO Sans SC","PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;background:radial-gradient(circle at 50% 0,#34425f 0,#1b202b 42%,#101218 100%);
+  color:#fff;font-family:var(--sans);padding:18px 16px 32px;
+}
+button{font:inherit}
+.page-head{max-width:900px;margin:0 auto 12px;text-align:center;display:flex;flex-direction:column;gap:5px}
+.brand{font-size:13px;font-weight:700;letter-spacing:.04em;color:#fff}
+.brand span{color:#e8507a}
+.head-title{font-size:19px;font-weight:700}
+.head-sub{font-size:12px;color:#afb5c8;line-height:1.6}
+.toolbar{max-width:900px;margin:0 auto 9px;display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
+.legend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:11px;color:#aeb4c8}
+.legend kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#f4f5fb;font-family:inherit}
+.hint{font-size:11px;color:#9da4b8}
+.screen{
+  position:relative;width:min(900px,94vw);aspect-ratio:4/3;margin:0 auto;background:var(--bg);color:var(--ink);
+  border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.5);
+  padding:9px 10px 10px;display:flex;flex-direction:column;font-family:var(--sans);
+}
+.topbar{display:flex;align-items:center;gap:8px;padding:1px 2px 6px;min-height:38px;flex:0 0 auto}
+.title{font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.subtitle{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.count{
+  flex:0 0 auto;font-size:10px;line-height:1;color:var(--accent);font-weight:800;background:var(--accent-soft);
+  border:1px solid #dbdcfa;border-radius:999px;padding:5px 8px;white-space:nowrap;
+}
+.manage-entry{
+  flex:0 0 auto;height:30px;min-width:94px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:9px;
+  background:var(--accent);color:#fff;padding:0 10px;font-size:10.5px;line-height:1;font-weight:800;
+  cursor:pointer;white-space:nowrap;
+  transition:background .12s,box-shadow .12s,transform .12s;
+}
+.manage-entry svg{width:13px;height:13px;flex:0 0 auto}
+.manage-entry:hover{background:#4e4ed1}
+.manage-entry:active{transform:translateY(1px)}
+.manage-entry:focus-visible{outline:2px solid #2d2da0;outline-offset:2px}
+.list-scroll{flex:1;min-height:0;overflow-y:auto;padding:1px 2px 2px;scrollbar-width:thin;scrollbar-color:#cfd4e5 transparent}
+.list-scroll::-webkit-scrollbar{width:5px}
+.list-scroll::-webkit-scrollbar-thumb{background:#cfd4e5;border-radius:99px}
+.source-row{
+  position:relative;width:100%;height:50px;margin-bottom:5px;border-radius:12px;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;cursor:pointer;text-align:left;overflow:hidden;
+  transition:border-color .12s,box-shadow .12s,background .12s;
+}
+.source-row:hover{border-color:#cfd3e8}
+.source-row .sicon{
+  width:29px;height:29px;flex:0 0 auto;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#ff9b4f,#e9672d);color:#fff;box-shadow:0 3px 8px rgba(105,87,225,.18);
+}
+.source-row .sicon svg{width:17px;height:17px}
+.source-row .stext{min-width:0;flex:1;text-align:left}
+.sname-line{display:flex;align-items:center;gap:5px;min-width:0}
+.source-row .sname{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.source-row .ssub{font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source-row .sexpanded{
+  font-size:9.5px;line-height:1.2;color:var(--accent);background:var(--accent-soft);border:1px solid #dfe2fb;
+  border-radius:99px;padding:2px 5px;white-space:nowrap;flex:0 0 auto;
+}
+.source-row .sexpanded:empty{display:none}
+.source-row .schevron{width:15px;height:15px;color:#9aa0b2;flex:0 0 auto;transition:transform .12s}
+.source-row.expanded .schevron{transform:rotate(90deg)}
+.source-row.active{border:2px solid var(--accent);box-shadow:0 0 0 2px rgba(91,91,220,.10);padding:5px 7px 5px 9px}
+
+/* 置顶订阅源：用书签语义，而不是灰底 */
+.source-row.pinned{
+  background:linear-gradient(90deg,#fff7e4 0%,#fffcF4 42%,#fff 100%);
+  border-color:var(--pin-line);
+}
+.source-row.pinned::before{
+  content:"";position:absolute;left:0;top:6px;bottom:6px;width:4px;border-radius:0 4px 4px 0;
+  background:linear-gradient(180deg,#f9c968,#e7a331);
+}
+.source-row.pinned .sicon{box-shadow:0 0 0 2px rgba(255,255,255,.75),0 0 0 3px rgba(232,166,60,.2),0 3px 8px rgba(105,87,225,.18)}
+.pin-badge{
+  display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;color:var(--pin-deep);background:#ffe8b5;
+  border:1px solid #f2cf88;border-radius:999px;padding:2px 5px 2px 4px;font-size:9px;line-height:1;font-weight:800;
+}
+.pin-badge svg{width:9px;height:9px}
+.source-row.pinned.active{border-color:var(--accent);background:linear-gradient(90deg,#fff4d9 0%,#fffdf6 42%,#fff 100%)}
+.source-row.pinned.active::before{background:linear-gradient(180deg,#f7bd4d,#df9421)}
+
+/* 订阅源管理页 */
+.manage-page{
+  position:absolute;inset:9px 10px 10px;background:var(--bg);display:flex;flex-direction:column;
+  transform:translateX(104%);opacity:0;visibility:hidden;transition:transform .22s ease,opacity .18s ease,visibility .22s;
+}
+.screen.manage-open .manage-page{transform:translateX(0);opacity:1;visibility:visible}
+.manage-top{display:flex;align-items:center;gap:9px;padding:1px 2px 8px;flex:0 0 auto}
+.back{
+  width:29px;height:29px;flex:0 0 auto;border-radius:50%;border:1px solid #dfe2fb;background:#fff;color:var(--accent);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.back svg{width:15px;height:15px}
+.manage-title-wrap{flex:1;min-width:0}
+.manage-title{font-size:20px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.manage-sub{font-size:10px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.manage-list{flex:1;min-height:0;overflow-y:auto;padding:1px 2px 2px;scrollbar-width:thin;scrollbar-color:#cfd4e5 transparent}
+.manage-row{
+  display:flex;align-items:center;gap:8px;min-height:52px;margin-bottom:5px;padding:6px 9px;background:#fff;
+  border:1px solid var(--line);border-radius:12px;
+}
+.manage-row.pinned{background:linear-gradient(90deg,#fff7e4 0,#fffcF4 50%,#fff 100%);border-color:var(--pin-line)}
+.manage-row .sicon{
+  width:29px;height:29px;flex:0 0 auto;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#ff9b4f,#e9672d);color:#fff;
+}
+.manage-row .sicon svg{width:16px;height:16px}
+.manage-row .mtext{flex:1;min-width:0}
+.manage-row .mname{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.manage-row .msub{font-size:10px;color:var(--muted);margin-top:2px}
+.switch{position:relative;width:30px;height:17px;flex:0 0 auto;border-radius:999px;background:#cfd4e5;border:0;padding:0;cursor:pointer}
+.switch::after{content:"";position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;top:2px;left:2px;box-shadow:0 1px 3px rgba(0,0,0,.15);transition:transform .12s}
+.switch.on{background:var(--accent)}
+.switch.on::after{transform:translateX(13px)}
+
+.notes{max-width:900px;margin:14px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:11.5px;line-height:1.7;color:#c9cedc}
+.note{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px}
+.note b{display:block;color:#fff;margin-bottom:2px;font-size:12px}
+@media (max-width:700px){
+  .notes{grid-template-columns:1fr}
+}
+@media (max-width:620px){
+  body{padding:12px 8px 24px}
+  .screen{padding:7px;border-radius:18px}
+  .title,.manage-title{font-size:17px}
+  .subtitle,.manage-sub{display:none}
+  .source-row{height:46px}
+  .manage-entry span{display:none}
+  .manage-page{inset:7px}
+  .manage-top .count{font-size:9px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="head-title">订阅页 · 置顶订阅源与管理入口</div>
+  <div class="head-sub">沿用发现页的标题行、置顶书签样式和管理入口。</div>
+</header>
+
+<div class="toolbar">
+  <div class="legend">
+    <span><kbd>点击订阅源</kbd> 切换焦点</span>
+    <span><kbd>点击管理订阅源</kbd> 进入管理页</span>
+  </div>
+  <span class="hint" id="hint">当前：普通订阅源选中</span>
+</div>
+
+<main>
+  <section class="screen" id="screen" aria-label="订阅页">
+    <div class="topbar">
+      <div class="title">订阅</div>
+      <div class="subtitle">浏览已启用的订阅源</div>
+      <span class="count">12 个启用订阅源</span>
+      <button class="manage-entry" id="manageEntry" type="button" aria-label="进入订阅源管理">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h9M18 7h2M4 17h2M10 17h10"/>
+          <circle cx="15" cy="7" r="2"/>
+          <circle cx="8" cy="17" r="2"/>
+        </svg>
+        <span>管理订阅源</span>
+      </button>
+    </div>
+
+    <div class="list-scroll" id="listScroll"></div>
+
+    <div class="manage-page" id="managePage" aria-hidden="true">
+      <div class="manage-top">
+        <button class="back" id="manageBack" type="button" aria-label="返回订阅">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>
+        <div class="manage-title-wrap">
+          <div class="manage-title">订阅源管理</div>
+          <div class="manage-sub">启用、停用、导入或编辑订阅源</div>
+        </div>
+        <span class="count">12 个订阅源</span>
+      </div>
+      <div class="manage-list" id="manageList"></div>
+    </div>
+  </section>
+
+  <div class="notes">
+    <div class="note"><b>置顶订阅源沿用同一套样式</b>暖纸色卡片、金色书签侧条和“置顶”徽标继续用于置顶订阅源，和蓝色选中框区分开。</div>
+    <div class="note"><b>管理入口保持同样布局</b>“管理订阅源”放在标题行最右侧；标题右边保留副标题和启用订阅源数量。点击进入订阅源管理页，键盘也可聚焦操作。</div>
+    <div class="note"><b>保持订阅列表紧凑</b>订阅源仍使用紧凑列表卡片；置顶样式只增加识别信息，不增高整行。</div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const sourceIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/></svg>';
+  const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M8 3h8l-1.5 6 2.5 3H7l2.5-3z"/></svg>';
+  const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+  const sources = [
+    { name: '少数派', sub: 'sspai.com/feed', pinned: true },
+    { name: '阮一峰的网络日志', sub: 'ruanyifeng.com/feed' },
+    { name: '知乎日报', sub: 'daily.zhihu.com/rss' },
+    { name: '36氪', sub: '36kr.com/feed' },
+    { name: '机核', sub: 'gcores.com/rss' },
+    { name: '什么值得买', sub: 'smzdm.com/feed' },
+    { name: 'IT之家', sub: 'ithome.com/rss' },
+    { name: 'Solidot', sub: 'solidot.org/index.rss' },
+    { name: '豆瓣电影', sub: 'movie.douban.com/feed' },
+    { name: '人民日报', sub: 'people.com.cn/rss' },
+    { name: '科学网', sub: 'news.sciencenet.cn/rss' },
+    { name: '小众软件', sub: 'appinn.com/feed' }
+  ];
+  let selected = 3;
+  const listScroll = document.getElementById('listScroll');
+  const manageList = document.getElementById('manageList');
+  const hint = document.getElementById('hint');
+  const screen = document.getElementById('screen');
+  const managePage = document.getElementById('managePage');
+
+  function renderSources() {
+    listScroll.innerHTML = '';
+    sources.forEach((s, index) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'source-row' + (s.pinned ? ' pinned' : '') + (index === selected ? ' active' : '');
+      row.innerHTML =
+        '<span class="sicon">' + sourceIcon + '</span>' +
+        '<span class="stext">' +
+          '<span class="sname-line">' +
+            '<span class="sname">' + s.name + '</span>' +
+            (s.pinned ? '<span class="pin-badge">' + pinIcon + '置顶</span>' : '') +
+          '</span>' +
+          '<span class="ssub">' + s.sub + '</span>' +
+        '</span>' +
+        '<span class="schevron">' + chevron + '</span>';
+      row.addEventListener('click', () => {
+        selected = index;
+        renderSources();
+        hint.textContent = s.pinned ? '当前：置顶订阅源选中（金色书签 + 蓝色焦点）' : '当前：普通订阅源选中';
+      });
+      listScroll.appendChild(row);
+    });
+  }
+
+  function renderManage() {
+    manageList.innerHTML = '';
+    sources.forEach((s, index) => {
+      const row = document.createElement('div');
+      row.className = 'manage-row' + (s.pinned ? ' pinned' : '');
+      row.innerHTML =
+        '<span class="sicon">' + sourceIcon + '</span>' +
+        '<span class="mtext">' +
+          '<span class="mname">' + s.name + (s.pinned ? '<span class="pin-badge">' + pinIcon + '置顶</span>' : '') + '</span>' +
+          '<span class="msub">' + s.sub + '</span>' +
+        '</span>' +
+        '<button class="switch' + (index < 8 ? ' on' : '') + '" type="button" aria-label="切换订阅源开关"></button>';
+      row.querySelector('.switch').addEventListener('click', (e) => {
+        e.currentTarget.classList.toggle('on');
+      });
+      manageList.appendChild(row);
+    });
+  }
+
+  function openManage() {
+    screen.classList.add('manage-open');
+    managePage.setAttribute('aria-hidden', 'false');
+    document.getElementById('manageBack').focus();
+  }
+
+  function closeManage() {
+    screen.classList.remove('manage-open');
+    managePage.setAttribute('aria-hidden', 'true');
+    document.getElementById('manageEntry').focus();
+  }
+
+  document.getElementById('manageEntry').addEventListener('click', openManage);
+  document.getElementById('manageBack').addEventListener('click', closeManage);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && screen.classList.contains('manage-open')) closeManage();
+  });
+
+  renderSources();
+  renderManage();
+})();
+</script>
+</body>
+</html>

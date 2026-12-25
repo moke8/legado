@@ -46,7 +46,8 @@ class DualBinaryPrompt(
         bLabel: String,
         onA: () -> Unit,
         onB: () -> Unit,
-        onCancel: (() -> Unit)? = null
+        onCancel: (() -> Unit)? = null,
+        focusOnB: Boolean = false
     ) {
         binding.tvBinaryTitle.text = title
         binding.tvBinarySummary.text = summary
@@ -57,7 +58,7 @@ class DualBinaryPrompt(
         this.onA = onA
         this.onB = onB
         this.onCancel = onCancel
-        focusOnA = true
+        focusOnA = !focusOnB
         updateButtonFocus()
         binding.binaryOverlay.visibility = View.VISIBLE
         binding.binaryOverlay.bringToFront()

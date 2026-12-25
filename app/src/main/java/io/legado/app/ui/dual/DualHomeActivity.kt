@@ -191,6 +191,14 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             if (topMode == TopMode.PREVIEW) renderTopPreview()
             shelf?.restorePageAfterConfigChanged()
         }
+        observeEvent<Triple<Int, Int, Int>>(EventBus.CHECK_SOURCE_PROGRESS) { (done, total, failed) ->
+            shelf?.onCheckSourceProgress(done, total, failed)
+            upperSecondary?.onCheckSourceProgress(done, total, failed)
+        }
+        observeEvent<Int>(EventBus.CHECK_SOURCE_DONE) {
+            shelf?.onCheckSourceFinished()
+            upperSecondary?.onCheckSourceFinished()
+        }
         startAppStartup(savedInstanceState)
     }
 
@@ -284,7 +292,10 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         val pendingNavigation = pendingShelfNavigation ?: DualShelfNavigationMemory.pending
         pendingShelfNavigation = null
         DualShelfNavigationMemory.pending = null
-        if (pendingNavigation != null && shelf?.currentPageName() != pendingNavigation.pageName) {
+        if (pendingNavigation != null &&
+            (shelf?.currentPageName() != pendingNavigation.pageName ||
+                pendingNavigation.searchState != null)
+        ) {
             shelf?.restoreNavigationState(pendingNavigation)
         }
         render()
@@ -522,12 +533,13 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         title: String,
         summary: String,
         rows: List<DualRowAdapter.DualRowItem>,
+        onBack: (() -> Unit)? = null,
         onPick: (String) -> Unit
     ) {
         val hadContent = upperSecondaryActive
         val secondary = ensureUpperSecondary() ?: return
         showUpperSecondary(secondary)
-        secondary.showHostModalChooser(title, summary, rows, hadContent, onPick)
+        secondary.showHostModalChooser(title, summary, rows, hadContent, onBack, onPick)
     }
 
     fun openUpperSecondary(pageKey: String) {

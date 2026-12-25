@@ -41,6 +41,7 @@ interface DualShelfHost : LifecycleOwner {
         title: String,
         summary: String,
         rows: List<DualRowAdapter.DualRowItem>,
+        onBack: (() -> Unit)? = null,
         onPick: (String) -> Unit
     ) = Unit
     fun onShelfRequestBookMenu(book: Book) = Unit

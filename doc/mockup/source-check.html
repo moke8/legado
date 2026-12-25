@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 书源管理检验书源</title>
+<style>
+@font-face{
+  font-family:"DUO Sans SC";
+  src:url("../promo/assets/fonts/NotoSansSC.ttf") format("truetype");
+  font-weight:100 900;
+  font-display:swap;
+}
+:root{
+  --accent:#5B5BDC;
+  --accent-soft:#ECEEFF;
+  --ink:#1c2030;
+  --muted:#7d8498;
+  --line:#e4e7f1;
+  --bg:#f5f6fb;
+  --sans:"DUO Sans SC","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;background:radial-gradient(circle at 50% 0,#34425f 0,#1b202b 42%,#101218 100%);
+  color:#fff;font-family:var(--sans);padding:18px 16px 32px;
+}
+button{font:inherit}
+.page-head{max-width:900px;margin:0 auto 12px;text-align:center;display:flex;flex-direction:column;gap:5px}
+.brand{font-size:13px;font-weight:700;letter-spacing:.04em;color:#fff}
+.brand span{color:#e8507a}
+.head-title{font-size:19px;font-weight:700}
+.head-sub{font-size:12px;color:#afb5c8;line-height:1.6}
+.toolbar{max-width:900px;margin:0 auto 9px;display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
+.hint{font-size:11px;color:#aeb4c8}
+.tool-btn{
+  border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#e8eaf5;border-radius:999px;
+  padding:5px 10px;font-size:11px;cursor:pointer;
+}
+.tool-btn:hover{background:rgba(255,255,255,.14)}
+.tool-btn:focus-visible{outline:2px solid #aeb7ff;outline-offset:2px}
+.screen{
+  position:relative;width:min(900px,94vw);aspect-ratio:4/3;margin:0 auto;background:var(--bg);color:var(--ink);
+  border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.5);
+  padding:9px 10px 10px;display:flex;flex-direction:column;font-family:var(--sans);
+}
+.topbar{display:flex;align-items:center;gap:7px;padding:1px 2px 4px;min-height:38px;flex:0 0 auto}
+.back{
+  width:29px;height:29px;flex:0 0 auto;border-radius:50%;border:1px solid #dfe2fb;background:#fff;color:var(--accent);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.back svg{width:15px;height:15px}
+.page-title{flex:1;min-width:0;font-size:20px;font-weight:800;line-height:1.1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.action-chip{
+  flex:0 0 auto;height:30px;display:inline-flex;align-items:center;gap:4px;border-radius:9px;padding:0 10px;
+  border:1px solid #dfe2fb;background:var(--accent-soft);color:var(--accent);font-size:10.5px;font-weight:800;
+  cursor:pointer;white-space:nowrap;
+}
+.action-chip svg{width:13px;height:13px}
+.check-entry{
+  flex:0 0 auto;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:9px;
+  background:var(--accent);color:#fff;padding:0;cursor:pointer;white-space:nowrap;box-shadow:0 3px 8px rgba(91,91,220,.26);
+  transition:background .12s,box-shadow .12s,transform .12s;
+}
+.check-entry svg{width:16px;height:16px;flex:0 0 auto}
+.check-entry:hover{background:#4e4ed1;box-shadow:0 4px 10px rgba(91,91,220,.32)}
+.check-entry:active{transform:translateY(1px)}
+.check-entry:focus-visible,.action-chip:focus-visible,.back:focus-visible{outline:2px solid #2d2da0;outline-offset:2px}
+.check-entry:disabled{background:#a8a8e8;box-shadow:none;cursor:default}
+.summary{
+  padding:0 4px 7px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;flex:0 0 auto;
+}
+.summary::before{content:"";width:5px;height:5px;border-radius:50%;background:#7d8498;flex:0 0 auto}
+.list-scroll{flex:1;min-height:0;overflow-y:auto;padding:1px 2px 2px;scrollbar-width:thin;scrollbar-color:#cfd4e5 transparent}
+.list-scroll::-webkit-scrollbar{width:5px}
+.list-scroll::-webkit-scrollbar-thumb{background:#cfd4e5;border-radius:99px}
+.source-row{
+  position:relative;width:100%;height:50px;margin-bottom:5px;border-radius:12px;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;text-align:left;
+  transition:border-color .12s,box-shadow .12s,background .12s;
+}
+.source-row:hover{border-color:#cfd3e8}
+.source-row.active{border:2px solid var(--accent);box-shadow:0 0 0 2px rgba(91,91,220,.10);padding:5px 7px 5px 9px}
+.source-row .sicon{
+  width:29px;height:29px;flex:0 0 auto;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#24b1bd,#0e7f8f);color:#fff;box-shadow:0 3px 8px rgba(14,127,143,.18);
+}
+.source-row .sicon svg{width:17px;height:17px}
+.source-row .stext{min-width:0;flex:1;text-align:left}
+.source-row .sname{display:block;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source-row .ssub{display:block;font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source-tags{display:flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:2px}
+.type-tag{height:16px;line-height:16px;padding:0 5px;border-radius:5px;font-size:9px;font-weight:700;white-space:nowrap}
+.type-tag.novel{background:#eef0ff;color:#5b5bdc}
+.type-tag.comic{background:#fbeef5;color:#c04f87}
+.type-tag.video{background:#fff3e1;color:#c77a1a}
+.type-tag.audio{background:#e6f6f8;color:#0e8f9e}
+.source-filter{display:flex;align-items:center;gap:6px;padding:0 2px 7px;flex:0 0 auto}
+.source-filter-label{font-size:10.5px;color:#989cab;font-weight:700;margin-right:2px}
+.source-filter-btn{height:26px;padding:0 9px;border-radius:999px;border:1px solid #dfe2fb;background:#fff;color:#64697a;font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;transition:background .12s,color .12s,border-color .12s}
+.source-filter-btn:hover{background:#f4f5ff}
+.source-filter-btn.on{background:#1c2030;border-color:#1c2030;color:#fff;box-shadow:0 4px 10px rgba(28,32,48,.14)}
+.type-dot{width:5px;height:5px;border-radius:50%;flex:0 0 auto}
+.type-dot.novel{background:#5b5bdc}.type-dot.comic{background:#c04f87}.type-dot.video{background:#c77a1a}.type-dot.audio{background:#0e8f9e}
+.source-menu-overlay{
+  position:absolute;inset:0;background:rgba(245,246,255,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;visibility:hidden;
+  transition:opacity .16s ease,visibility .16s ease;z-index:6;
+}
+.screen.types-open .source-menu-overlay{opacity:1;visibility:visible}
+.cascade{display:flex;align-items:stretch;background:rgba(251,251,253,.98);border:1px solid rgba(255,255,255,.9);border-radius:18px;overflow:hidden;box-shadow:0 22px 50px rgba(40,44,78,.28);transform:translateY(7px) scale(.985);transition:transform .18s ease}
+.screen.types-open .cascade{transform:translateY(0) scale(1)}
+.cascade-primary{width:330px;padding:14px 14px 10px;background:rgba(251,251,253,.98);display:flex;flex-direction:column}
+.cascade-secondary{width:226px;padding:13px 12px 9px;display:none;flex-direction:column}
+.screen.types-sub-open .cascade-primary{border-right:1px solid #e7e9f2}
+.screen.types-sub-open .cascade-secondary{display:flex}
+.cascade-head{font-size:10.5px;color:#8a8fa1;font-weight:800;padding:3px 9px 8px;letter-spacing:.08em}
+.cascade-item{width:100%;height:36px;display:flex;align-items:center;gap:7px;border:0;border-radius:9px;background:transparent;color:#3c4050;font-size:12.5px;font-weight:600;text-align:left;padding:0 9px;cursor:pointer}
+.cascade-item:hover{background:#eef0ff}
+.cascade-item.active{background:#e7e9ff;color:#3434b8}
+.cascade-chevron{margin-left:auto;font-size:15px;line-height:1;color:#9aa0b2}
+.cascade-title{font-size:14px;font-weight:800;color:var(--ink)}
+.cascade-source{font-size:11px;color:#8a8fa1;margin-top:3px;padding-bottom:8px;border-bottom:1px solid #e7e9f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.type-checks{display:flex;flex-direction:column;gap:2px;padding-top:6px}
+.type-check{display:flex;align-items:center;gap:8px;height:34px;border:0;background:transparent;border-radius:9px;padding:0 7px;cursor:pointer;text-align:left;color:#3c4050;font-size:12.5px;font-weight:600}
+.type-check:hover,.type-check:focus-visible{background:#f2f3fa;outline:none}
+.type-check .checkbox{width:17px;height:17px;border-radius:5px;border:1.5px solid #c9cddd;background:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#fff}
+.type-check .checkbox svg{width:11px;height:11px;opacity:0}
+.type-check.on .checkbox{background:var(--accent);border-color:var(--accent)}
+.type-check.on .checkbox svg{opacity:1}
+.reset-auto{height:28px;margin-top:6px;border:0;border-radius:8px;background:transparent;color:#7d8498;font-size:11px;font-weight:600;text-align:left;padding:0 7px;cursor:pointer}
+.reset-auto:hover{background:#f2f3fa;color:#3c4050}
+.cascade-hint{font-size:10px;color:#9aa0b2;margin-top:auto;padding-top:8px;text-align:right}
+.switch{position:relative;width:30px;height:17px;flex:0 0 auto;border-radius:999px;background:#cfd4e5;border:0;padding:0;cursor:pointer}
+.switch::after{content:"";position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;top:2px;left:2px;box-shadow:0 1px 3px rgba(0,0,0,.15);transition:transform .12s}
+.switch.on{background:var(--accent)}
+.switch.on::after{transform:translateX(13px)}
+.switch:focus-visible{outline:2px solid #2d2da0;outline-offset:2px}
+
+/* 检验结果弹窗 */
+.modal-overlay{
+  position:absolute;inset:0;background:rgba(245,246,255,.80);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;visibility:hidden;
+  transition:opacity .16s ease,visibility .16s ease;z-index:5;
+}
+.screen.modal-open #modalOverlay,
+.screen.confirm-open #confirmOverlay,
+.screen.delete-open #deleteOverlay{opacity:1;visibility:visible}
+.modal-card{
+  width:min(390px,86%);background:rgba(251,251,253,.96);border:1px solid rgba(255,255,255,.9);border-radius:20px;
+  box-shadow:0 18px 46px rgba(40,44,78,.25);padding:14px 14px 10px;
+  transform:translateY(8px) scale(.98);transition:transform .18s ease;
+}
+.screen.modal-open #modalOverlay .modal-card,
+.screen.confirm-open #confirmOverlay .modal-card,
+.screen.delete-open #deleteOverlay .modal-card{transform:translateY(0) scale(1)}
+.modal-title{font-size:16px;font-weight:800;line-height:1.2}
+.modal-summary{font-size:12px;color:var(--muted);line-height:1.55;margin-top:4px}
+.modal-rows{margin-top:8px}
+.modal-row{
+  width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border:0;background:transparent;border-radius:10px;
+  text-align:left;cursor:pointer;transition:background .12s;
+}
+.modal-row:hover,.modal-row:focus-visible{background:#eef0ff;outline:none}
+.modal-row.active{background:#eef0ff}
+.modal-icon{
+  width:30px;height:30px;flex:0 0 auto;border-radius:9px;background:#14000000;display:flex;align-items:center;justify-content:center;
+  color:#7d8498;
+}
+.modal-icon svg{width:17px;height:17px}
+.modal-row[data-choice="disable"] .modal-icon{color:#c77a1a}
+.modal-row[data-choice="delete"] .modal-icon{color:#d25342}
+.modal-row[data-menu-action="delete"] .modal-icon{color:#d25342}
+.modal-row[data-menu-action="delete"] .modal-label{color:#c94839}
+.modal-label{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--ink)}
+.modal-chevron{width:13px;height:13px;flex:0 0 auto;color:#9aa0b2}
+.modal-hint{font-size:11px;color:var(--muted);text-align:right;margin-top:4px}
+.check-progress{
+  display:none;flex:0 0 auto;margin:0 2px 7px;padding:8px 10px 7px;background:#fff;border:1px solid #dfe2fb;
+  border-radius:12px;box-shadow:0 2px 7px rgba(91,91,220,.06);
+}
+.check-progress.show{display:block}
+.progress-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;line-height:1;color:var(--ink)}
+.progress-title{font-weight:800}
+.progress-count{font-size:10px;color:var(--muted);font-weight:700;white-space:nowrap}
+.progress-count b{color:var(--accent);font-weight:800}
+.progress-track{height:6px;margin-top:7px;border-radius:999px;background:#eceeff;overflow:hidden}
+.progress-bar{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#7c7cff,#5b5bdc);transition:width .15s linear}
+.progress-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:10px;color:var(--muted)}
+.progress-foot .failed{color:#b05a13;font-weight:700}
+.confirm-actions{display:flex;gap:8px;margin-top:15px}
+.confirm-actions button{flex:1;height:34px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer}
+.ghost-btn{border:1px solid #dfe2fb;background:#fff;color:var(--ink)}
+.ghost-btn:hover{background:#f4f5ff}
+.primary-btn{border:0;background:var(--accent);color:#fff;box-shadow:0 3px 8px rgba(91,91,220,.22)}
+.primary-btn:hover{background:#4e4ed1}
+.danger-btn{background:#d25342;box-shadow:0 3px 8px rgba(210,83,66,.22)}
+.danger-btn:hover{background:#bd4334}
+.ghost-btn:focus-visible,.primary-btn:focus-visible{outline:2px solid #2d2da0;outline-offset:2px}
+.modal-summary b{color:var(--ink);font-weight:800}
+.toast{
+  position:absolute;left:50%;bottom:18px;transform:translate(-50%,8px);background:rgba(28,32,48,.88);color:#fff;
+  padding:9px 14px;border-radius:999px;font-size:12px;opacity:0;visibility:hidden;transition:opacity .16s,transform .16s,visibility .16s;
+  z-index:8;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;
+}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+.notes{max-width:900px;margin:14px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:11.5px;line-height:1.7;color:#c9cedc}
+.note{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px}
+.note b{display:block;color:#fff;margin-bottom:2px;font-size:12px}
+@media (max-width:700px){
+  .notes{grid-template-columns:1fr}
+}
+@media (max-width:620px){
+  body{padding:12px 8px 24px}
+  .screen{padding:7px;border-radius:18px}
+  .page-title{font-size:17px}
+  .source-row{height:46px}
+  .action-chip{padding:0 8px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="head-title">书源管理 · 类型与检验</div>
+  <div class="head-sub">每行显示书源支持的类型；可筛选，长按书源行可手动分配类型。</div>
+</header>
+
+<div class="toolbar">
+  <span class="hint">点击检验图标查看确认与进度；长按书源行分配类型</span>
+  <button class="tool-btn" id="showPass" type="button">预览无失败提示</button>
+</div>
+
+<main>
+  <section class="screen" id="screen" aria-label="书源管理">
+    <div class="topbar">
+      <button class="back" id="backBtn" type="button" aria-label="返回">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </button>
+      <div class="page-title">书源管理</div>
+      <button class="action-chip" id="importBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+        <span>导入</span>
+      </button>
+      <button class="check-entry" id="checkBtn" type="button" title="检验书源" aria-label="检验书源">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.3 7.8 8 9 4.7-1.2 8-4.5 8-9V6z"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>
+      </button>
+    </div>
+    <div class="summary">323 / 347 个书源已启用</div>
+    <div class="source-filter" id="sourceFilter" role="group" aria-label="按类型筛选书源">
+      <span class="source-filter-label">类型</span>
+      <button class="source-filter-btn on" data-type="all" type="button">全部</button>
+      <button class="source-filter-btn" data-type="小说" type="button"><span class="type-dot novel"></span>小说</button>
+      <button class="source-filter-btn" data-type="漫画" type="button"><span class="type-dot comic"></span>漫画</button>
+      <button class="source-filter-btn" data-type="视频" type="button"><span class="type-dot video"></span>视频</button>
+      <button class="source-filter-btn" data-type="音频" type="button"><span class="type-dot audio"></span>音频</button>
+    </div>
+    <div class="check-progress" id="checkProgress" aria-live="polite">
+      <div class="progress-top">
+        <span class="progress-title">正在检验书源</span>
+        <span class="progress-count"><b id="progressDone">0</b> / 347 · <span id="progressPercent">0%</span></span>
+      </div>
+      <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-foot">
+        <span class="failed" id="progressFailed">已发现 0 个无效书源</span>
+        <span id="progressRemain">预计剩余约 8 分钟</span>
+      </div>
+    </div>
+    <div class="list-scroll" id="sourceList"></div>
+
+    <div class="source-menu-overlay" id="sourceMenu" aria-hidden="true">
+      <div class="cascade" role="dialog" aria-modal="true" aria-label="书源操作">
+        <div class="cascade-primary">
+          <div class="modal-title">更多</div>
+          <div class="modal-summary" id="menuSourceName"></div>
+          <div class="modal-rows">
+            <button class="modal-row" data-menu-action="check" type="button">
+              <span class="modal-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.3 7.8 8 9 4.7-1.2 8-4.5 8-9V6z"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>
+              </span>
+              <span class="modal-label">检验此源</span>
+              <svg class="modal-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="modal-row" data-menu-action="edit" type="button">
+              <span class="modal-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>
+              </span>
+              <span class="modal-label">编辑书源</span>
+              <svg class="modal-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="modal-row" data-menu-action="types" type="button">
+              <span class="modal-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-7 7z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg>
+              </span>
+              <span class="modal-label">手动分配类型</span>
+              <svg class="modal-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>            <button class="modal-row" data-menu-action="delete" type="button">
+              <span class="modal-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+              </span>
+              <span class="modal-label">删除书源</span>
+              <svg class="modal-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div class="modal-hint">A 选择　B 关闭</div>
+        </div>
+        <div class="cascade-secondary">
+          <div class="cascade-title">手动分配类型</div>
+          <div class="type-checks" id="typeChecks">
+            <button class="type-check" data-type="小说" type="button" aria-pressed="false"><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span><span class="type-dot novel"></span>小说</button>
+            <button class="type-check" data-type="漫画" type="button" aria-pressed="false"><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span><span class="type-dot comic"></span>漫画</button>
+            <button class="type-check" data-type="视频" type="button" aria-pressed="false"><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span><span class="type-dot video"></span>视频</button>
+            <button class="type-check" data-type="音频" type="button" aria-pressed="false"><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span><span class="type-dot audio"></span>音频</button>
+          </div>
+          <button class="reset-auto" id="resetTypes" type="button">恢复自动识别</button>
+          <div class="cascade-hint">勾选后立即生效　B 返回</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-overlay" id="confirmOverlay" aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="modal-title" id="confirmTitle">检验全部书源</div>
+        <div class="modal-summary">本次检验 <b>347</b> 个书源，预计约 <b>8 分钟</b>，是否继续？</div>
+        <div class="confirm-actions">
+          <button class="ghost-btn" id="confirmCancel" type="button">取消</button>
+          <button class="primary-btn" id="confirmStart" type="button">继续检验</button>
+        </div>
+        <div class="modal-hint">A 确认　B 取消</div>
+      </div>
+    </div>
+    <div class="modal-overlay" id="deleteOverlay" aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+        <div class="modal-title" id="deleteTitle">删除书源</div>
+        <div class="modal-summary" id="deleteSummary">确定要删除这个书源吗？删除后无法恢复。</div>
+        <div class="confirm-actions">
+          <button class="ghost-btn" id="deleteCancel" type="button">取消</button>
+          <button class="primary-btn danger-btn" id="deleteConfirm" type="button">删除书源</button>
+        </div>
+        <div class="modal-hint">A 确认　B 取消</div>
+      </div>
+    </div>
+    <div class="modal-overlay" id="modalOverlay" aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-title" id="modalTitle">发现无效书源</div>
+        <div class="modal-summary">共发现 3 个无效书源，请选择处理方式</div>
+        <div class="modal-rows">
+          <button class="modal-row active" data-choice="noop" type="button">
+            <span class="modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </span>
+            <span class="modal-label">不操作（取消）</span>
+            <svg class="modal-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+          <button class="modal-row" data-choice="disable" type="button">
+            <span class="modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.4 5.3A9.8 9.8 0 0 1 12 5c5 0 8 4 9 7-.4 1.2-1.2 2.7-2.6 4"/><path d="M6.2 6.2C4.6 7.4 3.6 9 3 12c1 3 4 7 9 7 1.3 0 2.5-.3 3.6-.8"/></svg>
+            </span>
+            <span class="modal-label">禁用无效书源</span>
+            <svg class="modal-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+          <button class="modal-row" data-choice="delete" type="button">
+            <span class="modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+            </span>
+            <span class="modal-label">删除无效书源</span>
+            <svg class="modal-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+        <div class="modal-hint">A 选择　B 关闭</div>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+  </section>
+
+  <div class="notes">
+    <div class="note"><b>纯图标检验入口</b>“导入”保持浅色按钮；右侧检验按钮只显示盾牌勾选图标，主色填充，悬停提示“检验书源”。</div>
+    <div class="note"><b>开始前确认</b>点击图标后提示“本次检验 347 个书源，预计约 8 分钟，是否继续”，可选择取消或继续检验。</div>
+    <div class="note"><b>检验中进度</b>确认后，书源列表上方显示进度条、已检验数量和预计剩余时间；完成后显示通过提示或无效书源处理选择。</div>
+    <div class="note"><b>类型标签</b>每行显示书源支持的类型，混合源可同时显示多个标签；标签只用于搜索时筛选书源，不改变书源内部搜索模式，也不影响启用和检验。</div>
+    <div class="note"><b>类型筛选</b>顶部类型筛选只改变当前列表显示，可筛出单个类型；混合源会同时出现在它支持的多个类型中。</div>
+    <div class="note"><b>长按分配类型</b>长按书源行先打开原样式“更多”弹窗；“删除书源”位于一级菜单，点击后二次确认再删除。选择“手动分配类型”后才展开第二级勾选，支持多选、勾选立即生效，B 返回一级，并保留恢复自动识别入口。</div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const sourceIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/></svg>';
+  const sources = [
+    { name: '绅士漫画', sub: 'https://www.jssmh.com', types: ['漫画'], on: true },
+    { name: '八叉书库', sub: 'https://www.baxs.com', types: ['小说'], on: true },
+    { name: '阅读助手（优+++）', sub: 'https://www.yuedu.xyz', types: ['小说'], on: true },
+    { name: '动漫屋', sub: 'https://www.dm5.com', types: ['漫画'], on: true },
+    { name: '小狗看番', sub: 'https://www.xiaogoukanfan.com', types: ['漫画'], on: true },
+    { name: '大灰狼聚合', sub: 'https://dahuilang.example', types: ['小说', '漫画', '视频'], on: true },
+    { name: '免耽漫画', sub: 'https://www.miandumh.com', types: ['漫画'], on: true },
+    { name: 'AcFun', sub: 'https://www.acfun.cn', types: ['视频', '音频'], on: true },
+    { name: '番茄小说', sub: 'https://fanqienovel.com', types: ['小说'], on: true },
+    { name: '书山聚合', sub: 'https://shushan.example', types: ['小说', '漫画', '视频', '音频'], on: true },
+    { name: '七猫小说', sub: 'https://www.qimao.com', types: ['小说'], on: true },
+    { name: '起点中文', sub: 'https://www.qidian.com', types: ['小说'], on: true },
+    { name: '晋江文学', sub: 'https://www.jjwxc.net', types: ['小说'], on: false }
+  ];
+  sources.forEach(source => {
+    source.autoTypes = source.types.slice();
+    source.manual = false;
+  });
+  let selected = 2;
+  let currentFilter = 'all';
+  let pressTimer = null;
+  let pressStart = null;
+  let longPressTriggered = false;
+  let menuIndex = -1;
+  const TYPE_ORDER = ['小说', '漫画', '视频', '音频'];
+  const TYPE_CLASS = { '小说': 'novel', '漫画': 'comic', '视频': 'video', '音频': 'audio' };
+  const list = document.getElementById('sourceList');
+  const screen = document.getElementById('screen');
+  const confirm = document.getElementById('confirmOverlay');
+  const deleteOverlay = document.getElementById('deleteOverlay');
+  let deleteMenuIndex = -1;
+  const modal = document.getElementById('modalOverlay');
+  const progress = document.getElementById('checkProgress');
+  const progressDone = document.getElementById('progressDone');
+  const progressPercent = document.getElementById('progressPercent');
+  const progressBar = document.getElementById('progressBar');
+  const progressFailed = document.getElementById('progressFailed');
+  const progressRemain = document.getElementById('progressRemain');
+  const toast = document.getElementById('toast');
+  const checkBtn = document.getElementById('checkBtn');
+  const sourceMenu = document.getElementById('sourceMenu');
+  const menuSourceName = document.getElementById('menuSourceName');
+  const typeChecks = document.querySelectorAll('.type-check');
+  let toastTimer;
+  let checking = false;
+  const total = 347;
+  const invalidIndexes = [0, 6, 11];
+
+  function visibleEntries() {
+    const entries = sources.map((source, index) => ({ source, index }));
+    if (currentFilter === 'all') return entries;
+    return entries.filter(({ source }) => (source.types || []).includes(currentFilter));
+  }
+
+  function clearPress() {
+    if (pressTimer) {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+    pressStart = null;
+  }
+
+  function render() {
+    list.innerHTML = '';
+    const entries = visibleEntries();
+    entries.forEach(({ source, index }) => {
+      const row = document.createElement('div');
+      row.className = 'source-row' + (index === selected ? ' active' : '');
+      const tags = (source.types || []).map(t =>
+        '<span class="type-tag ' + TYPE_CLASS[t] + '">' + t + '</span>'
+      ).join('');
+      row.innerHTML =
+        '<span class="sicon">' + sourceIcon + '</span>' +
+        '<span class="stext"><span class="sname">' + source.name + '</span><span class="ssub">' + source.sub + '</span></span>' +
+        '<span class="source-tags">' + tags + '</span>' +
+        '<button class="switch' + (source.on ? ' on' : '') + '" type="button" aria-label="切换书源开关"></button>';
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.switch')) return;
+        if (longPressTriggered) {
+          longPressTriggered = false;
+          return;
+        }
+        selected = index;
+        render();
+      });
+      row.querySelector('.switch').addEventListener('click', () => {
+        source.on = !source.on;
+        render();
+      });
+      row.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.switch')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        longPressTriggered = false;
+        pressStart = { x: e.clientX, y: e.clientY };
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => {
+          pressTimer = null;
+          longPressTriggered = true;
+          selected = index;
+          render();
+          openSourceMenu(index);
+        }, 520);
+      });
+      row.addEventListener('pointermove', (e) => {
+        if (!pressStart || !pressTimer) return;
+        if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 8) {
+          clearPress();
+        }
+      });
+      row.addEventListener('pointerup', clearPress);
+      row.addEventListener('pointercancel', clearPress);
+      row.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse') clearPress();
+      });
+      row.addEventListener('contextmenu', (e) => e.preventDefault());
+      list.appendChild(row);
+    });
+    document.querySelectorAll('.source-filter-btn').forEach(btn => {
+      btn.classList.toggle('on', btn.dataset.type === currentFilter);
+    });
+  }
+
+  function updateMenuChecks() {
+    const source = sources[menuIndex];
+    if (!source) return;
+    typeChecks.forEach(btn => {
+      const on = (source.types || []).includes(btn.dataset.type);
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function setMenuLevel(level) {
+    const sub = level === 2;
+    screen.classList.toggle('types-sub-open', sub);
+    const typesItem = document.querySelector('.cascade-primary .modal-row[data-menu-action="types"]');
+    typesItem?.classList.toggle('active', sub);
+    const primaryHint = document.querySelector('.cascade-primary .modal-hint');
+    if (primaryHint) primaryHint.textContent = sub ? '' : 'A 选择　B 关闭';
+  }
+
+  function openSourceMenu(index) {
+    menuIndex = index;
+    const source = sources[index];
+    if (!source) return;
+    menuSourceName.textContent = source.name;
+    updateMenuChecks();
+    setMenuLevel(1);
+    screen.classList.add('types-open');
+    sourceMenu.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeSourceMenu() {
+    screen.classList.remove('types-open', 'types-sub-open');
+    sourceMenu.setAttribute('aria-hidden', 'true');
+    menuIndex = -1;
+  }
+
+  function showToast(text) {
+    clearTimeout(toastTimer);
+    toast.textContent = text;
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  function openConfirm() {
+    screen.classList.add('confirm-open');
+    confirm.setAttribute('aria-hidden', 'false');
+    document.getElementById('confirmStart').focus();
+  }
+
+  function closeConfirm() {
+    screen.classList.remove('confirm-open');
+    confirm.setAttribute('aria-hidden', 'true');
+  }
+
+  function openDeleteConfirm(index) {
+    const source = sources[index];
+    if (!source) return;
+    deleteMenuIndex = index;
+    document.getElementById('deleteSummary').innerHTML = '确定要删除 <b>' + source.name + '</b> 吗？删除后无法恢复。';
+    screen.classList.add('delete-open');
+    deleteOverlay.setAttribute('aria-hidden', 'false');
+    document.getElementById('deleteConfirm').focus();
+  }
+
+  function closeDeleteConfirm() {
+    screen.classList.remove('delete-open');
+    deleteOverlay.setAttribute('aria-hidden', 'true');
+    deleteMenuIndex = -1;
+  }
+
+  function openModal() {
+    screen.classList.add('modal-open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.querySelector('.modal-row')?.focus();
+  }
+
+  function closeModal() {
+    screen.classList.remove('modal-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  function startCheck() {
+    closeConfirm();
+    checking = true;
+    checkBtn.disabled = true;
+    progress.classList.add('show');
+    let done = 0;
+    const duration = 4200;
+    const startedAt = performance.now();
+    function step(now) {
+      const ratio = Math.min(1, (now - startedAt) / duration);
+      done = Math.round(total * ratio);
+      const percent = Math.round(ratio * 100);
+      progressDone.textContent = done;
+      progressPercent.textContent = percent + '%';
+      progressBar.style.width = percent + '%';
+      const failed = Math.min(3, Math.floor(ratio * 3));
+      progressFailed.textContent = '已发现 ' + failed + ' 个无效书源';
+      progressRemain.textContent = ratio >= 1 ? '正在整理检验结果…' : '预计剩余约 ' + Math.max(1, Math.round(8 * (1 - ratio))) + ' 分钟';
+      if (ratio < 1) {
+        requestAnimationFrame(step);
+      } else {
+        setTimeout(() => {
+          checking = false;
+          checkBtn.disabled = false;
+          progress.classList.remove('show');
+          openModal();
+        }, 280);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  document.querySelectorAll('.source-filter-btn').forEach(btn => btn.addEventListener('click', () => {
+    currentFilter = btn.dataset.type;
+    const entries = visibleEntries();
+    if (!entries.some(entry => entry.index === selected)) {
+      selected = entries[0]?.index ?? -1;
+    }
+    render();
+  }));
+  typeChecks.forEach(btn => btn.addEventListener('click', () => {
+    if (menuIndex < 0) return;
+    const source = sources[menuIndex];
+    if (!source) return;
+    const type = btn.dataset.type;
+    const types = source.types || (source.types = []);
+    const index = types.indexOf(type);
+    if (index >= 0) {
+      if (types.length === 1) {
+        showToast('至少保留一种类型');
+        return;
+      }
+      types.splice(index, 1);
+    } else {
+      types.push(type);
+      types.sort((a, b) => TYPE_ORDER.indexOf(a) - TYPE_ORDER.indexOf(b));
+    }
+    source.manual = true;
+    updateMenuChecks();
+    render();
+  }));
+  document.getElementById('resetTypes').addEventListener('click', () => {
+    if (menuIndex < 0) return;
+    const source = sources[menuIndex];
+    if (!source) return;
+    source.types = source.autoTypes.slice();
+    source.manual = false;
+    updateMenuChecks();
+    render();
+    showToast('已恢复自动识别');
+  });
+  document.querySelectorAll('.cascade-primary .modal-row[data-menu-action]').forEach(btn => btn.addEventListener('click', () => {
+    const action = btn.dataset.menuAction;
+    if (action === 'types') {
+      setMenuLevel(2);
+      updateMenuChecks();
+      return;
+    }
+    if (action === 'delete') {
+      const index = menuIndex;
+      closeSourceMenu();
+      openDeleteConfirm(index);
+      return;
+    }
+    closeSourceMenu();
+    if (action === 'check') showToast('已选择检验此源');
+    if (action === 'edit') showToast('已选择编辑书源');
+  }));
+  sourceMenu.addEventListener('click', (e) => {
+    if (e.target === sourceMenu) closeSourceMenu();
+  });
+
+  checkBtn.addEventListener('click', () => {
+    if (checking) return;
+    openConfirm();
+  });
+  document.getElementById('confirmCancel').addEventListener('click', closeConfirm);
+  document.getElementById('confirmStart').addEventListener('click', startCheck);
+  document.getElementById('deleteCancel').addEventListener('click', closeDeleteConfirm);
+  document.getElementById('deleteConfirm').addEventListener('click', () => {
+    if (deleteMenuIndex < 0) { closeDeleteConfirm(); return; }
+    const index = deleteMenuIndex;
+    closeDeleteConfirm();
+    sources.splice(index, 1);
+    render();
+    showToast('已删除书源');
+  });
+  document.getElementById('showPass').addEventListener('click', () => {
+    showToast('所有书源检验通过，没有发现无效书源');
+  });
+  document.querySelectorAll('.modal-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const choice = row.dataset.choice;
+      closeModal();
+      if (choice === 'noop') showToast('已取消，书源未改动');
+      if (choice === 'disable') {
+        invalidIndexes.forEach(index => { if (sources[index]) sources[index].on = false; });
+        render();
+        showToast('已禁用 3 个无效书源');
+      }
+      if (choice === 'delete') {
+        invalidIndexes.slice().reverse().forEach(index => sources.splice(index, 1));
+        selected = Math.min(selected, sources.length - 1);
+        render();
+        showToast('已删除 3 个无效书源');
+      }
+    });
+  });
+  document.getElementById('backBtn').addEventListener('click', () => {
+    closeSourceMenu();
+    closeModal();
+    closeConfirm();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (screen.classList.contains('types-open')) {
+        if (screen.classList.contains('types-sub-open')) {
+          setMenuLevel(1);
+        } else {
+          closeSourceMenu();
+        }
+      } else if (screen.classList.contains('modal-open')) {
+        closeModal();
+      } else if (screen.classList.contains('confirm-open')) {
+        closeConfirm();
+      }
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

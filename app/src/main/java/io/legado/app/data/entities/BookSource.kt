@@ -69,6 +69,8 @@ data class BookSource(
     var coverDecodeJs: String? = null,
     // 注释
     var bookSourceComment: String? = null,
+    // 手动指定搜索类型，逗号分隔；为空时自动识别
+    var searchTypes: String? = null,
     // 自定义变量说明
     var variableComment: String? = null,
     // 最后更新时间，用于排序

@@ -29,7 +29,10 @@ class DualDiscoverAdapter(
             val title: String,
             val subtitle: String,
             val expanded: Boolean,
-            val loading: Boolean
+            val loading: Boolean,
+            val pinned: Boolean = false,
+            val letter: String = "#",
+            val invalid: Boolean = false
         ) : Row()
 
         data class Kinds(
@@ -83,6 +86,17 @@ class DualDiscoverAdapter(
 
     fun tagViewAt(index: Int): View? = tagViews.getOrNull(index)
 
+    fun sourceLetterAt(position: Int): String? {
+        if (position < 0) return null
+        for (i in position..rows.lastIndex) {
+            (rows[i] as? Row.Source)?.let { return it.letter }
+        }
+        for (i in position downTo 0) {
+            (rows[i] as? Row.Source)?.let { return it.letter }
+        }
+        return null
+    }
+
     override fun getItemCount(): Int = rows.size
 
     override fun getItemViewType(position: Int): Int {
@@ -127,12 +141,18 @@ class DualDiscoverAdapter(
                 if (item.loading) R.string.dual_loading
                 else R.string.dual_discover_source_expanded
             )
+            tvDiscoverSourcePinned.visibility = if (item.pinned) View.VISIBLE else View.GONE
+            root.alpha = if (item.invalid) 0.55f else 1f
             ivDiscoverSourceChevron.rotation = if (item.expanded) -90f else 0f
             val selected = selectedSource >= 0 && item.sourceIndex == selectedSource
-            root.setBackgroundResource(
-                if (selected) R.drawable.bg_dual_item_selected
-                else R.drawable.bg_dual_hub_card
-            )
+            if (item.pinned) {
+                root.background = DualPinnedCardDrawable(root.context, selected)
+            } else {
+                root.setBackgroundResource(
+                    if (selected) R.drawable.bg_dual_item_selected
+                    else R.drawable.bg_dual_hub_card
+                )
+            }
             root.isSelected = selected
             root.setOnClickListener { onSourceClick(item.sourceIndex) }
         }

@@ -51,6 +51,33 @@
             android:textColor="#5B5BDC"
             android:textSize="10sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnDiscoverManage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:background="@drawable/bg_dual_primary_button"
+            android:clickable="true"
+            android:defaultFocusHighlightEnabled="false"
+            android:drawableStart="@drawable/ic_dual_sliders"
+            android:drawablePadding="4dp"
+            android:elevation="0dp"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:includeFontPadding="false"
+            android:minWidth="112dp"
+            android:outlineProvider="none"
+            android:paddingStart="14dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="7dp"
+            android:stateListAnimator="@null"
+            android:text="@string/dual_hub_sources_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:translationZ="0dp" />
     </LinearLayout>
 
     <FrameLayout
@@ -80,4 +107,10 @@
             android:textSize="14sp"
             android:visibility="gone" />
     </FrameLayout>
+
+    <io.legado.app.ui.dual.DualAlphaIndexView
+        android:id="@+id/alphaIndex"
+        android:layout_width="match_parent"
+        android:layout_height="20dp"
+        android:visibility="gone" />
 </LinearLayout>

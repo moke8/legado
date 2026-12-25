@@ -120,10 +120,12 @@
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
+                android:defaultFocusHighlightEnabled="false"
                 android:hint="@string/dual_search_hint"
-                android:imeOptions="actionSearch"
+                android:imeOptions="actionSearch|flagNoExtractUi"
                 android:inputType="text"
                 android:maxLines="1"
+                android:outlineProvider="none"
                 android:paddingTop="9dp"
                 android:paddingBottom="9dp"
                 android:singleLine="true"
@@ -165,7 +167,32 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/llSearchTypeRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="类型"
+                android:textColor="@color/tv_text_summary"
+                android:textSize="10sp" />
+
+            <LinearLayout
+                android:id="@+id/llSearchTypeChips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:orientation="horizontal" />
+        </LinearLayout>
+
         <TextView
+            android:id="@+id/tvSearchResultsHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"

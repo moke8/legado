@@ -8,9 +8,9 @@ import io.legado.app.utils.splitNotBlank
 
 
 @DatabaseView(
-    """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, 
+    """select bookSourceUrl, bookSourceName, bookSourceGroup, bookSourceType, customOrder, enabled, enabledExplore, 
     (loginUrl is not null and trim(loginUrl) <> '') hasLoginUrl, lastUpdateTime, respondTime, weight, 
-    (exploreUrl is not null and trim(exploreUrl) <> '') hasExploreUrl 
+    (exploreUrl is not null and trim(exploreUrl) <> '') hasExploreUrl, searchTypes 
     from book_sources""",
     viewName = "book_sources_part"
 )
@@ -21,6 +21,10 @@ data class BookSourcePart(
     var bookSourceName: String = "",
     // 分组
     var bookSourceGroup: String? = null,
+    // 类型，0 文本，1 音频，2 图片，3 文件，4 视频
+    var bookSourceType: Int = 0,
+    // 手动指定搜索类型，逗号分隔；为空时自动识别
+    var searchTypes: String? = null,
     // 手动排序编号
     var customOrder: Int = 0,
     // 是否启用

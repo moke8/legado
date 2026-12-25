@@ -8,6 +8,7 @@ import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.source.SourceSearchTypes
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.mapParallelSafe
@@ -60,7 +61,13 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
                 close()
             }
             searchBooks.clear()
-            bookSourceParts = callBack.getSearchScope().getBookSourceParts()
+            val typeFilter = callBack.getSearchTypeFilter()
+            val parts = callBack.getSearchScope().getBookSourceParts()
+            bookSourceParts = if (typeFilter.isNullOrBlank()) {
+                parts
+            } else {
+                SourceSearchTypes.filter(parts, typeFilter)
+            }
             if (bookSourceParts.isEmpty()) {
                 callBack.onSearchCancel(NoStackTraceException("启用书源为空"))
                 return
@@ -202,6 +209,7 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
 
     interface CallBack {
         fun getSearchScope(): SearchScope
+        fun getSearchTypeFilter(): String? = null
         fun onSearchStart()
         fun onSearchSuccess(searchBooks: List<SearchBook>)
         fun onSearchFinish(isEmpty: Boolean, hasMore: Boolean)

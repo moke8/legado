@@ -20,6 +20,7 @@ object DatabaseMigrations {
             migration_31_32, migration_32_33, migration_33_34, migration_34_35,
             migration_35_36, migration_36_37, migration_37_38, migration_38_39,
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
+            migration_75_76, migration_76_77,
         )
     }
 
@@ -363,6 +364,47 @@ object DatabaseMigrations {
 
     }
 
+
+    private val migration_75_76 = object : Migration(75, 76) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE book_sources ADD COLUMN searchTypes TEXT")
+            db.execSQL("DROP VIEW IF EXISTS book_sources_part")
+            db.execSQL(
+                "CREATE VIEW `book_sources_part` AS select bookSourceUrl, bookSourceName, bookSourceGroup, bookSourceType, customOrder, enabled, enabledExplore, \n" +
+                    "    (loginUrl is not null and trim(loginUrl) <> '') hasLoginUrl, lastUpdateTime, respondTime, weight, \n" +
+                    "    (exploreUrl is not null and trim(exploreUrl) <> '') hasExploreUrl, searchTypes \n" +
+                    "    from book_sources"
+            )
+        }
+    }
+
+    /**
+     * 兜底修复：如果旧版本已经落到 76 但 book_sources_part 视图是坏的，
+     * 只重建视图，不删除任何用户数据。
+     */
+    private val migration_76_77 = object : Migration(76, 77) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            var hasSearchTypes = false
+            db.query("PRAGMA table_info(book_sources)").use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) == "searchTypes") {
+                        hasSearchTypes = true
+                        break
+                    }
+                }
+            }
+            if (!hasSearchTypes) {
+                db.execSQL("ALTER TABLE book_sources ADD COLUMN searchTypes TEXT")
+            }
+            db.execSQL("DROP VIEW IF EXISTS book_sources_part")
+            db.execSQL(
+                "CREATE VIEW `book_sources_part` AS select bookSourceUrl, bookSourceName, bookSourceGroup, bookSourceType, customOrder, enabled, enabledExplore, \n" +
+                    "    (loginUrl is not null and trim(loginUrl) <> '') hasLoginUrl, lastUpdateTime, respondTime, weight, \n" +
+                    "    (exploreUrl is not null and trim(exploreUrl) <> '') hasExploreUrl, searchTypes \n" +
+                    "    from book_sources"
+            )
+        }
+    }
 
     @Suppress("ClassName")
     @DeleteColumn(

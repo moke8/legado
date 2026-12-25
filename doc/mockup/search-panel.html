@@ -86,7 +86,7 @@ svg{display:block}
 .search-overlay{position:absolute;inset:0;z-index:20;background:rgba(11,14,22,.4);backdrop-filter:blur(2px)}
 
 /* ---------------- search sheet ---------------- */
-.search-panel{position:absolute;z-index:30;top:50%;left:50%;width:880px;height:672px;transform:translate(-50%,-50%);display:flex;flex-direction:column;overflow:hidden;border-radius:26px;background:rgba(251,251,253,.985);border:1px solid rgba(255,255,255,.9);box-shadow:0 28px 65px rgba(7,9,15,.35);color:var(--ink)}
+.search-panel{position:absolute;z-index:30;top:50%;left:50%;width:880px;height:696px;transform:translate(-50%,-50%);display:flex;flex-direction:column;overflow:hidden;border-radius:26px;background:rgba(251,251,253,.985);border:1px solid rgba(255,255,255,.9);box-shadow:0 28px 65px rgba(7,9,15,.35);color:var(--ink)}
 .search-head{display:flex;align-items:center;gap:10px;padding:18px 24px 0;flex:0 0 auto}
 .icon-btn{width:36px;height:36px;border-radius:50%;border:0;background:rgba(20,22,32,.055);color:#555a6b;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transition:background .15s}
 .icon-btn:hover{background:rgba(20,22,32,.1)}
@@ -104,7 +104,7 @@ svg{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 .search-bar-row{display:flex;align-items:center;gap:10px;padding:14px 24px 0;flex:0 0 auto}
 .search-field{flex:1;min-width:0;height:46px;display:flex;align-items:center;gap:8px;padding:0 10px 0 14px;border-radius:15px;background:var(--field);border:1px solid #e4e6ef;transition:border-color .15s,box-shadow .15s,background .15s}
-.search-field:focus-within{background:#fff;border-color:#c04f87;box-shadow:0 0 0 3px rgba(192,79,135,.10)}
+.search-field:focus-within{background:#fff;border-color:#e4e6ef;box-shadow:none}
 .search-field > svg{width:18px;height:18px;color:#8a8fa1;flex:0 0 auto}
 .search-field input{flex:1;min-width:0;height:42px;border:0;outline:0;background:transparent;color:#181a22;font-size:15px;font-weight:500}
 .search-field input::placeholder{color:#a0a4b3;font-weight:400}
@@ -113,6 +113,15 @@ svg{display:block}
 .clear-q svg{width:12px;height:12px}
 .go-btn{height:46px;padding:0 22px;border-radius:15px;border:0;background:linear-gradient(135deg,#c4538b,#e35d96);color:#fff;font-size:13px;font-weight:600;box-shadow:0 8px 18px rgba(192,79,135,.22);flex:0 0 auto;transition:filter .15s}
 .go-btn:hover{filter:brightness(1.04)}
+.type-row{display:flex;align-items:center;gap:9px;padding:10px 24px 0;flex:0 0 auto}
+.type-row[hidden]{display:none}
+.type-label{flex:0 0 auto;font-size:10.5px;color:#989cab;font-weight:600;letter-spacing:.12em}
+.type-tabs{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.type-tab{height:28px;padding:0 10px;border:1px solid #e4e6ef;border-radius:999px;background:#fff;color:#6b7082;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:5px;transition:background .15s,color .15s,border-color .15s,box-shadow .15s}
+.type-tab svg{width:12px;height:12px;flex:0 0 auto}
+.type-tab:hover{background:#f4f5fa;color:#303341;border-color:#d9dce8}
+.type-tab.on{background:#16171d;border-color:#16171d;color:#fff;box-shadow:0 5px 12px rgba(22,23,29,.16)}
+.type-tab:focus-visible{outline:2px solid #c04f87;outline-offset:2px}
 .search-sub{display:flex;align-items:center;gap:8px;padding:10px 26px 0;font-size:10.5px;color:#9a9eae;flex:0 0 auto}
 .search-sub .hint-dot{width:5px;height:5px;border-radius:50%;background:#c04f87;flex:0 0 auto}
 .results-wrap{flex:1;min-height:0;overflow-y:auto;padding:12px 24px 2px;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.15) transparent}
@@ -128,6 +137,21 @@ svg{display:block}
 .result-card.selected .cover{box-shadow:0 0 0 3px #5b5bdc,0 12px 24px rgba(91,91,220,.2)}
 .result-card .t{font-size:12.5px;font-weight:600;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .result-card .a{font-size:10.5px;color:#85899a;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history-panel{height:100%;min-height:0;display:flex;flex-direction:column}
+.history-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:2px 2px 10px;flex:0 0 auto}
+.history-title{font-size:15px;font-weight:800;line-height:1.2;color:#202232}
+.history-caption{font-size:10.5px;color:#8a8fa1;margin-top:3px}
+.history-clear{height:26px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#8a8fa1;font-size:11px;font-weight:600;cursor:pointer}
+.history-clear:hover{background:#eef0f6;color:#303341}
+.history-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px;scrollbar-width:thin;scrollbar-color:rgba(20,22,32,.15) transparent}
+.history-item{display:flex;align-items:center;gap:10px;width:100%;flex:0 0 auto;border:1px solid #e8eaf2;background:#fff;border-radius:12px;padding:10px 12px;text-align:left;color:inherit;cursor:pointer;transition:border-color .14s,background .14s,box-shadow .14s}
+.history-item:hover{border-color:#cfd3e8;background:#fcfcff;box-shadow:0 5px 14px rgba(20,22,32,.05)}
+.history-item:focus-visible{outline:2px solid #b7aaff;outline-offset:2px}
+.history-ico{width:27px;height:27px;border-radius:8px;background:#f1f2f8;color:#7b8296;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.history-ico svg{width:14px;height:14px}
+.history-word{flex:1;min-width:0;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#303341}
+.history-type{flex:0 0 auto;padding:2px 7px;border-radius:6px;background:#f1f2f8;border:1px solid #e6e8f1;color:#6b7082;font-size:10px;font-weight:600;line-height:1.3}
+.history-arrow{width:13px;height:13px;flex:0 0 auto;color:#a5a9b8}
 .empty-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#7c8090;text-align:center;padding:26px}
 .empty-ico{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#f0f1f7;color:#8b90a3;margin-bottom:4px}
 .empty-ico svg{width:25px;height:25px}
@@ -139,7 +163,7 @@ svg{display:block}
 .toast{position:absolute;left:50%;bottom:38px;transform:translate(-50%,10px);background:rgba(20,22,32,.92);color:#fff;padding:9px 15px;border-radius:999px;font-size:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.25)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (max-width:1100px){.board{grid-template-columns:minmax(0,1fr)}.notes{order:2}}
-@media (max-width:720px){.page-head{padding-top:16px}.state-switch{margin-left:0}.state-switch .label{display:none}.device{padding:9px;border-radius:24px}.search-head{padding:14px 14px 0}.search-bar-row{padding:10px 14px 0}.search-sub{padding:8px 16px 0}.results-wrap{padding-left:14px;padding-right:14px}.search-foot{padding-left:14px;padding-right:14px}.results-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.search-head h2{font-size:19px}.scope-chip{max-width:120px}}
+@media (max-width:720px){.page-head{padding-top:16px}.state-switch{margin-left:0}.state-switch .label{display:none}.device{padding:9px;border-radius:24px}.search-head{padding:14px 14px 0}.search-bar-row{padding:10px 14px 0}.type-row{padding-left:14px;padding-right:14px}.search-sub{padding:8px 16px 0}.results-wrap{padding-left:14px;padding-right:14px}.search-foot{padding-left:14px;padding-right:14px}.results-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.search-head h2{font-size:19px}.scope-chip{max-width:120px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 </style>
 </head>
@@ -149,8 +173,9 @@ svg{display:block}
   <div class="head-sub">搜索弹窗 · 下屏设计确认稿</div>
   <div class="state-switch" aria-label="预览状态">
     <span class="label">预览状态</span>
+    <button data-state="history" class="on">搜索历史</button>
     <button data-state="searching">搜索中</button>
-    <button data-state="complete" class="on">搜索完成</button>
+    <button data-state="complete">搜索完成</button>
     <button data-state="source">限定书源</button>
     <button data-state="empty">无结果</button>
   </div>
@@ -206,7 +231,28 @@ svg{display:block}
               <button class="go-btn" id="goBtn">搜索</button>
             </div>
 
-            <div class="search-sub"><span class="hint-dot" id="hintDot"></span><span id="hintText">搜索全部已启用书源；在发现页搜索时只限定当前书源</span></div>
+            <div class="type-row" id="typeRow">
+              <span class="type-label">类型</span>
+              <div class="type-tabs" id="typeTabs" role="group" aria-label="搜索类型">
+                <button type="button" class="type-tab on" data-type="all" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></svg>全部
+                </button>
+                <button type="button" class="type-tab" data-type="comic" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>漫画
+                </button>
+                <button type="button" class="type-tab" data-type="novel" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v17H5.5A2.5 2.5 0 0 1 3 17.5z"/><path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H13v17h5.5a2.5 2.5 0 0 0 2.5-2.5z"/></svg>小说
+                </button>
+                <button type="button" class="type-tab" data-type="video" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>视频
+                </button>
+                <button type="button" class="type-tab" data-type="audio" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>音频
+                </button>
+              </div>
+            </div>
+
+            <div class="search-sub"><span class="hint-dot" id="hintDot"></span><span id="hintText">搜索全部已启用书源；混合源按支持的类型参与</span></div>
 
             <div class="results-wrap" id="resultsWrap">
               <div class="results-grid" id="resultsGrid"></div>
@@ -223,18 +269,20 @@ svg{display:block}
     </div>
     <div class="stage-caption">
       <span class="pipe"><kbd>预览</kbd> 右上角切换搜索中 / 搜索完成 / 限定书源 / 无结果</span>
-      <span class="pipe">交互稿：可输入、清空、点击搜索结果</span>
+      <span class="pipe">交互稿：可切换类型、输入、清空、点击搜索结果</span>
     </div>
   </section>
 
   <aside class="notes">
     <h2>设计要点</h2>
-    <p class="lead">搜索弹窗覆盖下屏书架，保留上屏当前详情或发现页作为上下文；不再出现“返回直接弹退出”。</p>
+    <p class="lead">搜索弹窗覆盖下屏书架；新增类型筛选和搜索历史。没有正式搜索时在结果区显示历史，正式搜索后切换为结果列表。</p>
     <div class="note"><span class="tag">入口</span><div><b>统一入口</b>下屏书架搜索图标、发现页书源菜单搜索都打开同一个弹窗；发现页搜索显示「限定：书源名」。</div></div>
-    <div class="note"><span class="tag">输入</span><div><b>搜索栏</b>大号输入框、独立清空按钮、粉色「搜索」按钮；键盘搜索键同样触发。</div></div>
+    <div class="note"><span class="tag">类型</span><div><b>按书源类型筛选</b>全部 / 漫画 / 小说 / 视频 / 音频；混合源可同时出现在多个类型中，不修改书源内部模式。</div></div>
+    <div class="note"><span class="tag">输入</span><div><b>搜索栏</b>打开时不自动聚焦输入框、不弹出键盘；点击输入框后才唤起输入法。支持键盘搜索键提交。</div></div>
     <div class="note accent"><span class="tag">状态</span><div><b>右上角实时状态</b>显示「N本 搜索中」或「N本 搜索完成」；搜索中带旋转标识，结果每返回一批就更新。</div></div>
+    <div class="note"><span class="tag">历史</span><div><b>占位显示历史</b>没有正式搜索时，结果区显示最近搜索词；历史记录保留当时的搜索类型，类型为全部时不显示类型标签。点击历史按原类型重搜，清空后显示空状态。正式搜索后切换成结果列表。</div></div>
     <div class="note"><span class="tag">结果</span><div><b>复用书架图书卡</b>6 列书籍卡片，保留选中描边；显示书名、作者；搜索结果实时追加，不等待全部完成。</div></div>
-    <div class="note"><span class="tag">范围</span><div><b>全部 / 单书源</b>顶部范围胶囊明确当前搜索范围；单书源搜索仍复用同一列表、状态和交互。</div></div>
+    <div class="note"><span class="tag">范围</span><div><b>全部 / 单书源</b>顶部范围胶囊明确当前搜索范围；限定单书源时隐藏类型选项。</div></div>
     <div class="note"><span class="tag">返回</span><div><b>关闭不退出</b>左上返回、输入框清空、键盘/B 返回；关闭只收起搜索弹窗，不会触发应用退出确认。</div></div>
   </aside>
 </main>
@@ -256,7 +304,48 @@ const RESULTS = [
   { t:'深海余烬', a:'远瞳', c1:'#102b37', c2:'#32758e' },
   { t:'黎明之剑', a:'远瞳', c1:'#2a2035', c2:'#7b5b98' }
 ];
+const TYPE_META = {
+  all: {
+    label: '全部', count: 100,
+    hint: '搜索全部已启用书源；混合源按支持的类型参与',
+    searchingHint: '正在搜索全部已启用书源，结果会实时出现…'
+  },
+  comic: {
+    label: '漫画', count: 19,
+    hint: '只搜索支持漫画的书源；混合源也会参与',
+    searchingHint: '正在搜索支持漫画的书源，结果会实时出现…'
+  },
+  novel: {
+    label: '小说', count: 76,
+    hint: '只搜索支持小说的书源；混合源也会参与',
+    searchingHint: '正在搜索支持小说的书源，结果会实时出现…'
+  },
+  video: {
+    label: '视频', count: 11,
+    hint: '只搜索支持视频/短剧的书源；混合源也会参与',
+    searchingHint: '正在搜索支持视频/短剧的书源，结果会实时出现…'
+  },
+  audio: {
+    label: '音频', count: 5,
+    hint: '只搜索支持音频/听书的书源；混合源也会参与',
+    searchingHint: '正在搜索支持音频/听书的书源，结果会实时出现…'
+  }
+};
+let searchHistory = [
+  { word: '诡秘之主', type: 'all' },
+  { word: '凡人修仙传', type: 'novel' },
+  { word: '斗破苍穹', type: 'comic' },
+  { word: '三体', type: 'all' },
+  { word: '庆余年', type: 'video' },
+  { word: '剑来', type: 'novel' },
+  { word: '雪中悍刀行', type: 'audio' }
+];
 const STATES = {
+  history: {
+    status: '', statusClass: '', statusIcon: 'dot', scope: '全部书源',
+    query: '', hint: '输入关键词开始搜索，或点击搜索历史直接重搜', count: 0,
+    hintText: '点击历史记录可直接搜索'
+  },
   searching: {
     status:'47本 搜索中', statusClass:'searching', statusIcon:'spinner', scope:'全部书源',
     query:'诡秘之主', hint:'正在搜索全部已启用书源，结果会实时出现…', count:8,
@@ -278,7 +367,8 @@ const STATES = {
     hintText:'可以换个关键词，或去发现页限定书源搜索'
   }
 };
-let currentState = 'complete';
+let currentState = 'history';
+let currentType = 'all';
 let selectedIndex = 0;
 let toastTimer = null;
 let actionTimer = null;
@@ -296,18 +386,54 @@ function showToast(text) {
   const toast = $('toast'); toast.textContent = text; toast.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
 }
+function currentStatus(state) {
+  if (currentState === 'history') return '';
+  if (currentState === 'source' || state.statusClass === 'empty') return state.status;
+  const meta = TYPE_META[currentType];
+  if (state.statusClass === 'searching') {
+    return Math.max(1, Math.round(meta.count * 0.47)) + '本 搜索中';
+  }
+  return meta.count + '本 搜索完成';
+}
+function currentHint(state) {
+  if (currentState === 'source' || currentState === 'empty' || currentState === 'history') return state.hint;
+  const meta = TYPE_META[currentType];
+  return state.statusClass === 'searching' ? meta.searchingHint : meta.hint;
+}
+function updateTypeTabs() {
+  document.querySelectorAll('.type-tab').forEach(btn => {
+    const on = btn.dataset.type === currentType;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function renderHistory() {
+  const wrapEl = $('resultsWrap');
+  if (!searchHistory.length) {
+    wrapEl.innerHTML = '<div class="empty-state"><div class="empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></div><strong>还没有搜索历史</strong><span>正式搜索过的关键词会出现在这里。</span></div>';
+    return;
+  }
+  wrapEl.innerHTML = '<div class="history-panel"><div class="history-head"><div><div class="history-title">搜索历史</div><div class="history-caption">共 ' + searchHistory.length + ' 条 · 点击即可重新搜索</div></div><button class="history-clear" id="clearHistoryBtn" type="button">清空</button></div><div class="history-list">' + searchHistory.map(item => {
+    const typeLabel = item.type && item.type !== 'all' ? TYPE_META[item.type]?.label : '';
+    return `<button class="history-item" type="button" data-word="${esc(item.word)}" data-type="${esc(item.type || 'all')}"><span class="history-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></span><span class="history-word">${esc(item.word)}</span>${typeLabel ? `<span class="history-type">${esc(typeLabel)}</span>` : ''}<svg class="history-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>`;
+  }).join('') + '</div></div>';
+}
 function renderResults() {
   const state = STATES[currentState];
-  const grid = $('resultsGrid');
   const wrapEl = $('resultsWrap');
+  if (currentState === 'history') {
+    renderHistory();
+    return;
+  }
+  const results = RESULTS;
   if (state.count === 0) {
-    grid.innerHTML = '';
+    $('resultsGrid').innerHTML = '';
     wrapEl.innerHTML = '<div class="empty-state"><div class="empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></div><strong>没有找到「' + esc(state.query) + '」</strong><span>换个关键词，或者去发现页限定一个书源再搜索。</span></div>';
     return;
   }
   wrapEl.innerHTML = '<div class="results-grid" id="resultsGrid"></div>';
   const target = document.getElementById('resultsGrid');
-  target.innerHTML = RESULTS.slice(0, state.count).map((b, i) => `<button class="result-card ${i === selectedIndex ? 'selected' : ''}" data-index="${i}">
+  target.innerHTML = results.slice(0, state.count).map((b, i) => `<button class="result-card ${i === selectedIndex ? 'selected' : ''}" data-index="${i}">
     <div class="cover" style="background:linear-gradient(150deg,${b.c1},${b.c2})">
       <div class="c-title">${esc(b.t)}</div><div class="c-author">${esc(b.a)}</div>
     </div>
@@ -316,35 +442,86 @@ function renderResults() {
 }
 function render() {
   const state = STATES[currentState];
-  $('scopeChip').textContent = state.scope;
-  $('query').value = state.query;
-  $('hintText').textContent = state.hint;
-  $('resultHint').textContent = state.hintText;
   const pill = $('statusPill');
+  $('scopeChip').textContent = state.scope;
+  $('typeRow').hidden = currentState === 'source';
+  $('hintText').textContent = currentHint(state);
+  $('resultHint').textContent = state.hintText;
   pill.className = 'status-pill ' + state.statusClass;
-  pill.innerHTML = (state.statusIcon === 'spinner' ? '<span class="spinner"></span>' : '<span class="dot"></span>') + '<span id="statusText">' + state.status + '</span>';
-  $('clearBtn').style.visibility = state.query ? 'visible' : 'hidden';
+  pill.style.visibility = state.status ? 'visible' : 'hidden';
+  pill.innerHTML = (state.statusIcon === 'spinner' ? '<span class="spinner"></span>' : '<span class="dot"></span>') + '<span id="statusText">' + currentStatus(state) + '</span>';
+  $('clearBtn').style.visibility = $('query').value ? 'visible' : 'hidden';
   renderResults();
+  updateTypeTabs();
   document.querySelectorAll('.state-switch button').forEach(btn => btn.classList.toggle('on', btn.dataset.state === currentState));
 }
 function setState(next) {
-  clearTimeout(actionTimer); currentState = next; selectedIndex = 0; render();
+  clearTimeout(actionTimer); currentState = next; selectedIndex = 0;
+  if (next === 'source') currentType = 'all';
+  $('query').value = STATES[next].query;
+  render();
+}
+function rememberSearch(word, type) {
+  if (!word) return;
+  searchHistory = [{ word, type: type || 'all' }, ...searchHistory.filter(item => item.word !== word)].slice(0, 20);
 }
 function startSearch() {
   const q = $('query').value.trim();
   if (!q) { showToast('请输入书名或作者'); return; }
+  rememberSearch(q, currentType);
   clearTimeout(actionTimer);
   STATES.complete.query = q;
   STATES.searching.query = q;
   currentState = 'searching'; selectedIndex = 0; render();
   actionTimer = setTimeout(() => { currentState = 'complete'; render(); }, 850);
 }
+function selectType(type) {
+  if (!TYPE_META[type] || currentState === 'source' || type === currentType) return;
+  currentType = type;
+  if ($('query').value.trim() && currentState !== 'empty') {
+    startSearch();
+  } else {
+    render();
+  }
+}
+document.querySelectorAll('.type-tab').forEach(btn => btn.addEventListener('click', () => selectType(btn.dataset.type)));
 document.querySelectorAll('.state-switch button').forEach(btn => btn.addEventListener('click', () => setState(btn.dataset.state)));
-$('query').addEventListener('input', () => { $('clearBtn').style.visibility = $('query').value ? 'visible' : 'hidden'; });
-$('clearBtn').addEventListener('click', () => { $('query').value = ''; $('query').focus(); $('clearBtn').style.visibility = 'hidden'; });
+$('query').addEventListener('input', () => {
+  $('clearBtn').style.visibility = $('query').value ? 'visible' : 'hidden';
+  if (!$('query').value.trim() && currentState !== 'history' && currentState !== 'source') {
+    clearTimeout(actionTimer);
+    currentState = 'history';
+    selectedIndex = 0;
+    render();
+  }
+});
+$('clearBtn').addEventListener('click', () => {
+  $('query').value = '';
+  $('query').focus();
+  $('clearBtn').style.visibility = 'hidden';
+  if (currentState !== 'history' && currentState !== 'source') {
+    clearTimeout(actionTimer);
+    currentState = 'history';
+    selectedIndex = 0;
+    render();
+  }
+});
 $('goBtn').addEventListener('click', startSearch);
 $('query').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); startSearch(); } });
 $('resultsWrap').addEventListener('click', (e) => {
+  if (e.target.closest('#clearHistoryBtn')) {
+    searchHistory = [];
+    render();
+    showToast('已清空搜索历史');
+    return;
+  }
+  const historyItem = e.target.closest('.history-item');
+  if (historyItem) {
+    currentType = historyItem.dataset.type || 'all';
+    $('query').value = historyItem.dataset.word || '';
+    startSearch();
+    return;
+  }
   const card = e.target.closest('.result-card');
   if (!card) return;
   selectedIndex = Number(card.dataset.index) || 0;
@@ -352,6 +529,7 @@ $('resultsWrap').addEventListener('click', (e) => {
 });
 $('backBtn').addEventListener('click', () => showToast('已关闭搜索'));
 window.addEventListener('resize', fitScreen);
+$('query').value = STATES[currentState].query;
 fitScreen(); render();
 </script>
 </body>

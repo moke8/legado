@@ -85,5 +85,16 @@
                 android:textSize="14sp" />
 
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvBinaryHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="end"
+            android:includeFontPadding="false"
+            android:text="@string/dual_binary_hints"
+            android:textColor="@color/tv_text_summary"
+            android:textSize="11sp" />
     </LinearLayout>
 </FrameLayout>

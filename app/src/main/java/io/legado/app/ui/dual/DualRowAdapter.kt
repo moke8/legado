@@ -16,7 +16,8 @@ import io.legado.app.databinding.ItemDualRowBinding
 class DualRowAdapter(
     private val onClick: (DualRowItem) -> Unit,
     private val onSwitch: ((DualRowItem, Boolean) -> Unit)? = null,
-    private val onEdit: ((DualRowItem) -> Unit)? = null
+    private val onEdit: ((DualRowItem) -> Unit)? = null,
+    private val onLongClick: ((DualRowItem) -> Boolean)? = null
 ) : androidx.recyclerview.widget.RecyclerView.Adapter<DualRowAdapter.ViewHolder>() {
 
     enum class Trail { NONE, CHEVRON, SWITCH }
@@ -28,10 +29,14 @@ class DualRowAdapter(
         val iconRes: Int = R.drawable.ic_cfg_other,
         val color: Int = 0xFF5B5BFF.toInt(),
         val trail: Trail = Trail.CHEVRON,
+        val tintIcon: Boolean = true,
         val checked: Boolean = false,
         val enabled: Boolean = true,
         val editable: Boolean = false,
-        val payload: Any? = null
+        val payload: Any? = null,
+        val pinned: Boolean = false,
+        val typeLabels: String = "",
+        val invalid: Boolean = false
     )
 
     private var items: List<DualRowItem> = emptyList()
@@ -91,7 +96,14 @@ class DualRowAdapter(
             ivRowIcon.backgroundTintList = ColorStateList.valueOf(
                 (item.color and 0x00FFFFFF) or 0x1F000000
             )
-            root.alpha = if (item.enabled) 1f else 0.45f
+            root.alpha = when {
+                !item.enabled -> 0.45f
+                item.invalid -> 0.55f
+                else -> 1f
+            }
+            tvRowPinned.visibility = if (item.pinned) View.VISIBLE else View.GONE
+            tvRowTypes.text = item.typeLabels
+            tvRowTypes.visibility = if (item.typeLabels.isBlank()) View.GONE else View.VISIBLE
             when (item.trail) {
                 Trail.SWITCH -> {
                     swRow.visibility = View.VISIBLE
@@ -115,13 +127,26 @@ class DualRowAdapter(
                     ivRowChevron.visibility = View.GONE
                 }
             }
-            root.setBackgroundResource(
-                if (selected) R.drawable.bg_dual_item_selected else R.drawable.bg_dual_card
-            )
+            if (item.pinned) {
+                root.background = DualPinnedCardDrawable(root.context, selected)
+            } else {
+                root.setBackgroundResource(
+                    if (selected) R.drawable.bg_dual_item_selected
+                    else R.drawable.bg_dual_card
+                )
+            }
             root.isSelected = selected
             root.setOnClickListener {
                 setSelected(position)
                 onClick(item)
+            }
+            root.setOnLongClickListener {
+                if (onLongClick == null) {
+                    false
+                } else {
+                    setSelected(position)
+                    onLongClick.invoke(item)
+                }
             }
             ivRowChevron.setOnClickListener {
                 setSelected(position)

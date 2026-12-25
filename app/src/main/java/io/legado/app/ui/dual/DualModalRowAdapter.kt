@@ -67,7 +67,14 @@ class DualModalRowAdapter(
             tvModalRowSub.text = item.subtitle
             tvModalRowSub.visibility = if (item.subtitle.isBlank()) View.GONE else View.VISIBLE
             ivModalRowIcon.setImageResource(item.iconRes)
-            ivModalRowIcon.setColorFilter(item.color, PorterDuff.Mode.SRC_IN)
+            if (item.tintIcon) {
+                ivModalRowIcon.setColorFilter(item.color, PorterDuff.Mode.SRC_IN)
+            } else {
+                ivModalRowIcon.clearColorFilter()
+            }
+            ivModalRowChevron.visibility =
+                if (item.trail == DualRowAdapter.Trail.NONE) android.view.View.GONE
+                else android.view.View.VISIBLE
             root.background = if (selected) {
                 android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE

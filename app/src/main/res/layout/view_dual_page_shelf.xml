@@ -132,6 +132,7 @@
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:background="@android:color/transparent"
+            android:defaultFocusHighlightEnabled="false"
             android:hint="@string/dual_search_hint"
             android:imeOptions="actionSearch"
             android:inputType="text"

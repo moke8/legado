@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 发现与订阅字母快速索引</title>
+<style>
+@font-face{
+  font-family:"DUO Sans SC";
+  src:url("../promo/assets/fonts/NotoSansSC.ttf") format("truetype");
+  font-weight:100 900;
+  font-display:swap;
+}
+:root{
+  --accent:#5B5BDC;
+  --accent-soft:#ECEEFF;
+  --ink:#1c2030;
+  --muted:#7d8498;
+  --line:#e4e7f1;
+  --bg:#f5f6fb;
+  --pin-deep:#8a5a00;
+  --sans:"DUO Sans SC","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;background:radial-gradient(circle at 50% 0,#34425f 0,#1b202b 42%,#101218 100%);
+  color:#fff;font-family:var(--sans);padding:18px 16px 32px;
+}
+button{font:inherit}
+.page-head{max-width:900px;margin:0 auto 12px;text-align:center;display:flex;flex-direction:column;gap:5px}
+.brand{font-size:13px;font-weight:700;letter-spacing:.04em;color:#fff}
+.brand span{color:#e8507a}
+.head-title{font-size:19px;font-weight:700}
+.head-sub{font-size:12px;color:#afb5c8;line-height:1.6}
+.toolbar{max-width:900px;margin:0 auto 9px;display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
+.page-tabs{display:inline-flex;padding:2px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.page-tabs button{
+  border:0;background:transparent;color:#b7bdd2;border-radius:999px;padding:5px 13px;font-size:11px;cursor:pointer;
+}
+.page-tabs button.active{background:#fff;color:#1c2030;font-weight:800}
+.hint{font-size:11px;color:#aeb4c8}
+.screen{
+  position:relative;width:min(900px,94vw);aspect-ratio:4/3;margin:0 auto;background:var(--bg);color:var(--ink);
+  border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.5);
+  padding:9px 10px 8px;display:flex;flex-direction:column;font-family:var(--sans);
+}
+.topbar{display:flex;align-items:center;gap:8px;padding:1px 2px 6px;min-height:38px;flex:0 0 auto}
+.title{font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.subtitle{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.count{
+  flex:0 0 auto;font-size:10px;line-height:1;color:var(--accent);font-weight:800;background:var(--accent-soft);
+  border:1px solid #dbdcfa;border-radius:999px;padding:5px 8px;white-space:nowrap;
+}
+.manage-entry{
+  flex:0 0 auto;height:30px;min-width:94px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:9px;
+  background:var(--accent);color:#fff;padding:0 10px;font-size:10.5px;line-height:1;font-weight:800;
+  cursor:pointer;white-space:nowrap;
+  transition:background .12s,box-shadow .12s,transform .12s;
+}
+.manage-entry svg{width:13px;height:13px;flex:0 0 auto}
+.manage-entry:hover{background:#4e4ed1}
+.manage-entry:active{transform:translateY(1px)}
+.manage-entry:focus-visible{outline:2px solid #2d2da0;outline-offset:2px}
+.list-scroll{flex:1;min-height:0;overflow-y:auto;padding:1px 2px 2px;scrollbar-width:thin;scrollbar-color:#cfd4e5 transparent}
+.list-scroll::-webkit-scrollbar{width:5px}
+.list-scroll::-webkit-scrollbar-thumb{background:#cfd4e5;border-radius:99px}
+.source-row{
+  position:relative;width:100%;height:50px;margin-bottom:5px;border-radius:12px;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;text-align:left;cursor:pointer;
+  transition:border-color .12s,box-shadow .12s,background .12s;
+}
+.source-row:hover{border-color:#cfd3e8}
+.source-row.active{border:2px solid var(--accent);box-shadow:0 0 0 2px rgba(91,91,220,.10);padding:5px 7px 5px 9px}
+.source-row .sicon{
+  width:29px;height:29px;flex:0 0 auto;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#7c5cff,#ff6fb5);color:#fff;box-shadow:0 3px 8px rgba(105,87,225,.18);
+}
+.screen.rss .source-row .sicon{background:linear-gradient(135deg,#ff9b4f,#e9672d);box-shadow:0 3px 8px rgba(14,127,143,.12)}
+.source-row .sicon svg{width:17px;height:17px}
+.source-row .stext{min-width:0;flex:1;text-align:left}
+.sname-line{display:flex;align-items:center;gap:5px;min-width:0}
+.source-row .sname{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.source-row .ssub{font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source-row .schevron{width:15px;height:15px;color:#9aa0b2;flex:0 0 auto}
+.pin-badge{
+  display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;color:var(--pin-deep);background:#ffe8b5;
+  border:1px solid #f2cf88;border-radius:999px;padding:2px 5px 2px 4px;font-size:9px;line-height:1;font-weight:800;
+}
+.pin-badge svg{width:9px;height:9px}
+.source-row.pinned{
+  background:linear-gradient(90deg,#fff7e4 0%,#fffcF4 42%,#fff 100%);
+  border-color:#eed8a5;
+}
+.source-row.pinned::before{
+  content:"";position:absolute;left:0;top:6px;bottom:6px;width:4px;border-radius:0 4px 4px 0;
+  background:linear-gradient(180deg,#f9c968,#e7a331);
+}
+.source-row.pinned .sicon{box-shadow:0 0 0 2px rgba(255,255,255,.75),0 0 0 3px rgba(232,166,60,.2),0 3px 8px rgba(105,87,225,.18)}
+.source-row.pinned.active{border-color:var(--accent);background:linear-gradient(90deg,#fff4d9 0%,#fffdf6 42%,#fff 100%)}
+
+/* 底部字母快速索引 */
+.alpha-index{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:0;margin:1px 0 0;padding:0;
+  background:transparent;border:0;box-shadow:none;width:100%;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.alpha-index button{
+  flex:0 0 17px;width:17px;height:16px;padding:0;border:0;border-radius:0;background:transparent;color:#9aa0b2;
+  touch-action:none;
+  font-size:0;font-weight:800;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:color .12s;
+}
+.alpha-index button .alpha-glyph{
+  display:block;font-size:12px;line-height:12px;font-weight:800;transform:scale(.64);transform-origin:center;
+}
+.alpha-index button:hover{color:var(--accent);background:transparent}
+.alpha-index button.active{color:var(--accent);background:transparent;box-shadow:none}
+.alpha-index button:focus-visible{outline:2px solid rgba(91,91,220,.55);outline-offset:1px}
+.alpha-index .hash{color:#a8adbc}
+.alpha-index .hash.active{color:var(--accent)}
+
+.notes{max-width:900px;margin:14px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:11.5px;line-height:1.7;color:#c9cedc}
+.note{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px}
+.note b{display:block;color:#fff;margin-bottom:2px;font-size:12px}
+@media (max-width:700px){
+  .notes{grid-template-columns:1fr}
+}
+@media (max-width:620px){
+  body{padding:12px 8px 24px}
+  .screen{padding:7px;border-radius:18px}
+  .title{font-size:17px}
+  .subtitle{display:none}
+  .count{font-size:9px;padding:4px 6px}
+  .manage-entry span{display:none}
+  .source-row{height:46px}
+  .alpha-index button{flex-basis:14px;width:14px;height:15px}
+  .alpha-index button .alpha-glyph{transform:scale(.52)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span></div>
+  <div class="head-title">发现 / 订阅 · 字母快速索引</div>
+  <div class="head-sub">书源或订阅源超过 20 个时，在列表底部显示一排 A–Z + # 索引；两页共用同一套样式。</div>
+</header>
+
+<div class="toolbar">
+  <div class="page-tabs" role="tablist" aria-label="切换页面">
+    <button id="tabDiscover" class="active" type="button" role="tab">发现</button>
+    <button id="tabRss" type="button" role="tab">订阅</button>
+  </div>
+  <span class="hint">点击或按住字母滑动；没有对应字母时自动定位到下一个有内容的字母</span>
+</div>
+
+<main>
+  <section class="screen" id="screen" aria-label="发现与订阅列表">
+    <div class="topbar">
+      <div class="title" id="pageTitle">发现</div>
+      <div class="subtitle" id="pageSubtitle">从书源里发现下一本好书</div>
+      <span class="count" id="pageCount">347 个书源</span>
+      <button class="manage-entry" id="manageEntry" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h9M18 7h2M4 17h2M10 17h10"/>
+          <circle cx="15" cy="7" r="2"/>
+          <circle cx="8" cy="17" r="2"/>
+        </svg>
+        <span id="manageLabel">书源管理</span>
+      </button>
+    </div>
+
+    <div class="list-scroll" id="listScroll"></div>
+    <div class="alpha-index" id="alphaIndex" aria-label="字母快速索引"></div>
+
+    <div class="toast" id="toast"></div>
+  </section>
+
+  <div class="notes">
+    <div class="note"><b>显示条件</b>发现页书源数量或订阅页启用订阅源数量超过 20 个时，底部显示 A–Z + #；20 个及以下不显示。</div>
+    <div class="note"><b>索引交互</b>紧凑居中排布，纯字母显示，不加外框和底色；支持手指按住字母左右滑动。没有对应字母时自动定位到下一个有内容的字母，当前字母使用主色高亮。</div>
+    <div class="note"><b>两页共用</b>发现页与订阅页使用同一套索引条尺寸、颜色和位置，列表仍保留各自的置顶样式与管理入口。</div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const bookIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/></svg>';
+  const rssIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.6" fill="currentColor" stroke="none"/></svg>';
+  const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M8 3h8l-1.5 6 2.5 3H7l2.5-3z"/></svg>';
+  const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
+
+  const pages = {
+    discover: {
+      title: '发现',
+      subtitle: '从书源里发现下一本好书',
+      count: '347 个书源',
+      manage: '书源管理',
+      rss: false,
+      icon: bookIcon,
+      sources: [
+        { name: '绅士漫画', sub: '图集', letter: 'S', pinned: true },
+        { name: '爱阅书香', sub: '阅读', letter: 'A' },
+        { name: '八叉书库', sub: '精选', letter: 'B' },
+        { name: '笔趣阁', sub: '小说', letter: 'B' },
+        { name: '刺猬猫', sub: '二次元', letter: 'C' },
+        { name: '动漫屋', sub: '漫画', letter: 'D' },
+        { name: '二哈小说', sub: '小说', letter: 'E' },
+        { name: '番茄小说', sub: '番茄', letter: 'F' },
+        { name: '鬼吹灯', sub: '悬疑', letter: 'G' },
+        { name: '黑马小说', sub: '小说', letter: 'H' },
+        { name: '晋江文学', sub: '言情', letter: 'J' },
+        { name: '快看漫画', sub: '漫画', letter: 'K' },
+        { name: '乐文小说', sub: '小说', letter: 'L' },
+        { name: '漫客栈', sub: '漫画', letter: 'M' },
+        { name: '牛牛小说', sub: '小说', letter: 'N' },
+        { name: '七猫小说', sub: '七猫', letter: 'Q' },
+        { name: '起点中文', sub: '起点', letter: 'Q' },
+        { name: '阅读助手（优+++）', sub: '离散风', letter: 'R' },
+        { name: '书海阁', sub: '小说', letter: 'S' },
+        { name: '塔读文学', sub: '小说', letter: 'T' },
+        { name: '网易云阅读', sub: '阅读', letter: 'W' },
+        { name: '小说阅读网', sub: '小说', letter: 'X' },
+        { name: '小狗看番', sub: '漫画', letter: 'X' },
+        { name: '言情小说吧', sub: '言情', letter: 'Y' },
+        { name: '优书网', sub: '阅读', letter: 'Y' },
+        { name: '追书神器', sub: '阅读', letter: 'Z' },
+        { name: '36氪', sub: '科技', letter: '#' },
+        { name: '80小说', sub: '小说', letter: '#' }
+      ]
+    },
+    rss: {
+      title: '订阅',
+      subtitle: '浏览已启用的订阅源',
+      count: '27 个启用订阅源',
+      manage: '管理订阅源',
+      rss: true,
+      icon: rssIcon,
+      sources: [
+        { name: '少数派', sub: 'sspai.com/feed', letter: 'S', pinned: true },
+        { name: '爱范儿', sub: 'ifanr.com/feed', letter: 'A' },
+        { name: '哔哩哔哩', sub: 'bilibili.com/rss', letter: 'B' },
+        { name: '财新网', sub: 'caixin.com/rss', letter: 'C' },
+        { name: '豆瓣电影', sub: 'movie.douban.com/feed', letter: 'D' },
+        { name: '二更', sub: 'ergeng.tv/feed', letter: 'E' },
+        { name: '凤凰网', sub: 'ifeng.com/rss', letter: 'F' },
+        { name: '果壳', sub: 'guokr.com/rss', letter: 'G' },
+        { name: '虎嗅', sub: 'huxiu.com/rss', letter: 'H' },
+        { name: 'IT之家', sub: 'ithome.com/rss', letter: 'I' },
+        { name: '机核', sub: 'gcores.com/rss', letter: 'J' },
+        { name: '快科技', sub: 'mydrivers.com/rss', letter: 'K' },
+        { name: '雷科技', sub: 'leikeji.com/rss', letter: 'L' },
+        { name: '猫眼电影', sub: 'maoyan.com/feed', letter: 'M' },
+        { name: '南方周末', sub: 'infzm.com/rss', letter: 'N' },
+        { name: '品玩', sub: 'pingwest.com/feed', letter: 'P' },
+        { name: '企鹅电竞', sub: 'egame.qq.com/rss', letter: 'Q' },
+        { name: '人人都是产品经理', sub: 'woshipm.com/feed', letter: 'R' },
+        { name: '三联生活周刊', sub: 'lifeweek.com/rss', letter: 'S' },
+        { name: '钛媒体', sub: 'tmtpost.com/feed', letter: 'T' },
+        { name: '网易科技', sub: 'tech.163.com/rss', letter: 'W' },
+        { name: '小众软件', sub: 'appinn.com/feed', letter: 'X' },
+        { name: '游研社', sub: 'yystv.cn/rss', letter: 'Y' },
+        { name: '知乎日报', sub: 'daily.zhihu.com/rss', letter: 'Z' },
+        { name: '36氪', sub: '36kr.com/feed', letter: '#' },
+        { name: '少数派播客', sub: 'sspai.com/podcast', letter: 'S' },
+        { name: '科学网', sub: 'news.sciencenet.cn/rss', letter: 'K' }
+      ]
+    }
+  };
+
+  const screen = document.getElementById('screen');
+  const list = document.getElementById('listScroll');
+  const index = document.getElementById('alphaIndex');
+  const toast = document.getElementById('toast');
+  let currentPage = 'discover';
+  let activeLetter = 'A';
+  let toastTimer;
+
+  function showToast(text) {
+    clearTimeout(toastTimer);
+    toast.textContent = text;
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
+  }
+
+  function renderIndex() {
+    index.innerHTML = '';
+    if (pages[currentPage].sources.length <= 20) {
+      index.style.display = 'none';
+      return;
+    }
+    index.style.display = 'flex';
+    alphabet.forEach(letter => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const glyph = document.createElement('span');
+      glyph.className = 'alpha-glyph';
+      glyph.textContent = letter;
+      button.appendChild(glyph);
+      button.className = (letter === activeLetter ? 'active' : '') + (letter === '#' ? ' hash' : '');
+      button.setAttribute('aria-label', '跳转到 ' + letter);
+      button.dataset.letter = letter;
+      button.addEventListener('click', () => {
+        // 指针点击由 pointerdown/pointermove 处理；滑动结束后浏览器可能再补发一次 click。
+        if (suppressIndexClick) {
+          suppressIndexClick = false;
+          return;
+        }
+        jumpTo(letter);
+      });
+      index.appendChild(button);
+    });
+  }
+
+  function renderList() {
+    const page = pages[currentPage];
+    list.innerHTML = '';
+    page.sources.forEach((source, i) => {
+      const letter = source.letter || '#';
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'source-row' + (source.pinned ? ' pinned' : '') +
+        (i === 0 ? ' active' : '');
+      row.dataset.letter = letter;
+      row.innerHTML =
+        '<span class="sicon">' + page.icon + '</span>' +
+        '<span class="stext">' +
+          '<span class="sname-line">' +
+            '<span class="sname">' + source.name + '</span>' +
+            (source.pinned ? '<span class="pin-badge">' + pinIcon + '置顶</span>' : '') +
+          '</span>' +
+          '<span class="ssub">' + source.sub + '</span>' +
+        '</span>' +
+        '<span class="schevron">' + chevron + '</span>';
+      row.addEventListener('click', () => {
+        list.querySelectorAll('.source-row.active').forEach(el => el.classList.remove('active'));
+        row.classList.add('active');
+        setActive(letter);
+      });
+      list.appendChild(row);
+    });
+  }
+
+  function setActive(letter) {
+    activeLetter = letter;
+    index.querySelectorAll('button').forEach(button => {
+      button.classList.toggle('active', button.dataset.letter === letter);
+    });
+  }
+
+  function resolveLetter(letter) {
+    const available = new Set(
+      pages[currentPage].sources.map(source => source.letter || '#')
+    );
+    const start = alphabet.indexOf(letter);
+    if (start < 0 || available.size === 0) return null;
+    // 优先向后找；后面没有内容时再向前找，避免最后一页无响应。
+    for (let i = start; i < alphabet.length; i++) {
+      if (available.has(alphabet[i])) return alphabet[i];
+    }
+    for (let i = start - 1; i >= 0; i--) {
+      if (available.has(alphabet[i])) return alphabet[i];
+    }
+    return null;
+  }
+
+  function jumpTo(letter, options = {}) {
+    const dragging = options.dragging === true;
+    const targetLetter = resolveLetter(letter);
+    if (!targetLetter) return;
+    setActive(targetLetter);
+    const row = list.querySelector('[data-letter="' + targetLetter + '"]');
+    if (row) {
+      row.scrollIntoView({ block: 'start', behavior: dragging ? 'auto' : 'smooth' });
+      list.querySelectorAll('.source-row.active').forEach(el => el.classList.remove('active'));
+      row.classList.add('active');
+    }
+  }
+
+  // 手指/鼠标按住索引后左右滑动，经过的字母实时定位。
+  let draggingIndex = false;
+  let suppressIndexClick = false;
+  let suppressClickTimer;
+  function suppressNextIndexClick() {
+    suppressIndexClick = true;
+    clearTimeout(suppressClickTimer);
+    suppressClickTimer = setTimeout(() => { suppressIndexClick = false; }, 400);
+  }
+  function letterAtX(clientX, clientY) {
+    const buttons = [...index.querySelectorAll('button')];
+    if (!buttons.length) return null;
+    const bar = index.getBoundingClientRect();
+    if (clientY < bar.top - 12 || clientY > bar.bottom + 12) return null;
+    let nearest = null;
+    let nearestDistance = Infinity;
+    for (const button of buttons) {
+      const rect = button.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right) {
+        return button.dataset.letter;
+      }
+      const distance = Math.abs(clientX - (rect.left + rect.right) / 2);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = button.dataset.letter;
+      }
+    }
+    return nearest;
+  }
+
+  function startIndexDrag(event) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const letter = letterAtX(event.clientX, event.clientY);
+    if (!letter) return;
+    draggingIndex = true;
+    suppressNextIndexClick();
+    index.classList.add('dragging');
+    try { index.setPointerCapture(event.pointerId); } catch (e) { /* ignore */ }
+    jumpTo(letter, { dragging: true });
+    event.preventDefault();
+  }
+
+  function moveIndexDrag(event) {
+    if (!draggingIndex) return;
+    const letter = letterAtX(event.clientX, event.clientY);
+    if (letter && letter !== activeLetter) {
+      jumpTo(letter, { dragging: true });
+    }
+    event.preventDefault();
+  }
+
+  function endIndexDrag(event) {
+    if (!draggingIndex) return;
+    draggingIndex = false;
+    index.classList.remove('dragging');
+    try {
+      if (index.hasPointerCapture(event.pointerId)) {
+        index.releasePointerCapture(event.pointerId);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  index.addEventListener('pointerdown', startIndexDrag);
+  index.addEventListener('pointermove', moveIndexDrag);
+  index.addEventListener('pointerup', endIndexDrag);
+  index.addEventListener('pointercancel', endIndexDrag);
+
+  function renderPage() {
+    const page = pages[currentPage];
+    screen.classList.toggle('rss', page.rss);
+    document.getElementById('pageTitle').textContent = page.title;
+    document.getElementById('pageSubtitle').textContent = page.subtitle;
+    document.getElementById('pageCount').textContent = page.count;
+    document.getElementById('manageLabel').textContent = page.manage;
+    document.getElementById('tabDiscover').classList.toggle('active', currentPage === 'discover');
+    document.getElementById('tabRss').classList.toggle('active', currentPage === 'rss');
+    activeLetter = 'A';
+    renderList();
+    renderIndex();
+    list.scrollTop = 0;
+  }
+
+  function switchPage(page) {
+    if (page === currentPage) return;
+    currentPage = page;
+    renderPage();
+  }
+
+  document.getElementById('tabDiscover').addEventListener('click', () => switchPage('discover'));
+  document.getElementById('tabRss').addEventListener('click', () => switchPage('rss'));
+
+  // 列表滚动时，按当前顶部位置更新索引高亮（忽略置顶行）。
+  list.addEventListener('scroll', () => {
+    if (draggingIndex) return;
+    const listTop = list.getBoundingClientRect().top;
+    const top = list.scrollTop + 6;
+    let current = 'A';
+    list.querySelectorAll('.source-row').forEach(row => {
+      if (row.classList.contains('pinned')) return;
+      const rowTop = row.getBoundingClientRect().top - listTop + list.scrollTop;
+      if (rowTop <= top) current = row.dataset.letter || current;
+    });
+    if (current !== activeLetter) setActive(current);
+  });
+
+  renderPage();
+})();
+</script>
+</body>
+</html>

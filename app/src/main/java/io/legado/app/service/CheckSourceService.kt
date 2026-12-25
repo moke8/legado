@@ -58,6 +58,7 @@ class CheckSourceService : BaseService() {
     private var checkJob: Job? = null
     private var originSize = 0
     private var finishCount = 0
+    private var failedCount = 0
 
     private val notificationBuilder by lazy {
         NotificationCompat.Builder(this, AppConst.channelIdReadAloud)
@@ -111,12 +112,26 @@ class CheckSourceService : BaseService() {
             }.onStart {
                 originSize = ids.size
                 finishCount = 0
+                failedCount = 0
                 notificationMsg = getString(R.string.progress_show, "", 0, originSize)
+                postEvent(
+                    EventBus.CHECK_SOURCE_PROGRESS,
+                    Triple(0, originSize, 0)
+                )
                 upNotification()
             }.onEachParallel(threadCount) {
                 checkSource(it)
             }.onEach {
                 finishCount++
+                if (it.getInvalidGroupNames().isNotBlank() ||
+                    it.bookSourceComment?.startsWith("// Error: ") == true
+                ) {
+                    failedCount++
+                }
+                postEvent(
+                    EventBus.CHECK_SOURCE_PROGRESS,
+                    Triple(finishCount, originSize, failedCount)
+                )
                 notificationMsg = getString(
                     R.string.progress_show,
                     it.bookSourceName,
