@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 截图结果弹窗</title>
+<style>
+@font-face{font-family:"DUO Sans SC";src:url("../promo/assets/fonts/NotoSansSC.ttf") format("truetype");font-weight:100 900;font-display:swap}
+@font-face{font-family:"DUO Serif SC";src:url("../promo/assets/fonts/NotoSerifSC.ttf") format("truetype");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(1100px 700px at 50% -12%,#1a1e2b 0%,#0a0c12 56%,#06070a 100%);color:#e8e9ef;font-family:"DUO Sans SC","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+button:focus{outline:none}
+.page{width:min(1260px,94vw);margin:0 auto;padding:24px 0 46px}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;padding:0 2px 18px}
+.brand{font-size:16px;font-weight:700;letter-spacing:.02em;color:#fff}
+.brand span{font-size:13px;font-weight:500;color:#b7aaff;margin-left:4px}
+.head-title{font-size:14px;color:#c8cad6;font-weight:600}
+.head-sub{font-size:11.5px;color:#8d91a3}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+.stage{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.stage-label{width:100%;display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:#8d91a3;padding:0 2px}
+.stage-label b{color:#d8dae6;font-weight:600}
+.device{width:100%;max-width:960px;padding:14px;border-radius:32px;background:linear-gradient(155deg,#30343f 0%,#1c1e26 42%,#111218 100%);box-shadow:0 36px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.14)}
+.screen-wrap{position:relative;width:100%;overflow:hidden;border-radius:18px;background:#f4f5fa;box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.06)}
+.screen{position:absolute;top:0;left:0;width:960px;height:720px;transform-origin:top left;overflow:hidden;background:linear-gradient(180deg,#f4f5fa 0%,#eceef6 100%);color:#1c2030}
+.scene-caption{width:100%;font-size:11px;color:#8d91a3;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 2px}
+.scene-caption kbd{font-family:inherit;font-size:10px;padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#c9cbdb}
+.notes{padding:18px 18px 10px;border-radius:20px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.notes h3{margin:0 0 12px;font-size:14px;color:#f1f2f7;font-weight:700}
+.note{display:flex;gap:10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.07)}
+.note:first-of-type{border-top:0;padding-top:2px}
+.note .tag{flex:0 0 auto;height:21px;padding:0 7px;border-radius:6px;background:rgba(126,112,255,.16);color:#b7aaff;font-size:10px;line-height:21px;font-weight:700;white-space:nowrap}
+.note .body{font-size:11.5px;line-height:1.65;color:#9ca1b2}
+.note b{color:#dfe1ec;font-weight:600}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,10px);background:rgba(22,26,39,.94);border:1px solid rgba(255,255,255,.12);color:#fff;padding:9px 14px;border-radius:999px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.35);white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+/* lower screen app context */
+.nav{height:60px;display:flex;align-items:center;gap:20px;padding:0 28px;border-bottom:1px solid #e3e6f1;background:rgba(247,248,252,.8)}
+.nav .logo{font-size:12px;font-weight:800;color:#4d4b9e;margin-right:8px}
+.nav .tab{font-size:12px;color:#7a8093;font-weight:600}
+.nav .tab.on{color:#1c2030;background:#16171d;color:#fff;padding:9px 16px;border-radius:999px}
+.page-head{padding:22px 30px 0;display:flex;align-items:flex-end;justify-content:space-between}
+.page-title{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.page-sub{font-size:11px;color:#82889b;margin-top:6px}
+.filter{display:flex;gap:8px;padding:18px 30px 8px;font-size:11px;color:#7f8597}
+.filter .chip{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #e3e5ef}
+.filter .chip.on{background:#17191f;color:#fff;border-color:#17191f}
+.list{padding:5px 30px 0}
+.row{display:flex;align-items:center;gap:12px;height:58px;padding:0 10px;margin-top:6px;border-radius:13px;border:1px solid #e5e8f2;background:#fff}
+.row .ico{width:32px;height:32px;border-radius:10px;background:#eef1f9;display:flex;align-items:center;justify-content:center;color:#66708a}
+.row .name{font-size:13px;font-weight:700}
+.row .url{font-size:10px;color:#8c92a3;margin-top:3px}
+.row .sw{margin-left:auto;width:35px;height:20px;border-radius:999px;background:#c9cce0;position:relative}
+.row .sw::after{content:'';position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+/* modal */
+.modal-dim{position:absolute;inset:0;background:rgba(10,12,20,.54);display:flex;align-items:center;justify-content:center;padding:28px}
+.modal{width:620px;max-width:100%;border-radius:24px;background:rgba(250,251,255,.97);border:1px solid rgba(255,255,255,.9);box-shadow:0 26px 70px rgba(10,12,26,.38);padding:22px 22px 16px;color:#1c2030}
+.result-head{display:flex;align-items:center;gap:18px}
+.shot-thumb{position:relative;width:92px;height:121px;flex:0 0 auto;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 8px 20px rgba(20,24,50,.18),0 0 0 1px rgba(20,24,50,.08);display:flex;flex-direction:column}
+.thumb-top{flex:0 0 42.857%;background:#f5efe2;padding:7px 8px;color:#28231d;overflow:hidden}
+.thumb-head{font-size:4px;color:#9b9080;display:flex;justify-content:space-between}
+.thumb-title{font-family:"DUO Serif SC","Noto Serif CJK SC",serif;font-size:8px;font-weight:800;margin-top:4px}
+.thumb-lines{margin-top:5px;height:1px;background:#d8cfbd;box-shadow:0 4px 0 #e7dfce,0 8px 0 #e7dfce,0 12px 0 #e7dfce}
+.thumb-bottom{flex:1;background:#eef0f7;padding:6px 8px;overflow:hidden}
+.thumb-mini-head{display:flex;justify-content:space-between;font-size:4px;font-weight:700;color:#4e566e}
+.thumb-mini-dots{display:flex;gap:2px;align-items:center}.thumb-mini-dots i{width:2px;height:2px;border-radius:50%;background:#a1a7ba}
+.thumb-cover{width:25px;height:34px;border-radius:4px;background:linear-gradient(150deg,#39426e,#8b78bd);margin-top:5px;position:relative}
+.thumb-cover::after{content:'';position:absolute;inset:4px;border:1px solid rgba(255,255,255,.28);border-radius:2px}
+.thumb-mini-actions{display:flex;gap:3px;margin-top:8px}
+.thumb-mini-actions i{display:block;flex:1;height:15px;border-radius:3px;background:#fff;border:1px solid #dfe3ee}
+.thumb-check{position:absolute;right:5px;bottom:5px;width:20px;height:20px;border-radius:50%;background:#5ec79f;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(20,80,60,.25)}
+.thumb-check svg{width:11px;height:11px}
+.result-text{min-width:0;flex:1}
+.result-title{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;line-height:1.15;letter-spacing:-.02em}
+.result-title .ok{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:#e5f6efff;color:#2b9a72;flex:0 0 auto}
+.result-title .ok svg{width:12px;height:12px}
+.result-sub{font-size:12px;color:#7f8598;margin-top:7px;line-height:1.55}
+.result-meta{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap}
+.meta-chip{display:inline-flex;align-items:center;height:23px;padding:0 8px;border-radius:6px;background:#f1f2f8;border:1px solid #e6e8f1;color:#6f7587;font-size:10px}
+.modal-actions{display:flex;gap:9px;margin-top:19px}
+.modal-btn{flex:1;height:40px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #dfe2ef;background:#fff;color:#303448}
+.modal-btn:hover{background:#f6f7fc}
+.modal-btn.focused{background:#5b5bdc;border-color:#5b5bdc;color:#fff;box-shadow:0 7px 16px rgba(91,91,220,.22)}
+.modal-btn.focused:hover{background:#4f4fd1}
+.modal-foot{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:10px;color:#8b91a3}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div class="brand">Legado <span>双屏版</span></div>
+    <div class="head-title">截图结果弹窗</div>
+    <div class="head-sub">Select 截屏 · 单弹窗预览</div>
+  </header>
+  <div class="board">
+    <section class="stage">
+      <div class="stage-label"><b>下屏预览</b><span>弹窗覆盖下屏，上屏保持原内容</span></div>
+      <div class="device">
+        <div class="screen-wrap" id="screenWrap">
+          <div class="screen" id="screen">
+            <div class="nav">
+              <span class="logo">阅读·DUO</span>
+              <span class="tab">书架</span><span class="tab">发现</span><span class="tab">订阅</span><span class="tab on">管理</span><span class="tab">设置</span>
+            </div>
+            <div class="page-head"><div><div class="page-title">书源管理</div><div class="page-sub">606 / 612 个书源已启用</div></div></div>
+            <div class="filter"><span>类型</span><span class="chip on">全部</span><span class="chip">小说</span><span class="chip">漫画</span><span class="chip">视频</span><span class="chip">音频</span></div>
+            <div class="list">
+              <div class="row"><span class="ico">▤</span><div><div class="name">大灰狼聚合</div><div class="url">https://dahuilang.example</div></div><span class="sw"></span></div>
+              <div class="row"><span class="ico">▤</span><div><div class="name">绅士漫画</div><div class="url">https://wnacg.btbox.cc</div></div><span class="sw"></span></div>
+              <div class="row"><span class="ico">▤</span><div><div class="name">动漫屋</div><div class="url">https://www.dm5.com</div></div><span class="sw"></span></div>
+              <div class="row"><span class="ico">▤</span><div><div class="name">八叉书库</div><div class="url">https://bcshuku.com</div></div><span class="sw"></span></div>
+              <div class="row"><span class="ico">▤</span><div><div class="name">阅读助手</div><div class="url">https://api-bc.wtzw.com</div></div><span class="sw"></span></div>
+            </div>
+            <div class="modal-dim">
+              <div class="modal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+                <div class="result-head">
+                  <div class="shot-thumb" aria-label="上下屏截图结果">
+                    <div class="thumb-top">
+                      <div class="thumb-head"><span>阅读</span><span>第 128 章</span></div>
+                      <div class="thumb-title">风起</div>
+                      <div class="thumb-lines"></div>
+                    </div>
+                    <div class="thumb-bottom">
+                      <div class="thumb-mini-head"><span>阅读控制</span><span class="thumb-mini-dots"><i></i><i></i><i></i></span></div>
+                      <div class="thumb-cover"></div>
+                      <div class="thumb-mini-actions"><i></i><i></i><i></i><i></i></div>
+                    </div>
+                    <div class="thumb-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></div>
+                  </div>
+                  <div class="result-text">
+                    <div class="result-title" id="resultTitle">截图已保存 <span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span></div>
+                    <div class="result-sub">上屏与下屏已拼接为一张图，自动保存到相册</div>
+                    <div class="result-meta"><span class="meta-chip">PNG</span><span class="meta-chip">2160 × 2520</span><span class="meta-chip">相册 · Screenshots</span></div>
+                  </div>
+                </div>
+                <div class="modal-actions" role="group" aria-label="截图结果操作">
+                  <button class="modal-btn focused" id="shareBtn" type="button" data-action="share">分享</button>
+                  <button class="modal-btn" id="retryBtn" type="button" data-action="retry">重新截取</button>
+                  <button class="modal-btn" id="closeBtn" type="button" data-action="close">关闭</button>
+                </div>
+                <div class="modal-foot"><span>截图已自动保存，关闭不会丢失</span><span>A 选择　B 关闭</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="scene-caption"><span><kbd>Select</kbd> 截取上下屏</span><span>弹窗居中显示，不占用双屏预览页</span></div>
+    </section>
+    <aside class="notes">
+      <h3>交互说明</h3>
+      <div class="note"><span class="tag">弹窗</span><div class="body">结果只用一个弹窗展示；<b>截图结果放在“截图已保存”标题左边</b>，一眼确认拼接结果，不再另开全屏预览页。</div></div>
+      <div class="note"><span class="tag">触发</span><div class="body">应用内全局监听 <b>Select</b>；任意双屏页面都可触发，结果弹窗打开期间忽略 Select。</div></div>
+      <div class="note"><span class="tag">保存</span><div class="body">截图完成后自动保存到相册，弹窗标题直接显示“截图已保存”，关闭不会删除文件。</div></div>
+      <div class="note"><span class="tag">操作</span><div class="body">左右切换操作，A 选择，B 直接关闭并回到截屏前页面；原页面的选中项和滚动位置保持不变。不把操作固定绑定到额外按键。</div></div>
+      <div class="note"><span class="tag">回退</span><div class="body">弹窗默认显示在操作屏（下屏），上屏保持原内容；没有副屏时在同一屏居中显示。</div></div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const wrap = document.getElementById('screenWrap');
+const screen = document.getElementById('screen');
+function fit(){
+  const scale = Math.min(1, wrap.clientWidth / 960);
+  screen.style.transform = 'scale(' + scale + ')';
+  wrap.style.height = (720 * scale) + 'px';
+}
+fit(); window.addEventListener('resize', fit);
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+const modal = document.querySelector('.modal');
+const actionButtons = Array.from(modal.querySelectorAll('.modal-btn'));
+let actionIndex = 0;
+let modalOpen = true;
+
+function actionToast(action) {
+  if (action === 'share') toast('已打开分享');
+  else if (action === 'retry') toast('已关闭弹窗，重新截取');
+  else {
+    modalOpen = false;
+    modal.closest('.modal-dim').style.display = 'none';
+    toast('已关闭弹窗');
+  }
+}
+function setActionFocus(index) {
+  actionIndex = (index + actionButtons.length) % actionButtons.length;
+  actionButtons.forEach((btn, i) => btn.classList.toggle('focused', i === actionIndex));
+}
+actionButtons.forEach((btn, i) => {
+  btn.addEventListener('click', () => {
+    setActionFocus(i);
+    actionToast(btn.dataset.action);
+  });
+});
+window.addEventListener('keydown', (e) => {
+  if (!modalOpen) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); setActionFocus(actionIndex - 1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); setActionFocus(actionIndex + 1); }
+  else if (e.key === 'a' || e.key === 'A' || e.key === 'Enter') {
+    e.preventDefault();
+    actionToast(actionButtons[actionIndex].dataset.action);
+  } else if (e.key === 'b' || e.key === 'B' || e.key === 'Escape') {
+    e.preventDefault();
+    actionToast('close');
+  }
+});
+</script>
+</body>
+</html>

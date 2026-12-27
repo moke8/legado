@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 发现总览</title>
+<style>
+@font-face{font-family:"DUO Sans SC";src:url("../promo/assets/fonts/NotoSansSC.ttf") format("truetype");font-weight:100 900;font-display:swap}
+@font-face{font-family:"DUO Mono";src:url("../promo/assets/fonts/DMMono-Regular.ttf") format("truetype");font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(1100px 700px at 50% -12%,#1a1e2b 0%,#0a0c12 56%,#06070a 100%);color:#e8e9ef;font-family:"DUO Sans SC","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.page{width:min(1280px,94vw);margin:0 auto;padding:24px 0 46px}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;padding:0 2px 18px}
+.brand{font-size:16px;font-weight:700;letter-spacing:.02em;color:#fff}
+.brand span{font-size:13px;font-weight:500;color:#b7aaff;margin-left:4px}
+.head-title{font-size:14px;color:#c8cad6;font-weight:600}
+.head-sub{font-size:11.5px;color:#8d91a3}
+.head-pill{margin-left:auto;font-size:11px;color:#9da2b4;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);padding:6px 10px;border-radius:999px;white-space:nowrap}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+.stage{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.stage-label{width:100%;display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:#8d91a3;padding:0 2px}
+.stage-label b{color:#d8dae6;font-weight:600}
+.device{width:100%;max-width:960px;padding:14px;border-radius:30px;background:linear-gradient(155deg,#30343f 0%,#1c1e26 42%,#111218 100%);box-shadow:0 36px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.14)}
+.screen-wrap{position:relative;width:100%;overflow:hidden;border-radius:17px;background:#0b0d16;box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.06)}
+.screen{position:absolute;top:0;left:0;width:960px;height:540px;transform-origin:top left;overflow:hidden}
+.scene-caption{width:100%;font-size:11px;color:#8d91a3;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 2px}
+.scene-caption kbd{font-family:inherit;font-size:10px;padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#c9cbdb;margin-right:4px}
+.notes{padding:18px 18px 10px;border-radius:20px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.notes h3{margin:0 0 12px;font-size:14px;color:#f1f2f7;font-weight:700}
+.note{display:flex;gap:10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.07)}
+.note:first-of-type{border-top:0;padding-top:2px}
+.note .tag{flex:0 0 auto;height:21px;padding:0 7px;border-radius:6px;background:rgba(126,112,255,.16);color:#b7aaff;font-size:10px;line-height:21px;font-weight:700;white-space:nowrap}
+.note .body{font-size:11.5px;line-height:1.65;color:#9ca1b2}
+.note b{color:#dfe1ec;font-weight:600}
+.note code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:#d9c9ff;background:rgba(255,255,255,.07);padding:1px 4px;border-radius:4px}
+.sample{font-family:"DUO Mono",ui-monospace,monospace;font-size:10px;color:#8f94a8;margin-top:8px;line-height:1.7}
+
+/* Discover overview screen */
+.dash{position:relative;width:960px;height:540px;overflow:hidden;color:#fff;background:radial-gradient(90% 100% at 88% 0%,#3b2d86 0%,transparent 55%),linear-gradient(140deg,#161b31 0%,#0c0f1e 55%,#1a1330 100%)}
+.dash-inner{position:relative;height:100%;padding:25px 30px 22px;display:flex;flex-direction:column;gap:13px}
+.dash-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.eyebrow{display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.16em;color:rgba(255,255,255,.55);font-weight:700;text-transform:uppercase}
+.eyebrow .dot{width:6px;height:6px;border-radius:50%;background:#9b8cff;box-shadow:0 0 10px #9b8cff}
+.dash-head h1{font-size:27px;line-height:1.15;margin:6px 0 4px;font-weight:700;letter-spacing:.01em}
+.dash-head p{margin:0;font-size:11.5px;color:rgba(255,255,255,.62)}
+.dash-badge{font-size:11px;color:rgba(255,255,255,.68);background:rgba(255,255,255,.08);padding:7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.1);white-space:nowrap}
+.dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.dash-stat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 13px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.dash-stat label{font-size:10.5px;letter-spacing:.06em;color:rgba(255,255,255,.56);white-space:nowrap}
+.dash-stat b{font-size:20px;font-weight:700;line-height:1.2;white-space:nowrap}
+.dash-stat b em{font-style:normal;font-size:11px;font-weight:500;color:rgba(255,255,255,.66);margin-left:2px}
+.dash-stat span{font-size:9.5px;color:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-stat.invalid b{color:#ffc48a}
+.dash-bottom{flex:1;min-height:0;display:grid;grid-template-columns:1.25fr 1fr 1.12fr;gap:11px}
+.dash-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px 14px 11px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:9px;flex:0 0 auto}
+.card-head strong{font-size:12.5px;font-weight:700;color:rgba(255,255,255,.92);white-space:nowrap}
+.card-head span{font-size:9.5px;color:rgba(255,255,255,.43);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-rows{display:flex;flex-direction:column;gap:9px;min-height:0}
+.bar-row{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bar-meta{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:10.5px;color:rgba(255,255,255,.82)}
+.bar-meta span:last-child{font-size:9.5px;color:rgba(255,255,255,.44);white-space:nowrap}
+.track{height:4px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.track i{display:block;height:100%;border-radius:999px}
+.type-card .bar-rows{gap:10px}
+.login-card .card-head span{color:rgba(255,255,255,.48)}
+.login-list{display:flex;flex-direction:column;gap:1px;min-height:0}
+.login-row{display:flex;align-items:center;gap:8px;min-width:0;height:27px}
+.lock{width:20px;height:20px;border-radius:6px;background:rgba(192,79,135,.16);color:#f0a6c4;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.lock svg{width:11px;height:11px}
+.login-row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;color:rgba(255,255,255,.83)}
+.login-row .need{font-size:9px;color:rgba(255,255,255,.36);white-space:nowrap}
+.ellipsis-row{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:auto;padding-top:6px;border-top:1px solid rgba(255,255,255,.07);flex:0 0 auto}
+.ellipsis-dots{display:inline-flex;align-items:center;justify-content:center;width:32px;height:20px;border-radius:999px;background:rgba(255,255,255,.09);color:rgba(255,255,255,.82);font-family:"DUO Mono",monospace;font-size:13px;letter-spacing:2px;line-height:1}
+.ellipsis-row span{font-size:9.5px;color:rgba(255,255,255,.4);white-space:nowrap}
+.card-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:7px;border-top:1px solid rgba(255,255,255,.07);font-size:9.5px;color:rgba(255,255,255,.4);flex:0 0 auto;white-space:nowrap}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr)}.notes{order:2}.head-pill{margin-left:0}}
+@media(max-width:720px){.page{padding-top:16px}.device{padding:9px;border-radius:22px}.dash-inner{padding:18px 18px 16px}.dash-head h1{font-size:23px}.head-pill{display:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div class="brand">Legado <span>双屏版</span></div>
+    <div class="head-title">发现总览</div>
+    <div class="head-sub">上屏书源统计 · 含需要登录的书源</div>
+    <div class="head-pill">示意数据 · 16 个书源</div>
+  </header>
+  <div class="board">
+    <section class="stage">
+      <div class="stage-label"><b>上屏预览</b><span>下屏保持在发现页</span></div>
+      <div class="device">
+        <div class="screen-wrap" id="screenWrap">
+          <div class="screen" id="screen">
+            <div class="dash">
+              <div class="dash-inner">
+                <div class="dash-head">
+                  <div>
+                    <div class="eyebrow"><span class="dot"></span>DISCOVER OVERVIEW</div>
+                    <h1>发现总览</h1>
+                    <p>书源健康度、内容类型与书架使用情况。</p>
+                  </div>
+                  <div class="dash-badge">共 16 个源</div>
+                </div>
+
+                <div class="dash-stats">
+                  <div class="dash-stat">
+                    <label>书源总数</label>
+                    <b>16<em>个</em></b>
+                    <span>启用 12 个</span>
+                  </div>
+                  <div class="dash-stat invalid">
+                    <label>无效源</label>
+                    <b>2<em>个</em></b>
+                    <span>占全部书源 13%</span>
+                  </div>
+                  <div class="dash-stat">
+                    <label>可发现源</label>
+                    <b>9<em>个</em></b>
+                    <span>启用发现 11 · 缺地址 2</span>
+                  </div>
+                  <div class="dash-stat">
+                    <label>书架在用源</label>
+                    <b>8<em>个</em></b>
+                    <span>覆盖 18 本在线书籍</span>
+                  </div>
+                </div>
+
+                <div class="dash-bottom">
+                  <div class="dash-card type-card">
+                    <div class="card-head"><strong>内容类型</strong><span>书源占比</span></div>
+                    <div class="bar-rows">
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>小说</span><span>9 个 · 56%</span></div>
+                        <div class="track"><i style="width:56%;background:#a78bfa"></i></div>
+                      </div>
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>漫画</span><span>3 个 · 19%</span></div>
+                        <div class="track"><i style="width:19%;background:#5fb8ff"></i></div>
+                      </div>
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>视频</span><span>2 个 · 13%</span></div>
+                        <div class="track"><i style="width:13%;background:#f5a86a"></i></div>
+                      </div>
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>混合源</span><span>2 个 · 13%</span></div>
+                        <div class="track"><i style="width:13%;background:#f28cb8"></i></div>
+                      </div>
+                    </div>
+                    <div class="card-foot"><span>有效源</span><span>14 个</span></div>
+                  </div>
+
+                  <div class="dash-card top-card">
+                    <div class="card-head"><strong>书架常用源</strong><span>前 5 个源占在线书籍 89%</span></div>
+                    <div class="bar-rows">
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>1&nbsp;&nbsp;起点中文网</span><span>5 本 · 28%</span></div>
+                        <div class="track"><i style="width:28%;background:#b58cff"></i></div>
+                      </div>
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>2&nbsp;&nbsp;书山中文</span><span>4 本 · 22%</span></div>
+                        <div class="track"><i style="width:22%;background:#b58cff"></i></div>
+                      </div>
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>3&nbsp;&nbsp;笔趣阁</span><span>3 本 · 17%</span></div>
+                        <div class="track"><i style="width:17%;background:#b58cff"></i></div>
+                      </div>
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>4&nbsp;&nbsp;七猫小说</span><span>2 本 · 11%</span></div>
+                        <div class="track"><i style="width:11%;background:#b58cff"></i></div>
+                      </div>
+                      <div class="bar-row">
+                        <div class="bar-meta"><span>5&nbsp;&nbsp;番茄小说</span><span>2 本 · 11%</span></div>
+                        <div class="track"><i style="width:11%;background:#b58cff"></i></div>
+                      </div>
+                    </div>
+                    <div class="card-foot"><span>在线书籍</span><span>18 本</span></div>
+                  </div>
+
+                  <div class="dash-card login-card">
+                    <div class="card-head"><strong>需要登录的书源</strong><span>5 / 12</span></div>
+                    <div class="login-list">
+                      <div class="login-row">
+                        <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+                        <span class="name">起点中文网</span><span class="need">需登录</span>
+                      </div>
+                      <div class="login-row">
+                        <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+                        <span class="name">书山中文</span><span class="need">需登录</span>
+                      </div>
+                      <div class="login-row">
+                        <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+                        <span class="name">七猫小说</span><span class="need">需登录</span>
+                      </div>
+                      <div class="login-row">
+                        <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+                        <span class="name">番茄小说</span><span class="need">需登录</span>
+                      </div>
+                      <div class="login-row">
+                        <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+                        <span class="name">纵横中文</span><span class="need">需登录</span>
+                      </div>
+                    </div>
+                    <div class="ellipsis-row">
+                      <span class="ellipsis-dots">···</span>
+                      <span>还有 7 个</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="scene-caption">
+        <span><kbd>发现页</kbd> 统计自动随页面进入刷新</span>
+        <span>需要登录的书源只展示前 5 个；更多时用省略号提示</span>
+      </div>
+    </section>
+
+    <aside class="notes">
+      <h3>设计说明</h3>
+      <div class="note"><span class="tag">布局</span><div class="body">沿用<b>阅读总览</b>的深色渐变、四张状态卡与底部统计卡。新增的登录书源列表放在底部第三列，与类型分布、书架常用源并排。</div></div>
+      <div class="note"><span class="tag">登录源</span><div class="body">按 <code>hasLoginUrl</code> 过滤，来源同现有 <code>flowLogin()</code>；按自定义顺序取前 <b>5 个</b>。超过 5 个时底部显示 <b>···</b> 和剩余数量；不超过 5 个时直接显示全部，不出现省略号。</div></div>
+      <div class="note"><span class="tag">展示</span><div class="body">标题右侧显示 <b>5 / 12</b>，明确“当前展示 5 个，共 12 个”；每行显示登录锁标记、书源名和“需登录”提示。</div></div>
+      <div class="note"><span class="tag">其他</span><div class="body">可发现源使用 <code>enabledExplore &amp;&amp; hasExploreUrl</code>，并补充“启用发现数量 / 缺发现地址数量”；书架常用源按在线书籍的 <code>origin</code> 聚合 Top 5，本地书不计入。</div></div>
+      <div class="note"><span class="tag">数据</span><div class="body">示意数据：16 个书源、12 个需要登录、2 个无效源；仅用于展示布局。</div></div>
+    </aside>
+  </div>
+</div>
+<script>
+const wrap = document.getElementById('screenWrap');
+const screen = document.getElementById('screen');
+function fit(){
+  const scale = Math.min(1, wrap.clientWidth / 960);
+  screen.style.transform = 'scale(' + scale + ')';
+  wrap.style.height = (540 * scale) + 'px';
+}
+fit(); window.addEventListener('resize', fit);
+</script>
+</body>
+</html>

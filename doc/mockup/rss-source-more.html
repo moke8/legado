@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 订阅内容更多菜单</title>
+<style>
+@font-face{font-family:"DUO Sans SC";src:url("../promo/assets/fonts/NotoSansSC.ttf") format("truetype");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(1100px 700px at 50% -12%,#1a1e2b 0%,#0a0c12 56%,#06070a 100%);color:#e8e9ef;font-family:"DUO Sans SC","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+.page{width:min(1320px,94vw);margin:0 auto;padding:24px 0 46px}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;padding:0 2px 18px}
+.brand{font-size:16px;font-weight:700;letter-spacing:.02em;color:#fff}
+.brand span{font-size:13px;font-weight:500;color:#b7aaff;margin-left:4px}
+.head-title{font-size:14px;color:#c8cad6;font-weight:600}
+.head-sub{font-size:11.5px;color:#8d91a3}
+.head-pill{margin-left:auto;font-size:11px;color:#9da2b4;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);padding:6px 10px;border-radius:999px;white-space:nowrap}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:28px;align-items:start}
+.stage{min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.stage-label{width:100%;display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:#8d91a3;padding:0 2px}
+.stage-label b{color:#d8dae6;font-weight:600}
+.device{width:100%;max-width:820px;padding:13px;border-radius:30px;background:linear-gradient(155deg,#30343f 0%,#1c1e26 42%,#111218 100%);box-shadow:0 36px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.14)}
+.screen-wrap{position:relative;width:100%;overflow:hidden;border-radius:14px;background:#0b0d16;box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.06)}
+.screen{position:absolute;top:0;left:0;width:960px;transform-origin:top left;overflow:hidden}
+.screen.upper{height:540px}
+.screen.lower{height:720px}
+.hinge{height:16px;display:flex;align-items:center;justify-content:center;gap:5px;position:relative}
+.hinge::before{content:"";position:absolute;left:7%;right:7%;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent)}
+.hinge i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.16)}
+.scene-caption{width:100%;font-size:11px;color:#8d91a3;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 2px}
+.scene-caption kbd{font-family:inherit;font-size:10px;padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#c9cbdb;margin-right:4px}
+.notes{padding:18px 18px 10px;border-radius:20px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.notes h3{margin:0 0 12px;font-size:14px;color:#f1f2f7;font-weight:700}
+.note{display:flex;gap:10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.07)}
+.note:first-of-type{border-top:0;padding-top:2px}
+.note .tag{flex:0 0 auto;height:21px;padding:0 7px;border-radius:6px;background:rgba(126,112,255,.16);color:#b7aaff;font-size:10px;line-height:21px;font-weight:700;white-space:nowrap}
+.note .body{font-size:11.5px;line-height:1.65;color:#9ca1b2}
+.note b{color:#dfe1ec;font-weight:600}
+.note code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:#d9c9ff;background:rgba(255,255,255,.07);padding:1px 4px;border-radius:4px}
+
+/* Upper screen: chooser menu */
+.upper{position:relative;height:540px;color:#fff;background:radial-gradient(90% 100% at 88% 0%,#3b2d86 0%,transparent 55%),linear-gradient(140deg,#161b31 0%,#0c0f1e 55%,#1a1330 100%)}
+.upper-shade{position:absolute;inset:0;background:rgba(7,9,17,.58);backdrop-filter:blur(2px)}
+.upper-hint{position:absolute;left:30px;top:24px;font-size:10.5px;letter-spacing:.16em;color:rgba(255,255,255,.34);font-weight:700}
+.chooser{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:430px;border-radius:20px;background:#fbfbfd;color:#14161f;box-shadow:0 26px 60px rgba(5,7,15,.48);overflow:hidden}
+.chooser-head{padding:18px 20px 10px;display:flex;align-items:baseline;gap:10px}
+.chooser-head h2{margin:0;font-size:20px;font-weight:700;letter-spacing:.01em}
+.chooser-head span{font-size:11px;color:#8d91a3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chooser-list{padding:0 8px 4px}
+.menu-row{display:flex;align-items:center;gap:11px;height:43px;padding:0 10px;border-radius:12px;border:1px solid transparent;color:#2a2d3a}
+.menu-row.selected{background:#edf0ff;border-color:#c9cfff;color:#343b9f}
+.menu-row .icon{width:27px;height:27px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:#eef0f8;color:#5b5bd8;flex:0 0 auto}
+.menu-row .icon svg{width:15px;height:15px}
+.menu-row .label{flex:1;font-size:12.5px;font-weight:600}
+.menu-row .chevron{width:13px;height:13px;color:#9aa0b2}
+.menu-row.selected .chevron{color:#6d72ce}
+.menu-row .danger{color:#c64545;background:#fff0f0}
+.chooser-foot{display:flex;justify-content:flex-end;padding:8px 18px 12px;font-size:10px;color:#969bab}
+
+/* Lower screen: light article list */
+.lower{position:relative;height:720px;background:#f4f5fa;color:#14161f}
+.lower-nav{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid rgba(20,22,32,.06);background:rgba(255,255,255,.55)}
+.tabs{display:flex;align-items:center;gap:7px}
+.tab{font-size:13px;font-weight:600;color:#73788a;padding:7px 12px;border-radius:999px}
+.tab.active{background:#171922;color:#fff;box-shadow:0 5px 14px rgba(20,22,32,.16)}
+.lower-count{font-size:11px;color:#8b90a2}
+.lower-body{padding:10px 18px 0}
+.page-head{display:flex;align-items:center;gap:10px;padding:8px 2px 10px}
+.back{width:36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;color:#1d202a;box-shadow:0 3px 10px rgba(20,22,32,.06);flex:0 0 auto}
+.head-main{min-width:0;flex:1}
+.head-main h1{margin:0;font-size:23px;line-height:1.2;font-weight:700;letter-spacing:.01em}
+.head-main p{margin:4px 0 0;font-size:10.5px;color:#8b90a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more-btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid #dfe3f0;background:#fff;color:#343b9f;font-size:11.5px;font-weight:700;box-shadow:0 3px 10px rgba(20,22,32,.05);flex:0 0 auto}
+.more-btn .dots{font-size:15px;letter-spacing:1px;line-height:1;margin-top:-3px}
+.article-list{display:flex;flex-direction:column;gap:7px}
+.article-row{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;background:#fff;border:1px solid transparent;box-shadow:0 2px 7px rgba(20,22,32,.025)}
+.article-row.selected{border-color:#c9cfff;background:#f7f8ff;box-shadow:0 4px 14px rgba(83,87,216,.08)}
+.rss-ico{width:34px;height:34px;border-radius:10px;background:#fff0e3;color:#e07b39;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.rss-ico svg{width:17px;height:17px}
+.article-main{min-width:0;flex:1}
+.article-main .title{font-size:13px;font-weight:650;color:#292c38;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.article-main .meta{margin-top:4px;font-size:10px;color:#8f94a5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.article-row .chevron{width:12px;height:12px;color:#b3b8c8;flex:0 0 auto}
+.lower-hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:10px;color:#a0a4b4}
+
+@media(max-width:980px){.board{grid-template-columns:minmax(0,1fr)}.notes{order:2}.head-pill{margin-left:0}}
+@media(max-width:720px){.page{padding-top:16px}.head-pill{display:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div class="brand">Legado <span>双屏版</span></div>
+    <div class="head-title">订阅内容 · 更多菜单</div>
+    <div class="head-sub">源内文章列表操作</div>
+    <div class="head-pill">设计稿 · 黄果短剧示例</div>
+  </header>
+  <div class="board">
+    <section class="stage">
+      <div class="stage-label"><b>上屏 · 操作菜单</b><span>下屏停留在当前订阅源的文章列表</span></div>
+      <div class="device">
+        <div class="screen-wrap" id="upperWrap">
+          <div class="screen upper" id="upperScreen">
+            <div class="upper">
+              <div class="upper-shade"></div>
+              <div class="upper-hint">RSS SOURCE CONTEXT</div>
+              <div class="chooser" role="dialog" aria-label="更多菜单">
+                <div class="chooser-head">
+                  <h2>更多</h2>
+                  <span>黄果短剧</span>
+                </div>
+                <div class="chooser-list">
+                  <div class="menu-row selected">
+                    <span class="icon" style="background:#e8f7f4;color:#168f86"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+                    <span class="label">登录</span>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="menu-row">
+                    <span class="icon" style="background:#eaf1ff;color:#3f7ee8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></span>
+                    <span class="label">刷新分类</span>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="menu-row">
+                    <span class="icon" style="background:#f1eaff;color:#7c5cff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 4 12l4 7M16 5l4 7-4 7"/></svg></span>
+                    <span class="label">设置源变量</span>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="menu-row">
+                    <span class="icon" style="background:#eef0ff;color:#5b5bd8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 4.5-1 9.8-9.8a2.1 2.1 0 0 0-3-3L5.5 15.5 4 20Z"/><path d="m13.5 7.5 3 3"/></svg></span>
+                    <span class="label">编辑源</span>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="menu-row">
+                    <span class="icon" style="background:#fff2e2;color:#e07b39"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="7" height="14" rx="1"/><rect x="13" y="5" width="7" height="6" rx="1"/><path d="M13 15h7"/></svg></span>
+                    <span class="label">切换布局</span>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="menu-row">
+                    <span class="icon" style="background:#e9f8f1;color:#1f9478"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></svg></span>
+                    <span class="label">阅读记录</span>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="menu-row">
+                    <span class="icon danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></span>
+                    <span class="label">清除</span>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                </div>
+                <div class="chooser-foot">A 选择　B 关闭</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="hinge"><i></i><i></i><i></i><i></i></div>
+        <div class="screen-wrap" id="lowerWrap">
+          <div class="screen lower" id="lowerScreen">
+            <div class="lower">
+              <div class="lower-nav">
+                <div class="tabs"><span class="tab">书架</span><span class="tab">发现</span><span class="tab active">订阅</span><span class="tab">管理</span><span class="tab">设置</span></div>
+                <span class="lower-count">12 本</span>
+              </div>
+              <div class="lower-body">
+                <div class="page-head">
+                  <span class="back">‹</span>
+                  <div class="head-main">
+                    <h1>黄果短剧</h1>
+                    <p>订阅源：黄果短剧</p>
+                  </div>
+                  <button class="more-btn" type="button"><span class="dots">···</span><span>更多</span></button>
+                </div>
+                <div class="article-list">
+                  <div class="article-row selected">
+                    <span class="rss-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 6a13 13 0 0 1 13 13M5 11a8 8 0 0 1 8 8"/><circle cx="6" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+                    <div class="article-main"><div class="title">穿书后我成了首富 · 第 12 集</div><div class="meta">今天 21:56 · 黄果短剧</div></div>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="article-row">
+                    <span class="rss-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 6a13 13 0 0 1 13 13M5 11a8 8 0 0 1 8 8"/><circle cx="6" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+                    <div class="article-main"><div class="title">重生之逆袭人生 · 第 8 集</div><div class="meta">今天 18:20 · 黄果短剧</div></div>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="article-row">
+                    <span class="rss-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 6a13 13 0 0 1 13 13M5 11a8 8 0 0 1 8 8"/><circle cx="6" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+                    <div class="article-main"><div class="title">总裁的契约甜妻 · 更新至 30 集</div><div class="meta">昨天 22:10 · 黄果短剧</div></div>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="article-row">
+                    <span class="rss-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 6a13 13 0 0 1 13 13M5 11a8 8 0 0 1 8 8"/><circle cx="6" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+                    <div class="article-main"><div class="title">闪婚后大佬每天都在吃醋</div><div class="meta">昨天 15:40 · 黄果短剧</div></div>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                  <div class="article-row">
+                    <span class="rss-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 6a13 13 0 0 1 13 13M5 11a8 8 0 0 1 8 8"/><circle cx="6" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+                    <div class="article-main"><div class="title">开局签到，我在古代当神医</div><div class="meta">昨天 11:02 · 黄果短剧</div></div>
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div class="lower-hint">A 阅读　↑ 更多　B 返回</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="scene-caption">
+        <span><kbd>源内</kbd> 文章列表右上角出现“更多”</span>
+        <span>上屏只负责源级操作，下屏继续显示当前文章列表</span>
+      </div>
+    </section>
+    <aside class="notes">
+      <h3>交互说明</h3>
+      <div class="note"><span class="tag">入口</span><div class="body">进入某个订阅源的文章列表后，右上角显示 <b>··· 更多</b>；来源列表页的长按/更多菜单仍只保留“管理订阅源”，不在这里混入源级操作。</div></div>
+      <div class="note"><span class="tag">菜单</span><div class="body">上屏弹出源级操作：<b>登录、刷新分类、设置源变量、编辑源、切换布局、阅读记录、清除</b>。与单屏版 `RssSortActivity` 的菜单保持一致。</div></div>
+      <div class="note"><span class="tag">条件</span><div class="body">没有 `loginUrl` 的订阅源隐藏“登录”；“清除”需要二次确认；“切换布局”在列表 / 卡片 / 网格之间循环。</div></div>
+      <div class="note"><span class="tag">手柄</span><div class="body">焦点在文章列表时按方向上键可到页头，聚焦“更多”，A 打开；菜单在上屏，A 执行，B 关闭，执行后回到下屏文章列表并刷新。</div></div>
+      <div class="note"><span class="tag">多分类</span><div class="body">如果订阅源有多个分类，分类列表页也使用同一个“更多”入口；文章列表页保持当前分类上下文。</div></div>
+    </aside>
+  </div>
+</div>
+<script>
+function fit(id, height) {
+  const wrap = document.getElementById(id);
+  const screen = wrap.querySelector('.screen');
+  const scale = Math.min(1, wrap.clientWidth / 960);
+  screen.style.transform = 'scale(' + scale + ')';
+  wrap.style.height = (height * scale) + 'px';
+}
+function fitAll(){
+  fit('upperWrap', 540);
+  fit('lowerWrap', 720);
+}
+fitAll(); window.addEventListener('resize', fitAll);
+</script>
+</body>
+</html>
