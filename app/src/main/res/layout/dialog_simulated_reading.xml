@@ -76,7 +76,7 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <EditText
+        <io.legado.app.lib.theme.view.ThemeEditText
             android:layout_width="match_parent"
             android:layout_height="49dp"
             android:inputType="none"
@@ -120,7 +120,7 @@
 
         </LinearLayout>
 
-        <EditText
+        <io.legado.app.lib.theme.view.ThemeEditText
             android:id="@+id/edit_start"
             android:layout_width="47dp"
             android:layout_height="wrap_content"
@@ -157,7 +157,7 @@
                 android:textColor="@color/primaryText"
                 android:textSize="16sp" />
 
-            <EditText
+            <io.legado.app.lib.theme.view.ThemeEditText
                 android:id="@+id/edit_num"
                 android:layout_width="42dp"
                 android:layout_height="wrap_content"

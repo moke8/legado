@@ -17,7 +17,6 @@ import android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
 import android.view.View.INVISIBLE
 import android.view.View.VISIBLE
 import android.view.ViewGroup
-import android.view.inputmethod.InputMethodManager
 import android.widget.EdgeEffect
 import android.widget.EditText
 import android.widget.RadioGroup
@@ -41,7 +40,6 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.TintHelper
 import io.legado.app.utils.canvasrecorder.CanvasRecorder
 import io.legado.app.utils.canvasrecorder.record
-import splitties.systemservices.inputMethodManager
 import splitties.views.bottomPadding
 import splitties.views.topPadding
 import java.lang.reflect.Field
@@ -60,12 +58,11 @@ val View.activity: AppCompatActivity?
     get() = getCompatActivity(context)
 
 fun View.hideSoftInput() = run {
-    inputMethodManager.hideSoftInputFromWindow(this.windowToken, 0)
+    ImeInputHelper.hideSoftInput(this)
 }
 
 fun EditText.showSoftInput() = run {
-    requestFocus()
-    inputMethodManager.showSoftInput(this, InputMethodManager.RESULT_SHOWN)
+    ImeInputHelper.showSoftInput(this)
 }
 
 fun View.disableAutoFill() = run {
@@ -318,4 +315,3 @@ fun View.setOnApplyWindowInsetsListenerCompat(listener: (View, WindowInsetsCompa
         windowInsets
     }
 }
-

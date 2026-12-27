@@ -125,7 +125,7 @@
             android:src="@drawable/ic_search"
             android:tint="@color/tv_text_summary" />
 
-        <EditText
+        <io.legado.app.lib.theme.view.ThemeEditText
             android:id="@+id/etShelfSearch"
             android:layout_width="0dp"
             android:layout_height="wrap_content"

@@ -35,6 +35,7 @@ interface DualShelfHost : LifecycleOwner {
     fun onShelfRequestRemoveSelected(ids: Set<String>) = Unit
     fun onShelfShowExploreBookPreview(book: SearchBook?) = Unit
     fun onShelfOpenBookInfo(book: Book) = Unit
+    fun onShelfScreenshotRequested() = Unit
     fun onShelfChangeSource(book: Book) = Unit
     fun onShelfOpenRssArticle(source: RssSource, sortName: String, article: RssArticle) = Unit
     fun showUpperChooser(
@@ -45,14 +46,16 @@ interface DualShelfHost : LifecycleOwner {
         onPick: (String) -> Unit
     ) = Unit
     fun onShelfRequestBookMenu(book: Book) = Unit
-    fun onShelfOpenSourceLogin(sourceUrl: String) = Unit
+    fun onShelfOpenSourceLogin(sourceUrl: String, type: String = "bookSource") = Unit
+    fun onShelfShowRssSourceVariable(sourceUrl: String) = Unit
+    fun onShelfShowRssReadRecords() = Unit
     fun onShelfOpenSourceSearch(source: BookSourcePart) = Unit
     fun onShelfOpenExternalUrl(url: String) = Unit
     fun onUpperBookMenuMulti() = Unit
     fun onShelfRequestMultiMenu(ids: Set<String>, allSelected: Boolean) = Unit
     fun onUpperMultiSelectAll() = Unit
     fun onShelfShowBookContext() = Unit
-    fun onShelfShowBookEdit(name: String, author: String) = Unit
+    fun onShelfShowBookEdit(name: String, author: String, coverUrl: String? = null) = Unit
     fun onShelfShowDashboardContext() = Unit
     fun onShelfShowModuleContext(module: String) = Unit
     fun onShelfShowReaderPreviewContext() = Unit

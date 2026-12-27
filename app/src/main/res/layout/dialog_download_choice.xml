@@ -23,7 +23,7 @@
         android:textSize="16sp"
         tools:ignore="RtlHardcoded" />
 
-    <EditText
+    <io.legado.app.lib.theme.view.ThemeEditText
         android:id="@+id/edit_start"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -54,7 +54,7 @@
         android:textColor="@color/primaryText"
         android:textSize="16sp" />
 
-    <EditText
+    <io.legado.app.lib.theme.view.ThemeEditText
         android:id="@+id/edit_end"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

@@ -53,6 +53,8 @@ class HomeShelfHost(private val activity: DualHomeActivity) : DualShelfHost, Lif
 
     override fun onShelfOpenBookInfo(book: Book) = activity.onShelfOpenBookInfo(book)
 
+    override fun onShelfScreenshotRequested() = activity.onShelfScreenshotRequested()
+
     override fun onShelfChangeSource(book: Book) = activity.onShelfChangeSource(book)
 
     override fun onShelfOpenRssArticle(source: RssSource, sortName: String, article: RssArticle) =
@@ -68,8 +70,14 @@ class HomeShelfHost(private val activity: DualHomeActivity) : DualShelfHost, Lif
 
     override fun onShelfRequestBookMenu(book: Book) = activity.onShelfRequestBookMenu(book)
 
-    override fun onShelfOpenSourceLogin(sourceUrl: String) =
-        activity.onShelfOpenSourceLogin(sourceUrl)
+    override fun onShelfOpenSourceLogin(sourceUrl: String, type: String) =
+        activity.onShelfOpenSourceLogin(sourceUrl, type)
+
+    override fun onShelfShowRssSourceVariable(sourceUrl: String) =
+        activity.onShelfShowRssSourceVariable(sourceUrl)
+
+    override fun onShelfShowRssReadRecords() =
+        activity.onShelfShowRssReadRecords()
 
     override fun onShelfOpenSourceSearch(source: BookSourcePart) =
         activity.onShelfOpenSourceSearch(source)
@@ -86,8 +94,8 @@ class HomeShelfHost(private val activity: DualHomeActivity) : DualShelfHost, Lif
 
     override fun onShelfShowBookContext() = activity.onShelfShowBookContext()
 
-    override fun onShelfShowBookEdit(name: String, author: String) =
-        activity.onShelfShowBookEdit(name, author)
+    override fun onShelfShowBookEdit(name: String, author: String, coverUrl: String?) =
+        activity.onShelfShowBookEdit(name, author, coverUrl)
 
     override fun onShelfShowDashboardContext() = activity.onShelfShowDashboardContext()
 

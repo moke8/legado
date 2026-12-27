@@ -7,10 +7,12 @@ import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.AttributeSet
+import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.addCallback
 import androidx.annotation.RequiresApi
@@ -25,8 +27,11 @@ import io.legado.app.help.config.ThemeConfig
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.primaryColor
+import io.legado.app.ui.dual.DualScreenshotController
+import io.legado.app.ui.dual.DualScreenshotResultOverlay
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.ColorUtils
+import io.legado.app.utils.ImeInputHelper
 import io.legado.app.utils.applyBackgroundTint
 import io.legado.app.utils.applyOpenTint
 import io.legado.app.utils.applyTint
@@ -49,6 +54,8 @@ abstract class BaseActivity<VB : ViewBinding>(
 ) : AppCompatActivity() {
 
     protected abstract val binding: VB
+    private var localScreenshotOverlay: DualScreenshotResultOverlay? = null
+    private var localScreenshotCapturing = false
 
     val isInMultiWindow: Boolean
         @SuppressLint("ObsoleteSdkInt")
@@ -101,6 +108,77 @@ abstract class BaseActivity<VB : ViewBinding>(
         findViewById<TitleBar>(R.id.title_bar)
             ?.onMultiWindowModeChanged(isInMultiWindowMode, fullScreen)
         setupSystemBar()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 &&
+            ImeInputHelper.isBackKey(this, event.keyCode) &&
+            ImeInputHelper.isImeVisible(window.decorView)
+        ) {
+            ImeInputHelper.hideSoftInput(currentFocus ?: window.decorView)
+            return true
+        }
+        if (isLocalScreenshotShowing()) {
+            return handleLocalScreenshotKey(event)
+        }
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 &&
+            event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT
+        ) {
+            startLocalScreenshot()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    protected fun isLocalScreenshotShowing(): Boolean =
+        localScreenshotOverlay?.isShowing == true
+
+    protected fun handleLocalScreenshotKey(event: KeyEvent): Boolean {
+        return localScreenshotOverlay?.takeIf { it.isShowing }?.handleKey(event) ?: false
+    }
+
+    /**
+     * 没有下屏时，在当前屏幕上截取并展示结果。
+     */
+    protected fun startLocalScreenshot() {
+        if (localScreenshotCapturing || isLocalScreenshotShowing()) return
+        localScreenshotCapturing = true
+        DualScreenshotController.capture(
+            activity = this,
+            upperWindow = window,
+            lowerWindow = null,
+            onCaptured = { bitmap ->
+                DualScreenshotController.saveToGallery(this, bitmap) { uri, savedToGallery ->
+                    localScreenshotCapturing = false
+                    if (isFinishing || isDestroyed) return@saveToGallery
+                    val overlay = localScreenshotOverlay ?: run {
+                        val root = findViewById<ViewGroup>(android.R.id.content)
+                            ?: return@saveToGallery
+                        DualScreenshotResultOverlay(this, root).also {
+                            localScreenshotOverlay = it
+                        }
+                    }
+                    overlay.show(
+                        bitmap,
+                        uri,
+                        savedToGallery,
+                        onShare = { DualScreenshotController.share(this, uri) },
+                        onRetake = {
+                            overlay.dismiss()
+                            window.decorView.postDelayed({
+                                if (!isFinishing && !isDestroyed) startLocalScreenshot()
+                            }, 180)
+                        }
+                    )
+                }
+            },
+            onError = {
+                localScreenshotCapturing = false
+                toastOnUi("截屏失败，请重试")
+            }
+        )
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -201,6 +279,9 @@ abstract class BaseActivity<VB : ViewBinding>(
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            ImeInputHelper.clearFocusIfTouchOutside(currentFocus, ev)
+        }
         return try {
             super.dispatchTouchEvent(ev)
         } catch (e: IllegalArgumentException) {

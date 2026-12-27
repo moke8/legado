@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.net.Uri
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -158,6 +159,7 @@ class DualReaderPresentation(
 
     private val presentationDisplay: Display = display
     private val binding = ViewDualReaderBinding.inflate(LayoutInflater.from(context))
+    private var screenshotResultOverlay: DualScreenshotResultOverlay? = null
     private val binaryPrompt by lazy { DualBinaryPrompt(context, binding.root) }
     private val homeBinding = ViewDualReaderHomeBinding.inflate(
         LayoutInflater.from(context), binding.pageContainer, false
@@ -2012,7 +2014,39 @@ class DualReaderPresentation(
     val isReadingExitPromptShowing: Boolean
         get() = binaryPrompt.isShowing
 
+    private fun screenshotOverlay(): DualScreenshotResultOverlay {
+        return screenshotResultOverlay ?: DualScreenshotResultOverlay(context, binding.root).also {
+            screenshotResultOverlay = it
+        }
+    }
+
+    fun isScreenshotResultShowing(): Boolean = screenshotResultOverlay?.isShowing == true
+
+    fun showScreenshotResult(
+        bitmap: Bitmap,
+        uri: Uri?,
+        savedToGallery: Boolean,
+        onShare: () -> Unit,
+        onRetake: () -> Unit
+    ) {
+        screenshotOverlay().show(bitmap, uri, savedToGallery, onShare, onRetake)
+    }
+
+    fun hideScreenshotResult() {
+        screenshotResultOverlay?.dismiss()
+    }
+
     fun handleKey(event: KeyEvent): Boolean {
+        screenshotResultOverlay?.takeIf { it.isShowing }?.let {
+            return it.handleKey(event)
+        }
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 &&
+            event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT
+        ) {
+            host.startDualScreenshot()
+            return true
+        }
         if (binaryPrompt.isShowing) {
             return binaryPrompt.handleKey(event)
         }

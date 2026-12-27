@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.widget.TextView
 import androidx.appcompat.widget.SearchView
 import io.legado.app.R
+import io.legado.app.utils.ImeInputHelper
 import io.legado.app.utils.printOnDebug
 
 
@@ -42,6 +43,8 @@ class SearchView @JvmOverloads constructor(
             }
             // 改变字体
             textView!!.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            textView!!.imeOptions =
+                ImeInputHelper.withNoExtractUi(textView!!.imeOptions)
             textView!!.gravity = Gravity.CENTER_VERTICAL
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 textView!!.isLocalePreferredLineHeightForMinimumUsed = false

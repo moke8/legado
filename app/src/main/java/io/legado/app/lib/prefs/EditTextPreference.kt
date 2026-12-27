@@ -8,6 +8,7 @@ import androidx.preference.PreferenceViewHolder
 import io.legado.app.R
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.utils.applyTint
+import io.legado.app.utils.ImeInputHelper
 
 class EditTextPreference(context: Context, attrs: AttributeSet) :
     androidx.preference.EditTextPreference(context, attrs) {
@@ -15,6 +16,7 @@ class EditTextPreference(context: Context, attrs: AttributeSet) :
     private var mOnBindEditTextListener: OnBindEditTextListener? = null
     private val onBindEditTextListener = OnBindEditTextListener { editText ->
         editText.applyTint(context.accentColor)
+        editText.imeOptions = ImeInputHelper.withNoExtractUi(editText.imeOptions)
         mOnBindEditTextListener?.onBindEditText(editText)
     }
 

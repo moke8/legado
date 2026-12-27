@@ -93,7 +93,7 @@
                     android:textStyle="bold"
                     tools:text="书源内容" />
 
-                <EditText
+                <io.legado.app.lib.theme.view.ThemeEditText
                     android:id="@+id/etInputDialog"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

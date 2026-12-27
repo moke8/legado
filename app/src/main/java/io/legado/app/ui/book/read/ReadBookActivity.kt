@@ -122,6 +122,7 @@ import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.dict.DictDialog
 import io.legado.app.ui.dual.DualMangaController
 import io.legado.app.ui.dual.DualReaderPresentation
+import io.legado.app.ui.dual.DualScreenshotController
 import io.legado.app.ui.dual.DualShelfPresentation
 import io.legado.app.ui.dual.DualScreenHelper
 import io.legado.app.ui.file.HandleFileContract
@@ -328,6 +329,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     // 双屏：阅读时下屏的章节/控制面板
     private var dualReaderPresentation: DualReaderPresentation? = null
+    private var screenshotCapturing = false
     private var dualConfigShelf: DualShelfPresentation? = null
     private var dualConfigActive = false
     private val dualConfigHost by lazy { ReaderShelfHost(this) }
@@ -1813,6 +1815,44 @@ class ReadBookActivity : BaseReadBookActivity(),
         return false
     }
 
+    fun startDualScreenshot() {
+        if (screenshotCapturing) return
+        val lower = dualReaderPresentation
+        if (lower == null || !lower.isShowing) {
+            startLocalScreenshot()
+            return
+        }
+        if (lower.isScreenshotResultShowing()) return
+        screenshotCapturing = true
+        DualScreenshotController.capture(
+            activity = this,
+            upperWindow = window,
+            lowerWindow = lower.window,
+            onCaptured = { bitmap ->
+                DualScreenshotController.saveToGallery(this, bitmap) { uri, savedToGallery ->
+                    screenshotCapturing = false
+                    if (isFinishing || isDestroyed || !lower.isShowing) return@saveToGallery
+                    lower.showScreenshotResult(
+                        bitmap,
+                        uri,
+                        savedToGallery,
+                        onShare = { DualScreenshotController.share(this@ReadBookActivity, uri) },
+                        onRetake = {
+                            lower.hideScreenshotResult()
+                            window.decorView.postDelayed({
+                                if (!isFinishing && !isDestroyed) startDualScreenshot()
+                            }, 180)
+                        }
+                    )
+                }
+            },
+            onError = {
+                screenshotCapturing = false
+                toastOnUi("截屏失败，请重试")
+            }
+        )
+    }
+
     fun isDualAutoPage(): Boolean = binding.readView.isAutoPage
 
     private fun openDualNotificationAccess() {
@@ -1852,6 +1892,19 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 按键拦截,显示菜单
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (dualReaderPresentation?.isScreenshotResultShowing() == true) {
+            return dualReaderPresentation?.handleKey(event) ?: true
+        }
+        if (isLocalScreenshotShowing()) {
+            return handleLocalScreenshotKey(event)
+        }
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 &&
+            event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT
+        ) {
+            startDualScreenshot()
+            return true
+        }
         if (dualConfigActive) return handleDualConfigKey(event)
         if (videoPlayer != null && event.action == KeyEvent.ACTION_DOWN &&
             !menuLayoutIsVisible

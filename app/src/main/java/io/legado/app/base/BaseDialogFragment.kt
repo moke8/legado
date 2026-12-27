@@ -5,7 +5,10 @@ import android.content.DialogInterface.OnDismissListener
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.Window
 import android.view.WindowManager
 import androidx.annotation.LayoutRes
 import androidx.fragment.app.DialogFragment
@@ -19,6 +22,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.utils.dpToPx
+import io.legado.app.utils.ImeInputHelper
 import io.legado.app.utils.setBackgroundKeepPadding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +42,7 @@ abstract class BaseDialogFragment(
 
     override fun onStart() {
         super.onStart()
+        installImeWindowCallback()
         dialog?.window?.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         if (adaptationSoftKeyboard) {
             dialog?.window?.setBackgroundDrawableResource(R.color.transparent)
@@ -83,11 +88,54 @@ abstract class BaseDialogFragment(
         } else if (!AppConfig.isEInkMode) {
             view.setBackgroundColor(ThemeStore.backgroundColor())
         }
+        view.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                val focus = dialog?.currentFocus ?: view.findFocus()
+                ImeInputHelper.clearFocusIfTouchOutside(focus, event)
+            }
+            false
+        }
         onFragmentCreated(view, savedInstanceState)
         observeLiveBus()
     }
 
     abstract fun onFragmentCreated(view: View, savedInstanceState: Bundle?)
+
+    private fun installImeWindowCallback() {
+        val window = dialog?.window ?: return
+        val original = window.callback ?: return
+        if (original is ImeWindowCallback) return
+        window.callback = ImeWindowCallback(original, this)
+    }
+
+    private class ImeWindowCallback(
+        private val delegate: Window.Callback,
+        private val owner: BaseDialogFragment
+    ) : Window.Callback by delegate {
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                val focus = owner.dialog?.currentFocus ?: owner.view?.findFocus()
+                ImeInputHelper.clearFocusIfTouchOutside(focus, event)
+            }
+            return delegate.dispatchTouchEvent(event)
+        }
+
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                event.repeatCount == 0 &&
+                owner.isAdded &&
+                ImeInputHelper.isBackKey(owner.requireContext(), event.keyCode) &&
+                ImeInputHelper.isImeVisible(owner.view ?: owner.dialog?.window?.decorView)
+            ) {
+                ImeInputHelper.hideSoftInput(
+                    owner.dialog?.currentFocus ?: owner.view ?: owner.dialog?.window?.decorView
+                )
+                return true
+            }
+            return delegate.dispatchKeyEvent(event)
+        }
+    }
 
     override fun show(manager: FragmentManager, tag: String?) {
         kotlin.runCatching {

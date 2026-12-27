@@ -8,6 +8,8 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.TextView
@@ -15,6 +17,7 @@ import androidx.appcompat.widget.AppCompatAutoCompleteTextView
 import io.legado.app.R
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.utils.applyTint
+import io.legado.app.utils.ImeInputHelper
 import io.legado.app.utils.gone
 import io.legado.app.utils.visible
 
@@ -29,9 +32,16 @@ class AutoCompleteTextView @JvmOverloads constructor(
 
     init {
         applyTint(context.accentColor)
+        imeOptions = ImeInputHelper.withNoExtractUi(imeOptions)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             isLocalePreferredLineHeightForMinimumUsed = false
         }
+    }
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        val connection = super.onCreateInputConnection(outAttrs)
+        ImeInputHelper.applyNoExtractUi(outAttrs)
+        return connection
     }
 
     override fun enoughToFilter(): Boolean {
@@ -40,10 +50,14 @@ class AutoCompleteTextView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent?): Boolean {
-        if (event?.action == MotionEvent.ACTION_DOWN) {
+        if (event?.actionMasked == MotionEvent.ACTION_DOWN) {
             showDropDown()
         }
-        return super.onTouchEvent(event)
+        val handled = super.onTouchEvent(event)
+        if (event?.actionMasked == MotionEvent.ACTION_UP) {
+            ImeInputHelper.showSoftInput(this)
+        }
+        return handled
     }
 
     fun setFilterValues(values: List<String>?) {

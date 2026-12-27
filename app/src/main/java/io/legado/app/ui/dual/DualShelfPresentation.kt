@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,14 +23,12 @@ import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -61,6 +60,7 @@ import io.legado.app.data.entities.DictRule
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.entities.RssArticle
+import io.legado.app.data.entities.RssReadRecord
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.RuleSub
 import io.legado.app.data.entities.SearchBook
@@ -99,9 +99,12 @@ import io.legado.app.help.config.ReadTipConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.help.source.SourceSearchTypes
+import io.legado.app.help.update.AppUpdate
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
+import io.legado.app.help.source.removeSortCache
 import io.legado.app.help.source.sortUrls
+import io.legado.app.utils.ImeInputHelper
 import io.legado.app.help.storage.Backup
 import io.legado.app.model.ReadBook
 import io.legado.app.model.localBook.LocalBook
@@ -112,8 +115,10 @@ import io.legado.app.model.webBook.WebBook
 import io.legado.app.model.CacheBook
 import io.legado.app.model.CheckSource
 import io.legado.app.model.Debug
+import io.legado.app.model.Download
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.ui.association.OnLineImportActivity
+import io.legado.app.ui.browser.BrowserWebView
 import io.legado.app.ui.dual.DualRowAdapter.DualRowItem
 import com.script.rhino.runScriptWithContext
 import io.legado.app.ui.dual.DualRowAdapter.Trail
@@ -422,6 +427,7 @@ class DualShelfPresentation(
     private var listAction: (() -> Unit)? = null
     private var listPrimaryAction: (() -> Unit)? = null
     private var listActionTitle: String? = null
+    private var listActionIconOnly = false
     private var listPrimaryTitle: String? = null
     private var headerFocus = -1
     private var ttsTestAction: (() -> Unit)? = null
@@ -431,6 +437,7 @@ class DualShelfPresentation(
     private var editName = ""
     private var editAuthor = ""
     private var editIntro = ""
+    private var editCoverUrl: String? = null
     private var editGroup = 0L
     private var updatingBookEdit = false
 
@@ -478,12 +485,15 @@ class DualShelfPresentation(
     private var rssSortList: List<Pair<String, String>> = emptyList()
     private var currentRssSortName: String = ""
     private var currentRssSortUrl: String = ""
+    private var rssSortsLoading = false
+    private var rssSortResolveToken = 0
     private var currentRssArticle: RssArticle? = null
     private var rssArticles: List<RssArticle> = emptyList()
     private var rssArticlesKey: String? = null
     private var rssSourcesCache: List<RssSource> = emptyList()
     private var rssSourcesCacheLoaded = false
     private var rssSourcesDirty = false
+    private var pendingRssSourceAfterEdit: RssSource? = null
     private var rssManageCache: List<RssSource> = emptyList()
     private var rssManageCacheLoaded = false
     private var rssManageDirty = false
@@ -537,6 +547,10 @@ class DualShelfPresentation(
     private var discoverUseCachedData = false
     private var discoverCachedFirstVisible = 0
     private var discoverCachedFirstVisibleOffset = 0
+    private var screenshotResultOverlay: DualScreenshotResultOverlay? = null
+    private var updateDialogOverlay: DualUpdateOverlay? = null
+    private var coverPickerDialog: DualCoverPickerOverlay? = null
+    private var updateCheckRunning = false
     private var allSourceCheckPreparing = false
     private var allSourceCheckInProgress = false
     private var allSourceCheckEstimateMinutes = 1
@@ -693,6 +707,7 @@ class DualShelfPresentation(
         editName = book.name
         editAuthor = book.author
         editIntro = book.intro.orEmpty()
+        editCoverUrl = book.customCoverUrl ?: book.coverUrl
         editGroup = book.group
         stack.clear()
         stack.addLast(Page.BOOK_EDIT)
@@ -709,27 +724,48 @@ class DualShelfPresentation(
 
     fun openEmbeddedBookMenu(book: Book) {
         if (!embeddedUpper) return
+        val rows = mutableListOf(
+            DualRowItem(
+                id = "edit",
+                title = context.getString(R.string.dual_book_detail),
+                iconRes = R.drawable.ic_edit,
+                color = 0xFF5B5BFF.toInt()
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "change_cover",
+                title = context.getString(R.string.dual_cover_picker_title),
+                iconRes = R.drawable.ic_image,
+                color = 0xFFC04F87.toInt()
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "multi",
+                title = context.getString(R.string.multi_select),
+                iconRes = R.drawable.ic_check,
+                color = 0xFFC77A1A.toInt()
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "remove",
+                title = context.getString(R.string.remove_from_bookshelf),
+                iconRes = R.drawable.ic_baseline_close,
+                color = 0xFFE07B39.toInt()
+            )
+        )
         requestChooser(
             title = book.name,
             asRoot = true,
-            rows = listOf(
-                DualRowItem(
-                    id = "edit",
-                    title = context.getString(R.string.dual_book_detail),
-                    iconRes = R.drawable.ic_edit,
-                    color = 0xFF5B5BFF.toInt()
-                ),
-                DualRowItem(
-                    id = "multi",
-                    title = context.getString(R.string.multi_select),
-                    iconRes = R.drawable.ic_check,
-                    color = 0xFFC77A1A.toInt()
-                )
-            ),
+            rows = rows,
             onPick = { id ->
                 when (id) {
                     "edit" -> openEmbeddedBookEdit(book)
+                    "change_cover" -> chooseCoverForBook(book)
                     "multi" -> host.onUpperBookMenuMulti()
+                    "remove" -> openEmbeddedRemoveConfirm(setOf(book.bookUrl))
                 }
             }
         )
@@ -910,11 +946,19 @@ class DualShelfPresentation(
         }
     }
 
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            ImeInputHelper.clearFocusIfTouchOutside(currentInputView(), ev)
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window?.apply {
             addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             setBackgroundDrawableResource(R.color.background)
             setLayout(
@@ -938,6 +982,48 @@ class DualShelfPresentation(
         if (cacheDialogShowing) hideCacheDialog()
         super.onStop()
     }
+
+    private fun screenshotOverlay(): DualScreenshotResultOverlay {
+        return screenshotResultOverlay ?: DualScreenshotResultOverlay(context, binding.root).also {
+            screenshotResultOverlay = it
+        }
+    }
+
+    fun isScreenshotResultShowing(): Boolean = screenshotResultOverlay?.isShowing == true
+
+    fun showScreenshotResult(
+        bitmap: Bitmap,
+        uri: Uri?,
+        savedToGallery: Boolean,
+        onShare: () -> Unit,
+        onRetake: () -> Unit
+    ) {
+        screenshotOverlay().show(bitmap, uri, savedToGallery, onShare, onRetake)
+    }
+
+    fun hideScreenshotResult() {
+        screenshotResultOverlay?.dismiss()
+    }
+
+    private fun updateOverlay(): DualUpdateOverlay {
+        return updateDialogOverlay ?: DualUpdateOverlay(context, binding.root).also {
+            updateDialogOverlay = it
+        }
+    }
+
+    fun isUpdateDialogShowing(): Boolean = updateDialogOverlay?.isShowing == true
+
+    private fun coverPickerOverlay(): DualCoverPickerOverlay {
+        return coverPickerDialog ?: DualCoverPickerOverlay(
+            context,
+            binding.root,
+            host
+        ).also {
+            coverPickerDialog = it
+        }
+    }
+
+    fun isCoverPickerShowing(): Boolean = coverPickerDialog?.isShowing == true
 
     private fun hideSystemBars() {
         val window = window ?: return
@@ -1125,15 +1211,16 @@ class DualShelfPresentation(
     private fun setupBookEditPage() = bookEditBinding.run {
         btnEditBack.setOnClickListener { goBack() }
         btnEditSave.setOnClickListener { saveBookEdit() }
+        ivEditCover.setOnClickListener { openCoverPicker() }
         etEditName.addTextChangedListener(simpleWatcher {
             if (updatingBookEdit) return@simpleWatcher
             editName = etEditName.text?.toString().orEmpty()
-            host.onShelfShowBookEdit(editName, editAuthor)
+            host.onShelfShowBookEdit(editName, editAuthor, editCoverUrl)
         })
         etEditAuthor.addTextChangedListener(simpleWatcher {
             if (updatingBookEdit) return@simpleWatcher
             editAuthor = etEditAuthor.text?.toString().orEmpty()
-            host.onShelfShowBookEdit(editName, editAuthor)
+            host.onShelfShowBookEdit(editName, editAuthor, editCoverUrl)
         })
         etEditIntro.addTextChangedListener(simpleWatcher {
             if (updatingBookEdit) return@simpleWatcher
@@ -1177,21 +1264,30 @@ class DualShelfPresentation(
         btnWebBack.setOnClickListener { goBack() }
         btnWebRefresh.setOnClickListener { refreshDualWebPage() }
         btnWebMore.setOnClickListener { showDualWebMoreMenu(it) }
-        wvDualWeb.settings.javaScriptEnabled = true
-        wvDualWeb.settings.domStorageEnabled = true
-        wvDualWeb.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest?
-            ): Boolean {
-                val url = request?.url ?: return true
-                return handleDualWebUrl(url)
+        wvDualWeb.browserListener = object : BrowserWebView.BrowserListener {
+            override fun onBrowserPageFinished(url: String?, webView: WebView) {
             }
 
-            @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION", "KotlinRedundantDiagnosticSuppress")
-            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                val uri = url?.let { Uri.parse(it) } ?: return true
-                return handleDualWebUrl(uri)
+            override fun onBrowserTitleChanged(title: String?) {
+                if (!title.isNullOrBlank()) {
+                    webBinding.tvWebTitle.text = title
+                }
+            }
+
+            override fun onBrowserProgressChanged(progress: Int) {
+                webBinding.pbDualWebProgress.setDurProgress(progress)
+                webBinding.pbDualWebProgress.visibility =
+                    if (progress == 100) View.GONE else View.VISIBLE
+            }
+
+            override fun onBrowserDownload(url: String, fileName: String) {
+                webBinding.root.longSnackbar(fileName, context.getString(R.string.action_download)) {
+                    Download.start(host.hostContext, url, fileName)
+                }
+            }
+
+            override fun onBrowserOtherScheme(url: Uri): Boolean {
+                return handleDualWebUrl(url)
             }
         }
     }
@@ -1441,6 +1537,10 @@ class DualShelfPresentation(
     }
 
     private fun renderPage(target: Page) {
+        if (target != Page.RSS_ARTICLES && rssSortsLoading) {
+            rssSortsLoading = false
+            rssSortResolveToken++
+        }
         page = target
         if (target != Page.CHOOSER) {
             hideModalChooser()
@@ -1686,7 +1786,7 @@ class DualShelfPresentation(
             Page.BOOK_EDIT -> {
                 showOnlyPage(bookEditBinding.root)
                 renderBookEdit()
-                host.onShelfShowBookEdit(editName, editAuthor)
+                host.onShelfShowBookEdit(editName, editAuthor, editCoverUrl)
                 resetBookEditCursor()
             }
 
@@ -2084,10 +2184,28 @@ class DualShelfPresentation(
         )
         rows.add(
             DualRowItem(
+                id = "change_cover",
+                title = context.getString(R.string.dual_cover_picker_title),
+                iconRes = R.drawable.ic_image,
+                color = 0xFFC04F87.toInt(),
+                payload = book
+            )
+        )
+        rows.add(
+            DualRowItem(
                 id = "multi",
                 title = context.getString(R.string.multi_select),
                 iconRes = R.drawable.ic_check,
                 color = 0xFF0E8F9E.toInt(),
+                payload = book
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "remove",
+                title = context.getString(R.string.remove_from_bookshelf),
+                iconRes = R.drawable.ic_baseline_close,
+                color = 0xFFE07B39.toInt(),
                 payload = book
             )
         )
@@ -2097,9 +2215,36 @@ class DualShelfPresentation(
                 "change_source" -> host.onShelfChangeSource(book)
                 "cache" -> showCacheDialog(book)
                 "edit" -> openBookEdit(book)
+                "change_cover" -> chooseCoverForBook(book)
                 "multi" -> toggleMulti(true)
+                "remove" -> host.onShelfRequestRemoveSelected(setOf(book.bookUrl))
             }
         }
+    }
+
+    private fun chooseCoverForBook(book: Book) {
+        showCoverPicker(book) { coverUrl ->
+            applyBookCover(book, coverUrl)
+        }
+    }
+
+    private fun applyBookCover(book: Book, coverUrl: String) {
+        val updated = book.copy(
+            customCoverUrl = coverUrl.takeIf {
+                it.isNotBlank() && it != book.coverUrl
+            }
+        )
+        runIo({
+            appDb.bookDao.update(updated)
+        }, {
+            books = books.map { if (it.bookUrl == updated.bookUrl) updated else it }
+            editingBook = editingBook?.let {
+                if (it.bookUrl == updated.bookUrl) updated else it
+            }
+            context.toastOnUi(R.string.dual_cover_changed)
+            host.onShelfBookUpdated(updated)
+            if (embeddedUpper) host.onUpperSecondaryClosed()
+        })
     }
 
     private fun openShelfMultiMenu(allSelected: Boolean) {
@@ -2134,8 +2279,28 @@ class DualShelfPresentation(
         editName = book.name
         editAuthor = book.author
         editIntro = book.intro.orEmpty()
+        editCoverUrl = book.customCoverUrl ?: book.coverUrl
         editGroup = book.group
         navigate(Page.BOOK_EDIT)
+    }
+
+    private fun openCoverPicker() {
+        val book = editingBook ?: return
+        showCoverPicker(book, editCoverUrl) { coverUrl ->
+            editCoverUrl = coverUrl
+            renderBookEdit()
+            host.onShelfShowBookEdit(editName, editAuthor, editCoverUrl)
+        }
+    }
+
+    private fun showCoverPicker(
+        book: Book,
+        currentCoverUrl: String? = book.getDisplayCover(),
+        onApply: (String) -> Unit
+    ) {
+        if (isCoverPickerShowing()) return
+        hideSoftInput()
+        coverPickerOverlay().show(book, currentCoverUrl, onApply)
     }
 
     private fun renderBookInfo() = bookInfoBinding.run {
@@ -2168,7 +2333,13 @@ class DualShelfPresentation(
         etEditName.setText(editName)
         etEditAuthor.setText(editAuthor)
         etEditIntro.setText(editIntro)
-        ivEditCover.load(book.getDisplayCover(), book.name, book.author, false, book.origin)
+        ivEditCover.load(
+            editCoverUrl ?: book.getDisplayCover(),
+            editName.ifBlank { book.name },
+            editAuthor.ifBlank { book.author },
+            false,
+            book.origin
+        )
         updatingBookEdit = false
         renderEditGroupChips()
     }
@@ -2216,7 +2387,10 @@ class DualShelfPresentation(
             name = editName.trim().ifBlank { book.name },
             author = editAuthor.trim(),
             intro = editIntro.trim(),
-            group = editGroup
+            group = editGroup,
+            customCoverUrl = editCoverUrl?.takeIf {
+                it.isNotBlank() && it != book.coverUrl
+            }
         )
         runIo({
             appDb.bookDao.update(updated)
@@ -2280,6 +2454,8 @@ class DualShelfPresentation(
         showBack: Boolean = true,
         actionText: String? = null,
         action: (() -> Unit)? = null,
+        actionIconOnly: Boolean = false,
+        actionContentDescription: String? = null,
         summary: String? = null,
         primaryText: String? = null,
         primaryAction: (() -> Unit)? = null,
@@ -2330,13 +2506,43 @@ class DualShelfPresentation(
         }
         if (actionText != null) {
             btnPageAction.visibility = View.VISIBLE
-            btnPageAction.text = actionText
+            btnPageAction.gravity = Gravity.CENTER
+            if (actionIconOnly) {
+                btnPageAction.text = ""
+                btnPageAction.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    R.drawable.ic_more_vert, 0, 0, 0
+                )
+                btnPageAction.compoundDrawableTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(context, R.color.primaryText)
+                )
+                btnPageAction.setPadding(dp(8), dp(8), dp(8), dp(8))
+                btnPageAction.setBackgroundResource(R.drawable.bg_dual_more_button)
+                val lp = btnPageAction.layoutParams
+                lp.width = dp(36)
+                lp.height = dp(36)
+                btnPageAction.layoutParams = lp
+                btnPageAction.contentDescription =
+                    actionContentDescription ?: context.getString(R.string.dual_action_more)
+            } else {
+                btnPageAction.text = actionText
+                btnPageAction.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+                btnPageAction.compoundDrawableTintList = null
+                btnPageAction.setPadding(dp(12), dp(6), dp(12), dp(6))
+                btnPageAction.setBackgroundResource(R.drawable.bg_dual_action_chip)
+                val lp = btnPageAction.layoutParams
+                lp.width = ViewGroup.LayoutParams.WRAP_CONTENT
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                btnPageAction.layoutParams = lp
+                btnPageAction.contentDescription = actionText
+            }
             listAction = action
             listActionTitle = actionText
+            listActionIconOnly = actionIconOnly
         } else {
             btnPageAction.visibility = View.GONE
             listAction = null
             listActionTitle = null
+            listActionIconOnly = false
         }
         if (summary.isNullOrBlank()) {
             tvPageSummary.visibility = View.GONE
@@ -4113,6 +4319,12 @@ class DualShelfPresentation(
         updateSearchTypeHint()
         btnSearchResultsBack.setOnClickListener { hideSearchDialog() }
         btnSearchResultsGo.setOnClickListener { submitResultsSearch() }
+        etSearchResults.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                searchDialogFocus = 0
+                updateSearchDialogFocus()
+            }
+        }
         btnSearchClear.setOnClickListener {
             etSearchResults.setText("")
             etSearchResults.requestFocus()
@@ -4958,7 +5170,7 @@ class DualShelfPresentation(
         val b = searchPageBinding
         when (searchDialogFocus) {
             0 -> {
-                setPadCursor(b.etSearchResults)
+                clearPadCursor()
                 styleDialogActionButton(b.btnSearchResultsGo, false, true)
             }
 
@@ -5278,8 +5490,21 @@ class DualShelfPresentation(
     private fun openRssSource(source: RssSource) {
         currentRssSource = source
         if (source.singleUrl) {
+            rssSortsLoading = false
             openRssSingleUrl(source)
             return
+        }
+        val token = ++rssSortResolveToken
+        rssSortsLoading = true
+        rssSortList = emptyList()
+        currentRssSortName = ""
+        currentRssSortUrl = source.sourceUrl
+        rssArticles = emptyList()
+        rssArticlesKey = null
+        if (page == Page.RSS_ARTICLES || page == Page.RSS_SORTS) {
+            replaceCurrentPage(Page.RSS_ARTICLES)
+        } else {
+            navigate(Page.RSS_ARTICLES)
         }
         host.lifecycleScope.launch {
             val sorts = try {
@@ -5287,17 +5512,30 @@ class DualShelfPresentation(
             } catch (e: Exception) {
                 emptyList()
             }
-            if (!active) return@launch
+            if (!active ||
+                token != rssSortResolveToken ||
+                page != Page.RSS_ARTICLES ||
+                currentRssSource?.sourceUrl != source.sourceUrl
+            ) return@launch
+            rssSortsLoading = false
             val list = sorts.ifEmpty { listOf("" to source.sourceUrl) }
             if (list.size <= 1) {
                 currentRssSortName = list.first().first
                 currentRssSortUrl = list.first().second
-                navigate(Page.RSS_ARTICLES)
+                rssArticlesKey = null
+                renderRssArticles()
             } else {
                 rssSortList = list
-                navigate(Page.RSS_SORTS)
+                replaceCurrentPage(Page.RSS_SORTS)
             }
         }
+    }
+
+    private fun replaceCurrentPage(target: Page) {
+        if (isRssListPage(target)) rssListSnapshots.remove(target)
+        if (stack.isNotEmpty()) stack.removeLast()
+        stack.addLast(target)
+        renderPage(target)
     }
 
     private fun openRssSingleUrl(source: RssSource) {
@@ -5328,6 +5566,7 @@ class DualShelfPresentation(
                     title = source.sourceName,
                     link = url
                 )
+                markRssArticleRead(article)
                 host.onShelfOpenRssArticle(source, "", article)
             } else {
                 host.onShelfOpenExternalUrl(url)
@@ -5340,7 +5579,10 @@ class DualShelfPresentation(
     private fun renderRssSorts() {
         val source = currentRssSource
         configureListPage(
-            title = source?.sourceName ?: context.getString(R.string.dual_hub_rss_title)
+            title = source?.sourceName ?: context.getString(R.string.dual_hub_rss_title),
+            actionText = source?.let { context.getString(R.string.dual_action_more) },
+            actionIconOnly = source != null,
+            action = { source?.let(::openRssSourceMenu) }
         )
         val rows = rssSortList.map { (name, url) ->
             DualRowItem(
@@ -5365,8 +5607,15 @@ class DualShelfPresentation(
         }
         configureListPage(
             title = source.sourceName,
-            summary = context.getString(R.string.dual_rss_articles_desc, source.sourceName)
+            summary = context.getString(R.string.dual_rss_articles_desc, source.sourceName),
+            actionText = context.getString(R.string.dual_action_more),
+            actionIconOnly = true,
+            action = { openRssSourceMenu(source) }
         )
+        if (rssSortsLoading) {
+            setListRows(emptyList(), context.getString(R.string.dual_loading_articles))
+            return
+        }
         val key = "${source.sourceUrl}|$currentRssSortName|$currentRssSortUrl"
         if (rssArticlesKey == key && rssArticles.isNotEmpty()) {
             setArticleRows(rssArticles)
@@ -5387,6 +5636,175 @@ class DualShelfPresentation(
             setListRows(
                 emptyList(),
                 context.getString(R.string.dual_fetch_failed, it.localizedMessage ?: "")
+            )
+        })
+    }
+
+    private fun openRssSourceMenu(source: RssSource) {
+        val rows = mutableListOf<DualRowItem>()
+        if (!source.loginUrl.isNullOrBlank()) {
+            rows.add(
+                DualRowItem(
+                    id = "login",
+                    title = context.getString(R.string.login),
+                    iconRes = R.drawable.ic_lock_closed,
+                    color = 0xFF5C6274.toInt()
+                )
+            )
+        }
+        rows.add(
+            DualRowItem(
+                id = "refresh_sort",
+                title = context.getString(R.string.refresh_sort),
+                iconRes = R.drawable.ic_refresh_black_24dp,
+                color = 0xFF5C6274.toInt()
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "set_variable",
+                title = context.getString(R.string.set_source_variable),
+                iconRes = R.drawable.ic_cfg_other,
+                color = 0xFF5C6274.toInt()
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "edit_source",
+                title = context.getString(R.string.edit_source),
+                iconRes = R.drawable.ic_edit,
+                color = 0xFF5C6274.toInt()
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "switch_layout",
+                title = context.getString(R.string.switchLayout),
+                iconRes = R.drawable.ic_view_quilt,
+                color = 0xFF5C6274.toInt()
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "read_record",
+                title = context.getString(R.string.read_record),
+                iconRes = R.drawable.ic_history,
+                color = 0xFF5C6274.toInt()
+            )
+        )
+        rows.add(
+            DualRowItem(
+                id = "clear",
+                title = context.getString(R.string.clear),
+                iconRes = R.drawable.ic_outline_delete,
+                color = 0xFFC64545.toInt()
+            )
+        )
+        requestChooser(
+            title = context.getString(R.string.dual_action_more),
+            summary = source.sourceName,
+            rows = rows
+        ) { id ->
+            when (id) {
+                "login" -> host.onShelfOpenSourceLogin(source.sourceUrl, "rssSource")
+                "refresh_sort" -> refreshRssSorts(source)
+                "set_variable" -> host.onShelfShowRssSourceVariable(source.sourceUrl)
+                "edit_source" -> openEditor(EditorMode.RSS_SOURCE, source, true)
+                "switch_layout" -> switchRssArticleLayout(source)
+                "read_record" -> host.onShelfShowRssReadRecords()
+                "clear" -> confirmClearRssArticles(source)
+            }
+        }
+    }
+
+    fun refreshCurrentRssSource() {
+        val url = currentRssSource?.sourceUrl ?: return
+        if (page != Page.RSS_ARTICLES && page != Page.RSS_SORTS) return
+        loadIo({
+            appDb.rssSourceDao.getByKey(url)
+        }, { source ->
+            if (source != null) {
+                currentRssSource = source
+                rssArticles = emptyList()
+                rssArticlesKey = null
+                if (page == Page.RSS_ARTICLES) {
+                    renderRssArticles()
+                }
+            }
+        })
+    }
+
+    private fun refreshRssSorts(source: RssSource) {
+        runIo({
+            source.removeSortCache()
+        }, {
+            rssSortList = emptyList()
+            rssArticles = emptyList()
+            rssArticlesKey = null
+            openRssSource(source)
+        })
+    }
+
+    private fun switchRssArticleLayout(source: RssSource) {
+        val next = if (source.articleStyle < 2) source.articleStyle + 1 else 0
+        val updated = source.copy(articleStyle = next)
+        runIo({
+            appDb.rssSourceDao.update(updated)
+        }, {
+            currentRssSource = updated
+            rssSourcesDirty = true
+            rssManageDirty = true
+            val label = context.getString(
+                when (next) {
+                    1 -> R.string.dual_rss_layout_card
+                    2 -> R.string.dual_rss_layout_grid
+                    else -> R.string.dual_rss_layout_list
+                }
+            )
+            context.toastOnUi(
+                context.getString(R.string.dual_rss_layout_switched, label)
+            )
+        })
+    }
+
+    private fun confirmClearRssArticles(source: RssSource) {
+        binaryPrompt.show(
+            title = context.getString(R.string.clear),
+            summary = context.getString(
+                R.string.dual_rss_clear_confirm,
+                source.sourceName
+            ),
+            aLabel = context.getString(R.string.yes),
+            bLabel = context.getString(R.string.no),
+            onA = { clearRssArticles(source) },
+            onB = {},
+            onCancel = {}
+        )
+    }
+
+    private fun clearRssArticles(source: RssSource) {
+        runIo({
+            appDb.rssArticleDao.delete(source.sourceUrl)
+        }, {
+            rssArticles = emptyList()
+            rssArticlesKey = null
+            context.toastOnUi(R.string.dual_rss_articles_cleared)
+            if (page == Page.RSS_ARTICLES &&
+                currentRssSource?.sourceUrl == source.sourceUrl
+            ) {
+                renderRssArticles()
+            }
+        })
+    }
+
+    private fun markRssArticleRead(article: RssArticle) {
+        runIo({
+            appDb.rssReadRecordDao.insertRecord(
+                RssReadRecord(
+                    record = article.link,
+                    title = article.title,
+                    readTime = System.currentTimeMillis()
+                )
             )
         })
     }
@@ -5412,9 +5830,22 @@ class DualShelfPresentation(
         if (article == null) return
         val link = article.link
         val content = article.content
+        val headerMap = currentRssSource?.getHeaderMap(true).orEmpty()
+        webBinding.wvDualWeb.configureBrowser(
+            headerMap = headerMap,
+            cookieUrl = if (link.startsWith("http", ignoreCase = true)) {
+                link
+            } else {
+                article.origin
+            }
+        )
         if (link.startsWith("http", ignoreCase = true)) {
             webBinding.wvDualWeb.clearHistory()
-            webBinding.wvDualWeb.loadUrl(link)
+            if (headerMap.isEmpty()) {
+                webBinding.wvDualWeb.loadUrl(link)
+            } else {
+                webBinding.wvDualWeb.loadUrl(link, headerMap)
+            }
         } else if (!content.isNullOrBlank()) {
             webBinding.wvDualWeb.loadDataWithBaseURL(
                 article.origin,
@@ -6185,6 +6616,7 @@ class DualShelfPresentation(
 
             Page.RSS_ARTICLES -> {
                 val article = item.payload as? RssArticle ?: return
+                markRssArticleRead(article)
                 if (!embeddedUpper) {
                     currentRssSource?.let { source ->
                         host.onShelfOpenRssArticle(source, currentRssSortName, article)
@@ -6608,20 +7040,22 @@ class DualShelfPresentation(
         return false
     }
 
+    private fun currentInputView(): View? {
+        return binding.root.findFocus() ?: window?.currentFocus
+    }
+
+    private fun isImeVisible(): Boolean = ImeInputHelper.isImeVisible(binding.root)
+
     private fun hideSoftInput() {
-        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.hideSoftInputFromWindow(padCursorView?.windowToken, 0)
+        ImeInputHelper.hideSoftInput(currentInputView() ?: binding.root)
     }
 
     private fun hideSoftInputFrom(view: View?) {
-        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.hideSoftInputFromWindow(view?.windowToken, 0)
+        ImeInputHelper.hideSoftInput(view ?: currentInputView() ?: binding.root)
     }
 
     private fun showSoftInput(view: View) {
-        view.requestFocus()
-        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+        ImeInputHelper.showSoftInput(view)
     }
 
     private fun bookEditGroupChip(): View {
@@ -6632,11 +7066,18 @@ class DualShelfPresentation(
     }
 
     private fun bookEditTargets(): List<View> = bookEditBinding.run {
-        listOf(etEditName, etEditAuthor, bookEditGroupChip(), etEditIntro, btnEditSave)
+        listOf(
+            ivEditCover,
+            etEditName,
+            etEditAuthor,
+            bookEditGroupChip(),
+            etEditIntro,
+            btnEditSave
+        )
     }
 
     private fun resetBookEditCursor() {
-        bookEditFieldIndex = 0
+        bookEditFieldIndex = 1
         bookEditGroupIndex = 0
         updateBookEditCursor()
     }
@@ -6657,8 +7098,9 @@ class DualShelfPresentation(
         if (DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code)) {
             val target = bookEditTargets()[bookEditFieldIndex]
             when (bookEditFieldIndex) {
-                0, 1, 3 -> showSoftInput(target)
-                2 -> {
+                0 -> openCoverPicker()
+                1, 2, 4 -> showSoftInput(target)
+                3 -> {
                     val groupsList = groups.filter { it.groupId > 0 }.sortedBy { it.order }
                     val index = bookEditGroupIndex
                     if (index == 0) {
@@ -6678,7 +7120,7 @@ class DualShelfPresentation(
                     updateBookEditCursor()
                 }
 
-                4 -> saveBookEdit()
+                5 -> saveBookEdit()
             }
             return true
         }
@@ -6699,7 +7141,7 @@ class DualShelfPresentation(
             }
 
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (bookEditFieldIndex == 2) {
+                if (bookEditFieldIndex == 3) {
                     val ll = bookEditBinding.llEditGroups
                     if (ll.childCount > 0) {
                         val delta = if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
@@ -6977,6 +7419,12 @@ class DualShelfPresentation(
         btnInputDialogClose.setOnClickListener { hideInputDialog() }
         btnInputDialogCancel.setOnClickListener { hideInputDialog() }
         btnInputDialogSave.setOnClickListener { saveInputDialog() }
+        etInputDialog.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                inputDialogFocus = 0
+                updateInputDialogFocus()
+            }
+        }
     }
 
     private fun inputDialogTargets(): List<View> = inputDialogBinding.run {
@@ -8348,6 +8796,11 @@ class DualShelfPresentation(
                         if (oldUrl != newUrl) appDb.rssSourceDao.delete(oldUrl)
                     }
                     SourceHelp.insertRssSource(*sources.toTypedArray())
+                    if (edit && payload is RssSource &&
+                        currentRssSource?.sourceUrl == payload.sourceUrl
+                    ) {
+                        pendingRssSourceAfterEdit = sources.first()
+                    }
                     rssSourcesDirty = true
                     rssManageDirty = true
                 }
@@ -8408,6 +8861,12 @@ class DualShelfPresentation(
             context.toastOnUi(R.string.dual_saved)
             editorPayload = null
             editorIsEdit = false
+            pendingRssSourceAfterEdit?.let { source ->
+                currentRssSource = source
+                rssArticles = emptyList()
+                rssArticlesKey = null
+                pendingRssSourceAfterEdit = null
+            }
             if (onSuccess != null) onSuccess() else goBack()
         }, {
             context.toastOnUi(R.string.dual_editor_invalid)
@@ -8430,7 +8889,7 @@ class DualShelfPresentation(
             width = minOf((screenWidth * 0.52f).toInt(), dp(390))
         }
         val params = rvModalRows.layoutParams
-        params.height = if (chooserRows.size > 6) dp(6 * 48) else ViewGroup.LayoutParams.WRAP_CONTENT
+        params.height = if (chooserRows.size > 7) dp(7 * 48) else ViewGroup.LayoutParams.WRAP_CONTENT
         rvModalRows.layoutParams = params
         modalOverlay.visibility = View.VISIBLE
         rvModalRows.scrollToPosition(0)
@@ -8571,26 +9030,64 @@ class DualShelfPresentation(
         btnAboutBack.setOnClickListener { goBack() }
         cardAboutGithub.setOnClickListener { openAboutGithub() }
         cardAboutQq.setOnClickListener { copyAboutQqNumber() }
+        cardAboutUpdate.setOnClickListener { checkAboutUpdate() }
     }
 
     private fun renderAboutPage() = aboutBinding.run {
         tvAboutVersion.text =
             context.getString(R.string.dual_about_version, appInfo.versionName)
+        renderAboutUpdateState()
+    }
+
+    private fun renderAboutUpdateState() {
+        aboutBinding.tvAboutUpdateState.text =
+            context.getString(R.string.dual_about_update_state, appInfo.versionName)
+    }
+
+    private fun checkAboutUpdate() {
+        if (updateCheckRunning || isUpdateDialogShowing()) return
+        updateCheckRunning = true
+        aboutBinding.tvAboutUpdateState.setText(R.string.dual_update_checking)
+        AppUpdate.update.check(host.lifecycleScope)
+            .onSuccess { info ->
+                updateOverlay().show(info) {
+                    renderAboutUpdateState()
+                }
+            }
+            .onError { error ->
+                renderAboutUpdateState()
+                val message = error.localizedMessage ?: ""
+                if (message.contains("已是最新版本")) {
+                    updateOverlay().showLatest(appInfo.versionName) {
+                        renderAboutUpdateState()
+                    }
+                } else {
+                    context.toastOnUi(
+                        context.getString(R.string.dual_update_check_failed, message)
+                    )
+                }
+            }
+            .onFinally {
+                updateCheckRunning = false
+            }
     }
 
     private fun handleAboutKey(code: Int): Boolean {
         return when {
             DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code) -> {
-                openAboutGithub()
+                checkAboutUpdate()
                 true
             }
 
             DualKeyBindings.matches(context, DualKeyBindings.DETAIL, code) -> {
-                copyAboutQqNumber()
+                openAboutGithub()
                 true
             }
 
-            DualKeyBindings.matches(context, DualKeyBindings.MULTI, code) -> true
+            DualKeyBindings.matches(context, DualKeyBindings.MULTI, code) -> {
+                copyAboutQqNumber()
+                true
+            }
 
             code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN -> {
                 val delta = dp(72) * if (code == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1
@@ -8684,6 +9181,10 @@ class DualShelfPresentation(
     }
 
     override fun onBackPressed() {
+        if (isImeVisible()) {
+            hideSoftInput()
+            return
+        }
         when {
             webDavDialogShowing -> hideWebDavDialog()
             inputDialogShowing -> hideInputDialog()
@@ -8694,6 +9195,31 @@ class DualShelfPresentation(
     }
 
     fun handleKey(event: KeyEvent): Boolean {
+        screenshotResultOverlay?.takeIf { it.isShowing }?.let {
+            return it.handleKey(event)
+        }
+        updateDialogOverlay?.takeIf { it.isShowing }?.let {
+            return it.handleKey(event)
+        }
+        coverPickerDialog?.takeIf { it.isShowing }?.let {
+            return it.handleKey(event)
+        }
+        if (!embeddedUpper &&
+            event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 &&
+            event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT
+        ) {
+            host.onShelfScreenshotRequested()
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 &&
+            ImeInputHelper.isBackKey(context, event.keyCode) &&
+            isImeVisible()
+        ) {
+            hideSoftInput()
+            return true
+        }
         if (binaryPrompt.isShowing) {
             return binaryPrompt.handleKey(event)
         }
@@ -9211,7 +9737,12 @@ class DualShelfPresentation(
         val primaryFocused = headerFocus >= 0 &&
             buttons.getOrNull(headerFocus) === listPageBinding.btnPagePrimary
         listPageBinding.btnPageAction.setBackgroundResource(
-            if (actionFocused) R.drawable.bg_dual_chip_focus else R.drawable.bg_dual_action_chip
+            when {
+                actionFocused && listActionIconOnly -> R.drawable.bg_dual_more_button_focus
+                actionFocused -> R.drawable.bg_dual_chip_focus
+                listActionIconOnly -> R.drawable.bg_dual_more_button
+                else -> R.drawable.bg_dual_action_chip
+            }
         )
         listPageBinding.btnPagePrimary.setBackgroundResource(
             if (primaryFocused) R.drawable.bg_dual_primary_focus else R.drawable.bg_dual_primary_button
@@ -9220,7 +9751,10 @@ class DualShelfPresentation(
 
     private fun clearHeaderFocus() {
         headerFocus = -1
-        listPageBinding.btnPageAction.setBackgroundResource(R.drawable.bg_dual_action_chip)
+        listPageBinding.btnPageAction.setBackgroundResource(
+            if (listActionIconOnly) R.drawable.bg_dual_more_button
+            else R.drawable.bg_dual_action_chip
+        )
         listPageBinding.btnPagePrimary.setBackgroundResource(R.drawable.bg_dual_primary_button)
     }
 
@@ -9278,6 +9812,10 @@ class DualShelfPresentation(
                 else -> null
             } ?: return
             openDiscoverSourceMenu(part)
+            return
+        }
+        if (page == Page.RSS_ARTICLES || page == Page.RSS_SORTS) {
+            currentRssSource?.let(::openRssSourceMenu) ?: return
             return
         }
         val rows = mutableListOf<DualRowItem>()

@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +24,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.core.view.doOnLayout
 import io.legado.app.R
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.base.BaseActivity
@@ -51,8 +54,10 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ThemeConfig
+import io.legado.app.help.source.SourceSearchTypes
 import io.legado.app.model.BookCover
 import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.ui.rss.article.ReadRecordDialog
 import io.legado.app.ui.book.read.config.PaddingConfigDialog
 import io.legado.app.ui.book.read.config.TipConfigDialog
 import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
@@ -61,6 +66,7 @@ import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.font.FontSelectDialog
 import io.legado.app.ui.main.MainViewModel
+import io.legado.app.ui.widget.dialog.VariableDialog
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.postEvent
@@ -87,12 +93,13 @@ import kotlin.math.roundToInt
  */
 class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
     FontSelectDialog.CallBack,
-    ChangeBookSourceDialog.CallBack {
+    ChangeBookSourceDialog.CallBack,
+    VariableDialog.Callback {
 
     override val binding by viewBinding(ActivityDualHomeBinding::inflate)
     private val mainViewModel by viewModels<MainViewModel>()
 
-    private enum class TopMode { BOOK, EDIT, DASHBOARD, MODULE, PREVIEW, EXPLORE }
+    private enum class TopMode { BOOK, EDIT, DASHBOARD, DISCOVER, MODULE, PREVIEW, EXPLORE }
 
     private data class DashboardData(
         val bookCount: Int,
@@ -121,10 +128,47 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         val preview: String
     )
 
+    private data class DiscoverTypeStat(
+        val label: String,
+        val count: Int,
+        val percent: Int,
+        val color: Int
+    )
+
+    private data class DiscoverTopSource(
+        val name: String,
+        val count: Int,
+        val percent: Int
+    )
+
+    private data class DiscoverBarRow(
+        val label: String,
+        val value: String,
+        val percent: Int,
+        val color: Int
+    )
+
+    private data class DiscoverStatsData(
+        val totalSources: Int,
+        val enabledSources: Int,
+        val invalidSources: Int,
+        val invalidPercent: Int,
+        val discoverableSources: Int,
+        val exploreFlaggedSources: Int,
+        val exploreMissingUrlSources: Int,
+        val usedSourceCount: Int,
+        val onlineBookCount: Int,
+        val types: List<DiscoverTypeStat>,
+        val topSources: List<DiscoverTopSource>,
+        val topSharePercent: Int,
+        val loginSources: List<String>
+    )
+
     private var books: List<Book> = emptyList()
     private var groups: List<BookGroup> = emptyList()
     private var selectedUrl: String? = null
     private var shelf: DualShelfPresentation? = null
+    private var screenshotCapturing = false
     private val shelfHost by lazy { HomeShelfHost(this) }
     private var upperSecondary: DualShelfPresentation? = null
     private var upperSecondaryActive = false
@@ -139,12 +183,18 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
     private var explorePreviewBook: SearchBook? = null
     private var topModule: String? = null
     private var topRequestId = 0
+    private var lastDiscoverStats: DiscoverStatsData? = null
+    private var discoverTopBindToken = 0
+    private var lastDiscoverRootWidth = 0
+    private var lastDiscoverRootHeight = 0
     private var lastShelfError: String? = null
     private var dualScreenMonitor: DualScreenHelper.Monitor? = null
     private var leavingForSingleScreen = false
     private val displayRefreshRunnable = Runnable { refreshDisplays() }
     private var editDraftName = ""
     private var editDraftAuthor = ""
+    private var editDraftCover: String? = null
+    private var discoverLoginBindToken = 0
     private var changeSourceTarget: Book? = null
 
     // 系统文件选择器返回时，下屏 Presentation 会因 onPause 已被关闭；
@@ -187,6 +237,13 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         }
         topBinding = ViewDualTopContextBinding.inflate(layoutInflater, binding.flContext, false)
         binding.flContext.addView(topBinding!!.root)
+        topBinding!!.root.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (topMode == TopMode.DISCOVER &&
+                (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)
+            ) {
+                fitDiscoverGroupHeight()
+            }
+        }
         observeEvent<ArrayList<Int>>(EventBus.UP_CONFIG) {
             if (topMode == TopMode.PREVIEW) renderTopPreview()
             shelf?.restorePageAfterConfigChanged()
@@ -198,6 +255,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         observeEvent<Int>(EventBus.CHECK_SOURCE_DONE) {
             shelf?.onCheckSourceFinished()
             upperSecondary?.onCheckSourceFinished()
+            if (topMode == TopMode.DISCOVER) loadDiscoverStats()
         }
         startAppStartup(savedInstanceState)
     }
@@ -242,6 +300,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
                     ensureSelection()
                     shelf?.submitBooks(books, selectedUrl, groups)
                     render()
+                    if (topMode == TopMode.DISCOVER) loadDiscoverStats()
                 }
         }
     }
@@ -338,6 +397,25 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (shelf?.isScreenshotResultShowing() == true) {
+            return shelf?.handleKey(event) ?: super.dispatchKeyEvent(event)
+        }
+        if (shelf?.isUpdateDialogShowing() == true) {
+            return shelf?.handleKey(event) ?: super.dispatchKeyEvent(event)
+        }
+        if (shelf?.isCoverPickerShowing() == true) {
+            return shelf?.handleKey(event) ?: super.dispatchKeyEvent(event)
+        }
+        if (isLocalScreenshotShowing()) {
+            return handleLocalScreenshotKey(event)
+        }
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 &&
+            event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT
+        ) {
+            startDualScreenshot()
+            return true
+        }
         if (upperSecondaryActive) {
             return upperSecondary?.handleKey(event) ?: super.dispatchKeyEvent(event)
         }
@@ -522,6 +600,48 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         secondary.openEmbeddedBookInfo(book)
     }
 
+    fun onShelfScreenshotRequested() {
+        startDualScreenshot()
+    }
+
+    fun startDualScreenshot() {
+        if (screenshotCapturing) return
+        val lower = shelf
+        if (lower == null || !lower.isShowing) {
+            startLocalScreenshot()
+            return
+        }
+        if (lower.isScreenshotResultShowing()) return
+        screenshotCapturing = true
+        DualScreenshotController.capture(
+            activity = this,
+            upperWindow = window,
+            lowerWindow = lower.window,
+            onCaptured = { bitmap ->
+                DualScreenshotController.saveToGallery(this, bitmap) { uri, savedToGallery ->
+                    screenshotCapturing = false
+                    if (isFinishing || isDestroyed || !lower.isShowing) return@saveToGallery
+                    lower.showScreenshotResult(
+                        bitmap,
+                        uri,
+                        savedToGallery,
+                        onShare = { DualScreenshotController.share(this@DualHomeActivity, uri) },
+                        onRetake = {
+                            lower.hideScreenshotResult()
+                            window.decorView.postDelayed({
+                                if (!isFinishing && !isDestroyed) startDualScreenshot()
+                            }, 180)
+                        }
+                    )
+                }
+            },
+            onError = {
+                screenshotCapturing = false
+                toastOnUi("截屏失败，请重试")
+            }
+        )
+    }
+
     fun onShelfOpenRssArticle(source: RssSource, sortName: String, article: RssArticle) {
         val secondary = ensureUpperSecondary() ?: return
         secondary.submitBooks(books, selectedUrl, groups)
@@ -581,14 +701,57 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         secondary.openEmbeddedBookMenu(book)
     }
 
-    fun onShelfOpenSourceLogin(sourceUrl: String) {
+    fun onShelfOpenSourceLogin(sourceUrl: String, type: String = "bookSource") {
         closeUpperSecondary()
         startActivity(
             Intent(this, SourceLoginActivity::class.java).apply {
-                putExtra("type", "bookSource")
+                putExtra("type", type)
                 putExtra("key", sourceUrl)
             }
         )
+    }
+
+    fun onShelfShowRssSourceVariable(sourceUrl: String) {
+        closeUpperSecondary()
+        lifecycleScope.launch {
+            val data = withContext(IO) {
+                appDb.rssSourceDao.getByKey(sourceUrl)?.let { source ->
+                    Triple(
+                        source.getDisplayVariableComment(
+                            "源变量可在js中通过source.getVariable()获取"
+                        ),
+                        source.getVariable(),
+                        source.sourceName
+                    )
+                }
+            } ?: return@launch
+            showDialogFragment(
+                VariableDialog(
+                    getString(R.string.set_source_variable),
+                    sourceUrl,
+                    data.second,
+                    data.first
+                )
+            )
+        }
+    }
+
+    fun onShelfShowRssReadRecords() {
+        closeUpperSecondary()
+        showDialogFragment<ReadRecordDialog>()
+    }
+
+    override fun setVariable(key: String, variable: String?) {
+        lifecycleScope.launch {
+            withContext(IO) {
+                appDb.rssSourceDao.getByKey(key)?.let { source ->
+                    source.setVariable(variable)
+                    appDb.rssSourceDao.update(source)
+                }
+            }
+            toastOnUi(R.string.dual_saved)
+            shelf?.refreshCurrentRssSource()
+        }
     }
 
     fun onShelfOpenSourceSearch(source: BookSourcePart) {
@@ -742,6 +905,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             return
         }
         if (topMode == TopMode.DASHBOARD ||
+            topMode == TopMode.DISCOVER ||
             topMode == TopMode.MODULE ||
             topMode == TopMode.PREVIEW
         ) {
@@ -825,7 +989,12 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
             binding.tvChapterTitle.text = getString(R.string.dual_last_chapter_format, chapterTitle)
         }
 
-        loadTopCover(book.getDisplayCover(), book.name, book.author, book.origin)
+        val displayCover = if (editMode) {
+            editDraftCover ?: book.getDisplayCover()
+        } else {
+            book.getDisplayCover()
+        }
+        loadTopCover(displayCover, book.name, book.author, book.origin)
 
         loadReadStats(book)
     }
@@ -931,10 +1100,11 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         render()
     }
 
-    fun onShelfShowBookEdit(name: String, author: String) {
+    fun onShelfShowBookEdit(name: String, author: String, coverUrl: String? = null) {
         if (upperSecondaryActive) return
         editDraftName = name
         editDraftAuthor = author
+        editDraftCover = coverUrl
         topMode = TopMode.EDIT
         binding.flContext.visibility = View.GONE
         render()
@@ -947,6 +1117,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         showContextOverlay()
         val top = topBinding ?: return
         top.dashboardGroup.visibility = View.GONE
+        top.discoverGroup.visibility = View.GONE
         top.moduleGroup.visibility = View.GONE
         top.previewGroup.visibility = View.VISIBLE
         renderTopPreview()
@@ -998,6 +1169,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         showContextOverlay()
         val top = topBinding ?: return
         top.dashboardGroup.visibility = View.VISIBLE
+        top.discoverGroup.visibility = View.GONE
         top.moduleGroup.visibility = View.GONE
         top.previewGroup.visibility = View.GONE
         loadDashboard()
@@ -1005,16 +1177,528 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
 
     fun onShelfShowModuleContext(module: String) {
         if (upperSecondaryActive) return
+        if (module == "discover") {
+            showDiscoverContext()
+            return
+        }
         explorePreviewBook = null
         topMode = TopMode.MODULE
         topModule = module
         showContextOverlay()
         val top = topBinding ?: return
         top.dashboardGroup.visibility = View.GONE
+        top.discoverGroup.visibility = View.GONE
         top.moduleGroup.visibility = View.VISIBLE
         top.previewGroup.visibility = View.GONE
         loadModuleContext(module)
     }
+
+    private fun showDiscoverContext() {
+        explorePreviewBook = null
+        topMode = TopMode.DISCOVER
+        topModule = "discover"
+        showContextOverlay()
+        val top = topBinding ?: return
+        top.dashboardGroup.visibility = View.GONE
+        top.discoverGroup.visibility = View.VISIBLE
+        top.moduleGroup.visibility = View.GONE
+        top.previewGroup.visibility = View.GONE
+        fitDiscoverGroupHeight()
+        loadDiscoverStats()
+    }
+
+    private fun fitDiscoverGroupHeight() {
+        val top = topBinding ?: return
+        val width = top.root.width
+        val height = top.root.height
+        if (width <= 0 || height <= 0) return
+        val changed = width != lastDiscoverRootWidth || height != lastDiscoverRootHeight
+        lastDiscoverRootWidth = width
+        lastDiscoverRootHeight = height
+        val lp = top.discoverGroup.layoutParams
+        if (lp.height != height) {
+            lp.height = height
+            top.discoverGroup.layoutParams = lp
+        }
+        if (changed && topMode == TopMode.DISCOVER) {
+            top.root.post {
+                if (topMode == TopMode.DISCOVER) {
+                    lastDiscoverStats?.let(::bindDiscoverStats)
+                }
+            }
+        }
+    }
+
+    private fun loadDiscoverStats() {
+        val requestId = ++topRequestId
+        lifecycleScope.launch {
+            val data = withContext(IO) { buildDiscoverStats() }
+            if (requestId != topRequestId ||
+                topMode != TopMode.DISCOVER ||
+                topModule != "discover"
+            ) return@launch
+            bindDiscoverStats(data)
+        }
+    }
+
+    private suspend fun buildDiscoverStats(): DiscoverStatsData {
+        val parts = appDb.bookSourceDao.allPart
+        val total = parts.size
+        val invalid = parts.count { SourceSearchTypes.isInvalid(it) }
+        val enabled = parts.count { it.enabled }
+        val exploreFlagged = parts.count { it.enabledExplore }
+        val discoverable = parts.count { it.enabledExplore && it.hasExploreUrl }
+        val exploreMissingUrl = parts.count { it.enabledExplore && !it.hasExploreUrl }
+        val typeColors = mapOf(
+            SourceSearchTypes.NOVEL to 0xFFA78BFA.toInt(),
+            SourceSearchTypes.COMIC to 0xFF5FB8FF.toInt(),
+            SourceSearchTypes.VIDEO to 0xFFF5A86A.toInt(),
+            SourceSearchTypes.AUDIO to 0xFF5AD6B4.toInt(),
+            "mixed" to 0xFFF28CB8.toInt()
+        )
+        val typeCounts = linkedMapOf(
+            SourceSearchTypes.NOVEL to 0,
+            SourceSearchTypes.COMIC to 0,
+            SourceSearchTypes.VIDEO to 0,
+            SourceSearchTypes.AUDIO to 0,
+            "mixed" to 0
+        )
+        parts.forEach { part ->
+            val kinds = SourceSearchTypes.supports(part)
+                .filter { it in SourceSearchTypes.codes }
+            when {
+                kinds.size > 1 -> typeCounts["mixed"] = typeCounts.getValue("mixed") + 1
+                kinds.size == 1 -> {
+                    val kind = kinds.first()
+                    if (typeCounts.containsKey(kind)) {
+                        typeCounts[kind] = typeCounts.getValue(kind) + 1
+                    }
+                }
+                else -> typeCounts["mixed"] = typeCounts.getValue("mixed") + 1
+            }
+        }
+        val types = typeCounts.mapNotNull { (code, count) ->
+            if (code == SourceSearchTypes.AUDIO && count == 0) {
+                null
+            } else {
+                DiscoverTypeStat(
+                    label = if (code == "mixed") {
+                        getString(R.string.dual_discover_mixed)
+                    } else {
+                        SourceSearchTypes.label(code)
+                    },
+                    count = count,
+                    percent = sharePercent(count, total),
+                    color = typeColors[code] ?: 0xFF9CA3AF.toInt()
+                )
+            }
+        }
+        val sourceNames = parts.associate { it.bookSourceUrl to it.bookSourceName }
+        val onlineBooks = books.filter { !it.isLocal && !it.origin.isNullOrBlank() }
+        val usage = onlineBooks
+            .groupBy { it.origin.orEmpty() }
+            .map { (origin, list) ->
+                val name = sourceNames[origin]?.takeIf { it.isNotBlank() }
+                    ?: list.firstOrNull()?.originName?.takeIf { it.isNotBlank() }
+                    ?: origin
+                name to list.size
+            }
+            .sortedWith(
+                compareByDescending<Pair<String, Int>> { it.second }
+                    .thenBy { it.first }
+            )
+        val topUsage = usage.take(5)
+        val onlineCount = onlineBooks.size
+        val loginSources = parts
+            .filter { it.hasLoginUrl }
+            .map { it.bookSourceName.ifBlank { it.bookSourceUrl } }
+        return DiscoverStatsData(
+            totalSources = total,
+            enabledSources = enabled,
+            invalidSources = invalid,
+            invalidPercent = sharePercent(invalid, total),
+            discoverableSources = discoverable,
+            exploreFlaggedSources = exploreFlagged,
+            exploreMissingUrlSources = exploreMissingUrl,
+            usedSourceCount = usage.size,
+            onlineBookCount = onlineCount,
+            types = types,
+            topSources = topUsage.map { (name, count) ->
+                DiscoverTopSource(
+                    name = name,
+                    count = count,
+                    percent = sharePercent(count, onlineCount)
+                )
+            },
+            topSharePercent = sharePercent(topUsage.sumOf { it.second }, onlineCount),
+            loginSources = loginSources
+        )
+    }
+
+    private fun bindDiscoverStats(data: DiscoverStatsData) {
+        val top = topBinding ?: return
+        lastDiscoverStats = data
+        top.tvDiscoverBadge.text =
+            getString(R.string.dual_discover_badge, data.totalSources)
+        top.tvDiscoverTotal.text =
+            getString(R.string.dual_discover_count, data.totalSources)
+        top.tvDiscoverTotalSub.text =
+            getString(R.string.dual_discover_enabled_sub, data.enabledSources)
+        top.tvDiscoverInvalid.text =
+            getString(R.string.dual_discover_count, data.invalidSources)
+        top.tvDiscoverInvalidSub.text =
+            getString(R.string.dual_discover_invalid_sub, data.invalidPercent)
+        top.tvDiscoverExplore.text =
+            getString(R.string.dual_discover_count, data.discoverableSources)
+        top.tvDiscoverExploreSub.text = getString(
+            R.string.dual_discover_explore_sub,
+            data.exploreFlaggedSources,
+            data.exploreMissingUrlSources
+        )
+        top.tvDiscoverUsed.text =
+            getString(R.string.dual_discover_count, data.usedSourceCount)
+        top.tvDiscoverUsedSub.text =
+            getString(R.string.dual_discover_used_sub, data.onlineBookCount)
+        top.tvDiscoverDonutTotal.text = data.totalSources.toString()
+        top.discoverDonut.setSlices(
+            if (data.totalSources > 0) {
+                data.types.map { type ->
+                    DiscoverDonutView.Slice(
+                        type.count * 100f / data.totalSources,
+                        type.color
+                    )
+                }
+            } else {
+                emptyList()
+            }
+        )
+        top.tvDiscoverValid.text = getString(
+            R.string.dual_discover_count,
+            (data.totalSources - data.invalidSources).coerceAtLeast(0)
+        )
+        bindDiscoverLegend(top.llDiscoverTypeLegend, data.types)
+        fitDiscoverTypeCard(top)
+        top.tvDiscoverTopFooterCount.text = getString(
+            R.string.dual_discover_books_count,
+            data.onlineBookCount
+        )
+        if (data.topSources.isEmpty()) {
+            discoverTopBindToken++
+            top.tvDiscoverTopSub.setText(R.string.dual_discover_top_sub_empty)
+            top.llDiscoverTopSources.visibility = View.GONE
+            top.tvDiscoverTopEmpty.visibility = View.VISIBLE
+            top.llDiscoverTopSources.removeAllViews()
+        } else {
+            top.tvDiscoverTopSub.text =
+                getString(R.string.dual_discover_top_sub, data.topSharePercent)
+            top.llDiscoverTopSources.visibility = View.VISIBLE
+            top.tvDiscoverTopEmpty.visibility = View.GONE
+            val rows = data.topSources.mapIndexed { index, source ->
+                DiscoverBarRow(
+                    label = "${index + 1}  ${source.name}",
+                    value = getString(
+                        R.string.dual_discover_source_value,
+                        source.count,
+                        source.percent
+                    ),
+                    percent = source.percent,
+                    color = 0xFFB58CFF.toInt()
+                )
+            }
+            val token = ++discoverTopBindToken
+            top.flDiscoverTopBody.doOnLayout { body ->
+                if (token != discoverTopBindToken) return@doOnLayout
+                bindDiscoverBars(top.llDiscoverTopSources, rows, body.height)
+            }
+        }
+        bindDiscoverLoginList(top, data.loginSources)
+    }
+
+    private fun fitDiscoverTypeCard(top: ViewDualTopContextBinding) {
+        val body = top.llDiscoverTypeBody
+        val legend = top.llDiscoverTypeLegend
+        val frame = top.flDiscoverDonut
+        body.doOnLayout {
+            if (topMode != TopMode.DISCOVER) return@doOnLayout
+            val margin = dp(4)
+            val size = (body.height - legend.height - margin)
+                .coerceIn(dp(40), dp(104))
+            val lp = frame.layoutParams
+            if (lp.width != size || lp.height != size) {
+                lp.width = size
+                lp.height = size
+                frame.layoutParams = lp
+            }
+        }
+    }
+
+    private fun bindDiscoverLegend(
+        container: LinearLayout,
+        types: List<DiscoverTypeStat>
+    ) {
+        container.removeAllViews()
+        if (types.isEmpty()) return
+        val split = (types.size + 1) / 2
+        val columns = listOf(types.take(split), types.drop(split))
+            .filter { it.isNotEmpty() }
+        columns.forEachIndexed { columnIndex, columnTypes ->
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
+                    if (columnIndex == 0 && columns.size > 1) {
+                        marginEnd = dp(6)
+                    }
+                }
+            }
+            columnTypes.forEachIndexed { index, type ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(16)
+                    ).apply {
+                        topMargin = if (index == 0) 0 else dp(2)
+                    }
+                }
+                val dot = View(this).apply {
+                    background = roundedShape(type.color, dp(4))
+                    layoutParams = LinearLayout.LayoutParams(dp(6), dp(6))
+                }
+                val name = TextView(this).apply {
+                    text = type.label
+                    textSize = 9.5f
+                    includeFontPadding = false
+                    setTextColor(0xD9FFFFFF.toInt())
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1f
+                    ).apply {
+                        marginStart = dp(5)
+                    }
+                }
+                val value = TextView(this).apply {
+                    text = getString(
+                        R.string.dual_discover_type_value,
+                        type.count,
+                        type.percent
+                    )
+                    textSize = 9f
+                    includeFontPadding = false
+                    setTextColor(0x6EFFFFFF.toInt())
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        marginStart = dp(4)
+                    }
+                }
+                row.addView(dot)
+                row.addView(name)
+                row.addView(value)
+                column.addView(row)
+            }
+            container.addView(column)
+        }
+    }
+
+    private fun bindDiscoverLoginList(
+        top: ViewDualTopContextBinding,
+        sources: List<String>
+    ) {
+        val total = sources.size
+        val token = ++discoverLoginBindToken
+        top.llDiscoverLoginList.removeAllViews()
+        top.llDiscoverLoginMore.visibility = View.INVISIBLE
+        top.tvDiscoverLoginMoreText.text = ""
+        top.tvDiscoverLoginCount.text =
+            getString(R.string.dual_discover_login_count, total, total)
+        if (total == 0) {
+            top.llDiscoverLoginList.visibility = View.GONE
+            top.tvDiscoverLoginEmpty.visibility = View.VISIBLE
+            return
+        }
+        top.llDiscoverLoginList.visibility = View.VISIBLE
+        top.tvDiscoverLoginEmpty.visibility = View.GONE
+        top.flDiscoverLoginBody.doOnLayout { body ->
+            if (token != discoverLoginBindToken) return@doOnLayout
+            val rowHeight = dp(27)
+            val maxRows = (body.height / rowHeight).coerceAtLeast(1)
+            val show = total.coerceAtMost(maxRows)
+            top.llDiscoverLoginList.removeAllViews()
+            sources.take(show).forEach { addDiscoverLoginRow(top.llDiscoverLoginList, it) }
+            top.tvDiscoverLoginCount.text =
+                getString(R.string.dual_discover_login_count, show, total)
+            if (show < total) {
+                top.llDiscoverLoginMore.visibility = View.VISIBLE
+                top.tvDiscoverLoginMoreText.text =
+                    getString(R.string.dual_discover_login_more, total - show)
+            } else {
+                top.llDiscoverLoginMore.visibility = View.INVISIBLE
+                top.tvDiscoverLoginMoreText.text = ""
+            }
+        }
+    }
+
+    private fun addDiscoverLoginRow(container: LinearLayout, name: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(27)
+            )
+        }
+        val icon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_lock_closed)
+            setColorFilter(0xFFF0A6C4.toInt())
+            setBackgroundResource(R.drawable.bg_dual_discover_lock)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            contentDescription = null
+            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
+        }
+        val nameView = TextView(this).apply {
+            text = name
+            textSize = 10.5f
+            includeFontPadding = false
+            setTextColor(0xD9FFFFFF.toInt())
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                marginStart = dp(8)
+            }
+        }
+        val need = TextView(this).apply {
+            setText(R.string.dual_discover_login_need)
+            textSize = 9f
+            includeFontPadding = false
+            setTextColor(0x66FFFFFF.toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(8)
+            }
+        }
+        row.addView(icon)
+        row.addView(nameView)
+        row.addView(need)
+        container.addView(row)
+    }
+
+    private fun bindDiscoverBars(
+        container: LinearLayout,
+        rows: List<DiscoverBarRow>,
+        availableHeight: Int
+    ) {
+        container.removeAllViews()
+        if (rows.isEmpty()) return
+        val minRowHeight = dp(22)
+        val minGap = dp(2)
+        val visibleCount = ((availableHeight + minGap) / (minRowHeight + minGap))
+            .coerceAtLeast(1)
+            .coerceAtMost(rows.size)
+        val visibleRows = rows.take(visibleCount)
+        val gap = if (visibleRows.size <= 1) {
+            0
+        } else {
+            val spare = availableHeight - visibleRows.size * minRowHeight
+            (spare / (visibleRows.size - 1)).coerceIn(minGap, dp(8))
+        }
+        visibleRows.forEachIndexed { index, row ->
+            val block = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = if (index == visibleRows.lastIndex) 0 else gap
+                }
+            }
+            val meta = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val label = TextView(this).apply {
+                text = row.label
+                textSize = 11f
+                includeFontPadding = false
+                setTextColor(0xE6FFFFFF.toInt())
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+            }
+            val value = TextView(this).apply {
+                text = row.value
+                textSize = 10f
+                includeFontPadding = false
+                setTextColor(0xB3FFFFFF.toInt())
+                gravity = Gravity.END
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = dp(8)
+                }
+            }
+            meta.addView(label)
+            meta.addView(value)
+            block.addView(meta)
+            val track = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                weightSum = 100f
+                background = roundedShape(0x1FFFFFFF.toInt(), dp(2))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(4)
+                ).apply {
+                    topMargin = dp(4)
+                }
+            }
+            val barPercent = row.percent.coerceIn(0, 100)
+            if (barPercent > 0) {
+                track.addView(
+                    View(this).apply {
+                        background = roundedShape(row.color, dp(2))
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            barPercent.toFloat()
+                        )
+                    }
+                )
+            }
+            block.addView(track)
+            container.addView(block)
+        }
+    }
+
+    private fun roundedShape(color: Int, radius: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius.toFloat()
+            setColor(color)
+        }
+    }
+
+    private fun sharePercent(value: Int, total: Int): Int =
+        if (total <= 0) 0 else (value * 100.0 / total).roundToInt()
 
     private fun showContextOverlay() {
         binding.tvUpperHints.visibility = View.GONE

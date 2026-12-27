@@ -142,7 +142,7 @@
                             android:textSize="11sp"
                             android:textStyle="bold" />
 
-                        <EditText
+                        <io.legado.app.lib.theme.view.ThemeEditText
                             android:id="@+id/etCacheStart"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -176,7 +176,7 @@
                             android:textSize="11sp"
                             android:textStyle="bold" />
 
-                        <EditText
+                        <io.legado.app.lib.theme.view.ThemeEditText
                             android:id="@+id/etCacheEnd"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

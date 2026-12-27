@@ -64,7 +64,7 @@
         android:textColor="@color/tv_text_summary"
         android:textSize="12sp" />
 
-    <EditText
+    <io.legado.app.lib.theme.view.ThemeEditText
         android:id="@+id/etEditor"
         android:layout_width="match_parent"
         android:layout_height="0dp"
