@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0817">
+  <title>历史版本 — 阅读·DUO</title>
+  <meta name="description" content="阅读·DUO 的历史版本列表。每个版本的 APK 都通过 Cloudflare 中转下载。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="历史版本 — 阅读·DUO">
+  <meta property="og:description" content="阅读·DUO 的历史版本，下载通过 Cloudflare 中转。">
+  <meta property="og:url" content="https://legado-duo.pages.dev/history.html">
+  <meta property="og:image" content="https://legado-duo.pages.dev/assets/og-cover.jpg">
+  <link rel="icon" type="image/png" href="assets/app-icon.png">
+  <link rel="apple-touch-icon" href="assets/app-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="history.css">
+  <script src="history.js" defer></script>
+</head>
+<body class="history-page">
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="阅读·DUO 首页">
+        <img src="assets/app-icon.png" width="40" height="40" alt="">
+        <span class="brand-copy">
+          <strong>阅读·DUO</strong>
+          <small>Legado 双屏版</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="主导航">
+        <a href="/#experience">双屏体验</a>
+        <a href="/#features">功能</a>
+        <a href="/#hardware">掌机</a>
+        <a href="/#community">社区</a>
+        <a href="history.html" aria-current="page">历史版本</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="button button-primary button-small header-download"
+           href="/download/latest">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>下载</span>
+        </a>
+
+        <details class="mobile-nav">
+          <summary aria-label="打开导航菜单">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </summary>
+          <nav class="mobile-nav-panel" aria-label="移动导航">
+            <a href="/#experience">双屏体验</a>
+            <a href="/#features">功能</a>
+            <a href="/#hardware">掌机</a>
+            <a href="/#community">社区与支持</a>
+            <a href="history.html" aria-current="page">历史版本</a>
+            <a href="https://github.com/moke8/legado" target="_blank" rel="noopener">GitHub 源码</a>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="history-hero">
+      <div class="history-hero-glow" aria-hidden="true"></div>
+      <div class="container">
+        <p class="eyebrow">版本档案</p>
+        <h1>每一次更新，<br>都留在这里。</h1>
+        <p class="lead">从最新版本到更早的版本。安装包仍然来自 GitHub Release，下载经过 Cloudflare 中转。</p>
+        <div class="history-hero-meta">
+          <span>共 <b id="release-count">—</b> 个版本</span>
+          <a href="/#community">回到最新版下载 <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section history-content">
+      <div class="container">
+        <div class="history-toolbar">
+          <p>按发布时间倒序</p>
+          <a href="https://github.com/moke8/legado/releases" target="_blank" rel="noopener">在 GitHub 查看全部 <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="release-list" id="release-list" aria-live="polite">
+          <p class="history-state">正在读取版本列表…</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="/" aria-label="阅读·DUO 首页">
+          <img src="assets/app-icon.png" width="40" height="40" alt="">
+          <span class="brand-copy">
+            <strong>阅读·DUO</strong>
+            <small>Legado 双屏版</small>
+          </span>
+        </a>
+        <p>为上下双屏掌机打造的开源阅读器。基于开源阅读（Legado）。</p>
+      </div>
+
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="https://github.com/moke8/legado" target="_blank" rel="noopener">GitHub 源码</a>
+        <a href="history.html">历史版本</a>
+        <a href="https://www.yuque.com/legado/wiki" target="_blank" rel="noopener">使用帮助</a>
+        <a href="https://github.com/moke8/legado/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+      </nav>
+
+      <div class="footer-bottom">
+        <p>© 2026 阅读·DUO</p>
+        <p>软件不提供任何书源或内容，请自行导入书源或本地书籍。</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

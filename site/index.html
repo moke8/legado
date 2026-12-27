@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0817">
+  <title>阅读·DUO — Legado 双屏版</title>
+  <meta name="description" content="阅读·DUO 是为上下双屏 Android 掌机打造的开源阅读器。上屏沉浸阅读、漫画与视频，下屏掌控书架、章节、播放与设置。免费下载 APK。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="阅读·DUO — 把一本书，翻到两块屏上">
+  <meta property="og:description" content="为上下双屏 Android 掌机打造的开源阅读器。上屏沉浸阅读，下屏掌控全局。">
+  <meta property="og:url" content="https://legado-duo.pages.dev/">
+  <meta property="og:image" content="https://legado-duo.pages.dev/assets/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="阅读·DUO — 把一本书，翻到两块屏上">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/app-icon.png">
+  <link rel="apple-touch-icon" href="assets/app-icon.png">
+  <link rel="preload" as="image" href="assets/device-crop.webp" fetchpriority="high">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="阅读·DUO 首页">
+        <img src="assets/app-icon.png" width="40" height="40" alt="">
+        <span class="brand-copy">
+          <strong>阅读·DUO</strong>
+          <small>Legado 双屏版</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#experience">双屏体验</a>
+        <a href="#features">功能</a>
+        <a href="#hardware">掌机</a>
+        <a href="#community">社区</a>
+        <a href="history.html">历史版本</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="button button-primary button-small header-download"
+           href="https://legado-duo.pages.dev/download/v3.26.122522/legado_app_3.26.122522.apk"
+           target="_blank" rel="noopener"
+           data-download-link>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>下载</span>
+        </a>
+
+        <details class="mobile-nav">
+          <summary aria-label="打开导航菜单">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </summary>
+          <nav class="mobile-nav-panel" aria-label="移动导航">
+            <a href="#experience">双屏体验</a>
+            <a href="#features">功能</a>
+            <a href="#hardware">掌机</a>
+            <a href="#community">社区与支持</a>
+            <a href="history.html">历史版本</a>
+            <a href="https://github.com/moke8/legado" target="_blank" rel="noopener">GitHub 源码</a>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-backdrop" aria-hidden="true">
+        <span class="glow glow-copy"></span>
+        <span class="glow glow-device"></span>
+        <span class="orbit orbit-one"></span>
+        <span class="orbit orbit-two"></span>
+      </div>
+
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">开源阅读 · 双屏版</p>
+          <h1>把一本书，<span>翻到两块屏上。</span></h1>
+          <p class="lead">上屏留给故事与画面，下屏负责掌控全局。阅读·DUO 为上下双屏掌机重新安排了阅读的每一步。</p>
+
+          <div class="hero-actions">
+            <a class="button button-primary button-large"
+               href="https://legado-duo.pages.dev/download/v3.26.122522/legado_app_3.26.122522.apk"
+               target="_blank" rel="noopener"
+               data-download-link>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>下载 APK</span>
+              <span class="button-sub" data-release-version>v3.26.122522</span>
+            </a>
+            <a class="button button-ghost button-large" href="#experience">看看双屏怎么用</a>
+          </div>
+
+          <p class="hero-note">
+            <span>Android 5.0+</span>
+            <span>约 <span data-release-size>16.1 MB</span></span>
+            <span>免费 · 开源 · 无广告</span>
+          </p>
+
+          <ul class="hero-chips" aria-label="产品特点">
+            <li>原生双屏</li>
+            <li>上屏阅读</li>
+            <li>下屏掌控</li>
+            <li>手柄直达</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <span class="ghost-word" aria-hidden="true">duo</span>
+          <div class="device-wrap">
+            <img class="device-img" src="assets/device-crop.webp" width="1214" height="1206"
+                 alt="上下双屏 Android 掌机，上屏显示正在阅读的小说，下屏显示书籍封面、进度和阅读控制"
+                 fetchpriority="high" decoding="async">
+            <span class="device-label label-top"><span>上屏</span><b>沉浸阅读</b></span>
+            <span class="device-label label-bottom"><span>下屏</span><b>掌控全局</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hinge-line" aria-hidden="true"><span></span></div>
+    </section>
+
+    <section class="section experience" id="experience">
+      <div class="container">
+        <div class="section-heading">
+          <p class="eyebrow">两块屏的分工</p>
+          <h2>两块屏，<br>不是把界面摊开。</h2>
+          <p class="section-lead">看内容，和决定下一步，是阅读里最常切换的两件事。现在它们各有一块屏。</p>
+        </div>
+
+        <div class="screen-spread">
+          <article class="screen-side">
+            <div class="screen-label"><span>上屏</span><small>内容</small></div>
+            <h3>故事留在眼前。</h3>
+            <p>正文、漫画、视频。字距、行距、背景按你的习惯来，翻页不打断阅读。</p>
+            <ul class="side-tags" aria-label="上屏内容">
+              <li>小说</li>
+              <li>漫画</li>
+              <li>视频</li>
+              <li>订阅</li>
+            </ul>
+          </article>
+
+          <div class="spread-hinge" aria-hidden="true"><span></span></div>
+
+          <article class="screen-side">
+            <div class="screen-label"><span>下屏</span><small>掌控</small></div>
+            <h3>操作回到手边。</h3>
+            <p>封面、进度、目录、朗读、界面与设置。拇指不用离开握把，就能碰到下一步。</p>
+            <ul class="side-tags" aria-label="下屏操作">
+              <li>目录</li>
+              <li>进度</li>
+              <li>朗读</li>
+              <li>设置</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="experience-note">
+          <span>按键翻页</span>
+          <span>LB / RB 快退快进</span>
+          <span>长按 2× 快进</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="section features" id="features">
+      <div class="container">
+        <div class="section-heading">
+          <p class="eyebrow">四种打开方式</p>
+          <h2>书、画、影像、音乐，<br>各就各位。</h2>
+          <p class="section-lead">两块屏不只属于文字。挑书、切歌、选集、追更，都在同一台掌机里。</p>
+        </div>
+
+        <div class="gallery">
+          <article class="feature-card">
+            <div class="poster-frame">
+              <img src="assets/previews/reading.webp" width="720" height="900" loading="lazy" decoding="async"
+                   alt="双屏阅读预览：上屏显示小说正文，下屏显示封面、阅读进度、目录、朗读、界面与设置">
+            </div>
+            <div class="feature-copy">
+              <span class="tag">小说</span>
+              <h3>双屏阅读</h3>
+              <p>上屏读正文，下屏看封面、进度、目录和朗读。</p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="poster-frame">
+              <img src="assets/previews/shelf.webp" width="720" height="900" loading="lazy" decoding="async"
+                   alt="书架与发现预览：上屏显示书籍详情，下屏显示封面书架">
+            </div>
+            <div class="feature-copy">
+              <span class="tag">书架</span>
+              <h3>书架与发现</h3>
+              <p>上屏看详情，下屏用封面墙挑下一本。</p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="poster-frame">
+              <img src="assets/previews/discover.webp" width="720" height="900" loading="lazy" decoding="async"
+                   alt="发现好书预览：上屏显示书籍详情，下屏显示新书榜和书源发现">
+            </div>
+            <div class="feature-copy">
+              <span class="tag">发现</span>
+              <h3>发现好书</h3>
+              <p>新书榜、实时预览、书源发现与一键入架。</p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="poster-frame">
+              <img src="assets/previews/music.webp" width="720" height="900" loading="lazy" decoding="async"
+                   alt="阅读之外预览：上屏显示小说正文，下屏显示黑胶唱片样式的音乐播放器">
+            </div>
+            <div class="feature-copy">
+              <span class="tag">音乐</span>
+              <h3>阅读之外</h3>
+              <p>下屏黑胶播放器，音乐和小说共用一套手势。</p>
+            </div>
+          </article>
+        </div>
+
+        <ul class="capability-row" aria-label="更多能力">
+          <li>本地 TXT / EPUB</li>
+          <li>自定义书源</li>
+          <li>替换净化</li>
+          <li>订阅</li>
+          <li>TTS 朗读</li>
+          <li>备份恢复</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section hardware" id="hardware">
+      <div class="container hardware-inner">
+        <div class="hardware-art">
+          <img src="assets/studio.webp" width="1600" height="1400" loading="lazy" decoding="async"
+               alt="上下双屏 Android 掌机，上屏显示小说正文，下屏显示阅读控制">
+        </div>
+        <div class="hardware-copy">
+          <p class="eyebrow">为双屏掌机而做</p>
+          <h2>握在手里，<br>两块屏才算完整。</h2>
+          <p>按实际 Display 能力识别上下屏，不绑定某一块固定分辨率。Retroid Pocket Duo 的双屏模式开关、AYN Thor 重启后的显示 ID 变化，都考虑在内。</p>
+
+          <ul class="device-list">
+            <li>
+              <b>Retroid Pocket Duo</b>
+              <span>上下双屏，原生适配</span>
+            </li>
+            <li>
+              <b>AYN Thor</b>
+              <span>双屏模式开关与显示 ID 变化</span>
+            </li>
+          </ul>
+
+          <p class="hardware-note">漫画滚到底自动接下一章，视频在下屏选集、调倍速，音乐在小说与播放器之间滑动切换。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section community" id="community">
+      <div class="container">
+        <div class="download-block">
+          <div class="download-copy">
+            <p class="eyebrow">最新正式版</p>
+            <h2>下一本书，<br>就在两块屏上。</h2>
+            <p>从 GitHub Release 获取最新 APK。安装前请允许浏览器或文件管理器安装未知应用。</p>
+            <div class="download-actions">
+              <a class="button button-primary button-large"
+                 href="https://legado-duo.pages.dev/download/v3.26.122522/legado_app_3.26.122522.apk"
+                 target="_blank" rel="noopener"
+                 data-download-link>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>下载最新 APK</span>
+              </a>
+              <a class="button button-quiet button-large"
+                 href="history.html">历史版本</a>
+            </div>
+            <p class="release-line">
+              最新版本 <span data-release-version>v3.26.122522</span>
+              · <span data-release-date>2026.12.25</span>
+              · 约 <span data-release-size>16.1 MB</span>
+              · <a href="https://github.com/moke8/legado/releases/tag/v3.26.122522" target="_blank" rel="noopener" data-release-link>更新说明</a>
+            </p>
+            <p class="github-fallback">中转暂时不可用时，<a href="https://github.com/moke8/legado/releases/download/v3.26.122522/legado_app_3.26.122522.apk" target="_blank" rel="noopener">从 GitHub 直链下载</a>。</p>
+            <p class="help-line">第一次使用？下载后导入书源或本地书籍即可开始。<a href="https://www.yuque.com/legado/wiki" target="_blank" rel="noopener">查看使用帮助</a></p>
+          </div>
+          <div class="download-mark" aria-hidden="true">
+            <span class="mark-ring"></span>
+            <img src="assets/app-icon.png" width="512" height="512" loading="lazy" decoding="async" alt="">
+          </div>
+        </div>
+
+        <div class="section-heading community-heading">
+          <p class="eyebrow">社区与支持</p>
+          <h2>读完这一页，<br>来群里坐坐。</h2>
+          <p class="section-lead">使用问题、版本交流、阅读分享，都可以在 QQ 群里聊。如果阅读·DUO 陪了你一段时间，也欢迎请作者喝杯咖啡。</p>
+        </div>
+
+        <div class="community-grid">
+          <article class="community-card qq-card">
+            <div class="community-copy">
+              <span class="community-label">QQ 交流群</span>
+              <h3>1128436730</h3>
+              <p>扫码加入，或点按钮复制群号。软件内的「关于」页也能找到同一个群。</p>
+              <div class="community-actions">
+                <button class="button button-dark button-small" type="button" data-copy-qq>
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>复制群号</span>
+                </button>
+                <span class="qr-hint">点击二维码放大</span>
+              </div>
+            </div>
+            <button class="qr-button" type="button" data-qr-open="qq" aria-label="放大 QQ 群二维码">
+              <img src="assets/qq-group.png" width="600" height="600" loading="lazy" decoding="async" alt="阅读·DUO QQ 交流群二维码">
+            </button>
+          </article>
+
+          <article class="community-card donate-card">
+            <div class="community-copy">
+              <span class="community-label">打赏支持</span>
+              <h3>请作者喝杯咖啡</h3>
+              <p>开发不易，感谢你的支持。微信扫码即可打赏。</p>
+              <div class="community-actions">
+                <span class="qr-hint">点击二维码放大</span>
+              </div>
+            </div>
+            <button class="qr-button" type="button" data-qr-open="donate" aria-label="放大微信赞赏码">
+              <img src="assets/donate.png" width="480" height="480" loading="lazy" decoding="async" alt="微信赞赏码">
+            </button>
+          </article>
+        </div>
+
+        <p class="community-note">软件不提供任何书源或内容，请自行导入书源或本地书籍。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="阅读·DUO 首页">
+          <img src="assets/app-icon.png" width="40" height="40" alt="">
+          <span class="brand-copy">
+            <strong>阅读·DUO</strong>
+            <small>Legado 双屏版</small>
+          </span>
+        </a>
+        <p>为上下双屏掌机打造的开源阅读器。基于开源阅读（Legado）。</p>
+      </div>
+
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="https://github.com/moke8/legado" target="_blank" rel="noopener">GitHub 源码</a>
+        <a href="history.html">历史版本</a>
+        <a href="https://github.com/moke8/legado/releases" target="_blank" rel="noopener">Release 日志</a>
+        <a href="https://www.yuque.com/legado/wiki" target="_blank" rel="noopener">使用帮助</a>
+        <a href="https://github.com/moke8/legado/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+      </nav>
+
+      <div class="footer-bottom">
+        <p>© 2026 阅读·DUO</p>
+        <p>Retroid Pocket Duo、AYN Thor 等设备名称仅用于说明兼容性，与设备厂商无关。</p>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="qr-dialog" id="qr-dialog" aria-labelledby="qr-title">
+    <form method="dialog">
+      <button class="qr-close" aria-label="关闭二维码" type="submit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <img class="qr-dialog-image" src="assets/qq-group.png" width="600" height="600" alt="">
+    <h2 id="qr-title">QQ 交流群</h2>
+    <p data-qr-caption>扫码加入阅读·DUO 交流群。</p>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
