@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/coverPickerOverlay"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#A00E1118"
+    android:clickable="true"
+    android:focusable="false"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:id="@+id/llCoverPickerCard"
+        android:layout_width="660dp"
+        android:layout_height="540dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_dual_update_card"
+        android:elevation="18dp"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="17dp"
+            android:paddingEnd="20dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:includeFontPadding="false"
+                    android:text="@string/dual_cover_picker_title"
+                    android:textColor="@color/primaryText"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/btnCoverPickerClose"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_dual_cover_close"
+                    android:clickable="true"
+                    android:contentDescription="@string/close"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_baseline_close"
+                    android:tint="#686D7D" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvCoverPickerBook"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/tv_text_summary"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvCoverPickerStatus"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:includeFontPadding="false"
+                    android:text="@string/dual_cover_picker_searching"
+                    android:textColor="#676C7F"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="@string/dual_cover_picker_scope"
+                    android:textColor="#9A9EAE"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <io.legado.app.ui.widget.anima.RefreshProgressBar
+                android:id="@+id/pbCoverSearch"
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:layout_marginTop="9dp"
+                app:max_progress="100" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvCoverPicker"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingStart="20dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="8dp"
+                android:scrollbars="none" />
+
+            <LinearLayout
+                android:id="@+id/llCoverSkeleton"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/llCoverEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:background="@drawable/bg_dual_update_latest"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="?"
+                    android:textColor="#A9ADBD"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:includeFontPadding="false"
+                    android:text="@string/dual_cover_picker_empty_title"
+                    android:textColor="@color/primaryText"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:lineSpacingExtra="3dp"
+                    android:text="@string/dual_cover_picker_empty_desc"
+                    android:textColor="@color/tv_text_summary"
+                    android:textSize="11sp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btnCoverEmptyClose"
+                        android:layout_width="108dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_dual_screenshot_action"
+                        android:clickable="true"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="@string/close"
+                        android:textColor="@color/dual_screenshot_action_text"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnCoverRetry"
+                        android:layout_width="118dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="9dp"
+                        android:background="@drawable/bg_dual_screenshot_action"
+                        android:clickable="true"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="@string/dual_cover_picker_retry"
+                        android:textColor="@color/dual_screenshot_action_text"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="13dp">
+
+            <TextView
+                android:id="@+id/tvCoverPickerNote"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:includeFontPadding="false"
+                android:text="@string/dual_cover_picker_note"
+                android:textColor="#8B91A3"
+                android:textSize="9.5sp" />
+
+            <TextView
+                android:id="@+id/tvCoverPickerKeys"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/dual_cover_picker_keys_grid"
+                android:textColor="#6E7387"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
