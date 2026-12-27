@@ -13,8 +13,17 @@ object AppUpdate {
         val tagName: String,
         val updateLog: String,
         val downloadUrl: String,
-        val fileName: String
+        val fileName: String,
+        val versionName: String = "",
+        val size: Long? = null,
+        val sha256: String? = null,
+        val publishedAt: String? = null,
+        val releaseUrl: String? = null
     )
+
+    val update: AppUpdateInterface by lazy {
+        AppUpdateCloud
+    }
 
     interface AppUpdateInterface {
 

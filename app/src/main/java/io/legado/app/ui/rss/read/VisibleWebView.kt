@@ -5,7 +5,7 @@ import android.util.AttributeSet
 import android.view.View
 import android.webkit.WebView
 
-class VisibleWebView(
+open class VisibleWebView(
     context: Context,
     attrs: AttributeSet? = null
 ) : WebView(context, attrs) {

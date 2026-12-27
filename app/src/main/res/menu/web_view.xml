@@ -24,6 +24,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_rotate"
+        android:title="@string/screen_rotation"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_disable_source"
         android:title="@string/disable_source"
         android:visible="false"
