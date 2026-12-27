@@ -30,7 +30,8 @@
   flex: 0 0 auto;
   box-shadow: 0 6px 16px rgba(255, 80, 70, .24);
 }
-.ui-mark svg { width: 100%; height: 100%; display: block; }
+.ui-mark svg,
+.ui-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .ui-brand {
   display: flex;
   align-items: center;
@@ -212,7 +213,8 @@ body.export .poster { transform: none !important; }
     0 16px 34px rgba(255, 76, 84, .28),
     0 0 0 1px rgba(255,255,255,.14);
 }
-.app-mark svg { width: 100%; height: 100%; display: block; }
+.app-mark svg,
+.app-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .brand-copy { display: flex; flex-direction: column; gap: 3px; }
 .brand-copy b {
   font-size: 29px;

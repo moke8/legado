@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the 720x900 JPG previews used by index.html."""
+"""Regenerate the 720px-wide JPG previews used by the promo docs."""
 from pathlib import Path
 
 from PIL import Image
@@ -20,3 +20,9 @@ image.resize((720, 960), Image.Resampling.LANCZOS).save(
     RENDERS / "preview-fourfold.jpg", quality=88, optimize=True
 )
 print("wrote renders/preview-fourfold.jpg")
+
+image = Image.open(RENDERS / "promo-turbo.png").convert("RGB")
+image.resize((720, 960), Image.Resampling.LANCZOS).save(
+    RENDERS / "preview-turbo.jpg", quality=88, optimize=True
+)
+print("wrote renders/preview-turbo.jpg")

@@ -30,23 +30,20 @@ SCALE = 2
 # Top: 16:9 panel. Bottom: 4:3 panel. They sit on the inner glass just inside
 # the grey bezel, so a 1-2px black edge remains as the screen border.
 QUADS = {
-    # Fitted to the edges of the active 16:9 glass in the official render.
-    "top": [(344.1, 407.5), (659.6, 248.8), (723.9, 456.2), (418.1, 623.1)],
-    # Fitted to the active 4:3 display edge. The right/left edges run much
-    # steeper than they do in the old outer-bezel estimate; keeping them
-    # parallel to the base's depth vanishing point avoids a twisted screen.
-    # Pulled 12px inward from the fitted active-display corners: the two top
-    # corners also move down, the two lower corners move only toward the
-    # horizontal center. This leaves the whole lower UI safely inside the
-    # rounded glass instead of touching the bezel at its corners.
-    "bottom": [(506.6, 683.4), (712.9, 548.1), (873.2, 662.0), (666.5, 799.7)],
+    # User-calibrated target corners for the 16:9 upper UI, in TL/TR/BR/BL
+    # order.
+    "top": [(342.8, 409.4), (661.3, 247.8), (726.6, 455.9), (417.5, 624.2)],
+    # User-calibrated target corners for the 4:3 lower UI, in TL/TR/BR/BL
+    # order. These are the authoritative placement points for the lower plate.
+    "bottom": [(502, 670.2), (727.7, 542.9), (881.8, 661.4), (655.7, 796.3)],
 }
-# The original content covers the full active display. The lower UI plate is
-# mapped onto the inset QUADS["bottom"] above, and the strip between the two is
-# rebuilt as bezel from the surrounding grey frame instead of revealing the
-# old orange wallpaper.
+# The original content covers the full active display and is removed over this
+# full area. QUADS above is the UI target; the remaining dark strip reads as the
+# display's black inner border. The target and cleanup quads are kept separate
+# because a small pixel change in the target does not change where the old
+# screen content lives.
 CLEAN_QUADS = {
-    "top": QUADS["top"],
+    "top": [(344.1, 407.5), (659.6, 248.8), (723.9, 456.2), (418.1, 623.1)],
     "bottom": [(494.6, 671.4), (724.9, 536.1), (885.2, 662.0), (654.5, 799.7)],
 }
 SCENES = ["reading", "shelf", "discover", "music"]
@@ -111,49 +108,26 @@ def rel_points(points):
     return [((x - ox) * SCALE, (y - oy) * SCALE) for x, y in points]
 
 
-def extend_bezel(rgb, mask):
-    """Diffuse the bezel colours inward across the screen mask.
-
-    The unknown pixels take their value from the frame just outside the mask,
-    so the removed lower screen turns into a continuous grey bezel. Only the
-    outer strip is visible; the inset UI covers the middle of the mask.
-    """
-    arr = np.asarray(rgb).astype(np.float32)
-    unknown = np.asarray(mask) > 0
-    known = ~unknown
-    arr[unknown] = arr[known].mean(axis=0)
-    for _ in range(600):
-        padded = np.pad(arr, ((1, 1), (1, 1), (0, 0)), mode="edge")
-        avg = (
-            padded[:-2, 1:-1]
-            + padded[2:, 1:-1]
-            + padded[1:-1, :-2]
-            + padded[1:-1, 2:]
-        ) * 0.25
-        arr[unknown] = avg[unknown]
-    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
-
-
 def build_base():
     source = Image.open(SOURCE).convert("RGB")
     cropped = source.crop(CROP)
     alpha = cutout_mask(cropped)
     rgb = cropped.copy()
 
-    # Remove the old screen content before upscaling.
+    # Remove the old screen content before upscaling. The black fill is allowed
+    # to grow a few pixels outside each quad so no trace of the old orange
+    # wallpaper survives at the rim. The expanded part reads as the display's
+    # black inner border.
     draw = ImageDraw.Draw(rgb)
-    top_pts = [(x - CROP[0], y - CROP[1]) for x, y in CLEAN_QUADS["top"]]
-    draw.polygon(top_pts, fill=(3, 4, 6))
-    # A centred stroke grows the dark backing a few pixels outside the quad.
-    # Without it a trace of the old orange wallpaper can survive at the
-    # bottom-left of the upper panel. The expanded part reads as the black
-    # inner border of the display.
-    draw.line(top_pts + [top_pts[0]], fill=(3, 4, 6), width=5, joint="curve")
-
-    bottom_pts = [(x - CROP[0], y - CROP[1]) for x, y in CLEAN_QUADS["bottom"]]
-    bottom_mask = Image.new("L", rgb.size, 0)
-    ImageDraw.Draw(bottom_mask).polygon(bottom_pts, fill=255)
-    rgb = extend_bezel(rgb, bottom_mask)
+    for name, quad in CLEAN_QUADS.items():
+        pts = [(x - CROP[0], y - CROP[1]) for x, y in quad]
+        draw.polygon(pts, fill=(3, 4, 6))
+        draw.line(
+            pts + [pts[0]],
+            fill=(3, 4, 6),
+            width=5 if name == "top" else 4,
+            joint="curve",
+        )
 
     rgb = rgb.resize((rgb.width * SCALE, rgb.height * SCALE), Image.Resampling.LANCZOS)
     alpha = alpha.resize((alpha.width * SCALE, alpha.height * SCALE), Image.Resampling.LANCZOS)

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RP DUO · 小说漫画影视，双屏爽看</title>
+  <link rel="stylesheet" href="styles/turbo-poster.css">
+</head>
+<body class="turbo-page">
+  <main class="turbo-poster" id="poster" aria-label="RP DUO 双屏掌机宣传图：小说、漫画、影视，双屏爽看">
+    <div class="bg-base" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+    <div class="bg-burst burst-a" aria-hidden="true"></div>
+    <div class="bg-burst burst-b" aria-hidden="true"></div>
+    <div class="bg-halftone ht-tl" aria-hidden="true"></div>
+    <div class="bg-halftone ht-br" aria-hidden="true"></div>
+
+    <svg class="bg-sparkles" viewBox="0 0 1440 1920" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <path id="spark4" d="M20 0C22.5 13 27 17.5 40 20C27 22.5 22.5 27 20 40C17.5 27 13 22.5 0 20C13 17.5 17.5 13 20 0Z"/>
+      </defs>
+      <g class="spark-white">
+        <use href="#spark4" transform="translate(1338 128) scale(1.15) rotate(10)"/>
+        <use href="#spark4" transform="translate(103 520) scale(.58) rotate(-15)"/>
+        <use href="#spark4" transform="translate(1338 680) scale(.8) rotate(18)"/>
+        <use href="#spark4" transform="translate(94 1508) scale(.72) rotate(10)"/>
+        <use href="#spark4" transform="translate(1312 1580) scale(.95) rotate(-12)"/>
+        <use href="#spark4" transform="translate(758 1765) scale(.52) rotate(20)"/>
+      </g>
+      <g class="spark-yellow">
+        <use href="#spark4" transform="translate(1286 360) scale(.55) rotate(-20)"/>
+        <use href="#spark4" transform="translate(192 770) scale(.72) rotate(12)"/>
+        <use href="#spark4" transform="translate(1250 1402) scale(.6) rotate(-8)"/>
+        <use href="#spark4" transform="translate(292 1722) scale(.45) rotate(18)"/>
+      </g>
+      <g class="spark-cyan">
+        <use href="#spark4" transform="translate(118 258) scale(.46) rotate(10)"/>
+        <use href="#spark4" transform="translate(1318 1028) scale(.44) rotate(-16)"/>
+        <use href="#spark4" transform="translate(512 1708) scale(.36) rotate(24)"/>
+        <use href="#spark4" transform="translate(1110 1768) scale(.32) rotate(-8)"/>
+      </g>
+      <g class="spark-pop">
+        <use href="#spark4" transform="translate(1262 205) scale(1.35) rotate(9)"/>
+        <use href="#spark4" transform="translate(148 455) scale(1.05) rotate(-13)"/>
+        <use href="#spark4" transform="translate(1288 592) scale(.9) rotate(15)" fill="#ffe54f"/>
+        <use href="#spark4" transform="translate(1302 1660) scale(1.0) rotate(-9)"/>
+        <use href="#spark4" transform="translate(174 1778) scale(.72) rotate(8)" fill="#ffe54f"/>
+      </g>
+      <g class="spot-dots">
+        <circle cx="160" cy="160" r="5"/><circle cx="302" cy="98" r="3"/>
+        <circle cx="1168" cy="206" r="4"/><circle cx="1384" cy="478" r="4"/>
+        <circle cx="82" cy="880" r="4"/><circle cx="1398" cy="834" r="5"/>
+        <circle cx="102" cy="1290" r="3"/><circle cx="1350" cy="1216" r="4"/>
+        <circle cx="404" cy="1792" r="4"/><circle cx="1184" cy="1510" r="3"/>
+      </g>
+    </svg>
+
+    <div class="streak streak-a" aria-hidden="true"></div>
+    <div class="streak streak-b" aria-hidden="true"></div>
+    <div class="streak streak-c" aria-hidden="true"></div>
+
+    <div class="app-badge">
+      <span class="app-mark" id="appMark"></span>
+      <span class="app-copy">
+        <b>阅读·DUO</b>
+        <small>小说漫画影视 APP</small>
+      </span>
+    </div>
+
+    <div class="headline">
+      <div class="mega-wrap rp-wrap">
+        <div class="mega-stack rp-line" data-text="RP DUO"></div>
+      </div>
+      <div class="mega-wrap cat-wrap">
+        <div class="mega-stack cat-line" data-text="小说漫画影视"></div>
+      </div>
+      <div class="mega-wrap sao-wrap">
+        <div class="mega-stack sao-line" data-text="双屏爽看！"></div>
+      </div>
+    </div>
+
+    <div class="ribbon-wrap">
+      <div class="ribbon">
+        <span>上屏沉浸</span><i class="rib-dot"></i>
+        <span>下屏掌控</span><i class="rib-dot"></i>
+        <span>爽看不停</span>
+      </div>
+    </div>
+
+    <div class="device-aura" aria-hidden="true"></div>
+    <img class="device" src="assets/device/rpduo-reading.png" alt="RP DUO 双屏掌机，屏幕上运行阅读·DUO">
+
+    <div class="cover-card novel-card">
+      <span class="card-tag tag-yellow">小说</span>
+      <div class="cover-slot" id="coverNovel"></div>
+    </div>
+
+    <div class="cover-card comic-card">
+      <span class="card-tag tag-cyan">漫画</span>
+      <div class="cover-slot" id="coverComic"></div>
+      <span class="speech-bubble">爽!</span>
+    </div>
+
+    <div class="video-card">
+      <span class="card-tag tag-red">影视</span>
+      <div class="video-frame">
+        <svg viewBox="0 0 280 188" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="video-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#152b7c"/>
+              <stop offset=".48" stop-color="#7c3b9e"/>
+              <stop offset=".78" stop-color="#ff6a77"/>
+              <stop offset="1" stop-color="#ffc05b"/>
+            </linearGradient>
+            <linearGradient id="video-hill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#31194e"/>
+              <stop offset="1" stop-color="#110821"/>
+            </linearGradient>
+            <radialGradient id="video-sun" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#fff6ae"/>
+              <stop offset=".5" stop-color="#ffd15a"/>
+              <stop offset="1" stop-color="#ff8b3b" stop-opacity=".1"/>
+            </radialGradient>
+          </defs>
+          <rect width="280" height="188" fill="url(#video-sky)"/>
+          <circle cx="203" cy="74" r="58" fill="url(#video-sun)" opacity=".9"/>
+          <circle cx="203" cy="74" r="28" fill="#fff2a8"/>
+          <g fill="#fff" opacity=".35">
+            <ellipse cx="66" cy="54" rx="48" ry="8"/>
+            <ellipse cx="118" cy="44" rx="27" ry="5"/>
+          </g>
+          <path d="M0 126C38 114 64 120 98 108C134 96 164 110 196 104C228 98 254 106 280 98V188H0Z" fill="#4a1d62" opacity=".12"/>
+          <path d="M0 144C40 132 79 144 110 129C149 111 184 132 220 120C244 112 264 117 280 111V188H0Z" fill="url(#video-hill)"/>
+          <path d="M0 164C47 152 90 164 132 153C174 142 224 156 280 143V188H0Z" fill="#0b0516"/>
+          <g fill="#0a0413">
+            <circle cx="83" cy="122" r="8"/>
+            <path d="M74 131C69 140 68 151 64 166H98C95 150 92 139 89 131Z"/>
+            <path d="M72 124C61 126 53 135 46 145C58 140 66 141 74 143Z"/>
+          </g>
+          <circle cx="143" cy="92" r="31" fill="rgba(255,255,255,.94)" stroke="#1a0704" stroke-width="4"/>
+          <path d="M133 72L162 92L133 112Z" fill="#ff3d20" stroke="#1a0704" stroke-width="4" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="sao-sticker" aria-hidden="true">
+      <svg viewBox="0 0 190 174">
+        <path d="M95 4L112 42L152 20L137 60L183 72L140 91L160 137L116 114L95 165L74 114L30 137L50 91L7 72L53 60L38 20L78 42Z"
+              fill="#ff2f1b" stroke="#1a0704" stroke-width="8" stroke-linejoin="round"/>
+        <text x="95" y="108" text-anchor="middle">爽!</text>
+      </svg>
+    </div>
+
+  </main>
+
+  <script src="scripts/rpduo.js"></script>
+  <script>
+    (() => {
+      document.querySelectorAll('.mega-stack').forEach((stack) => {
+        const text = stack.dataset.text || '';
+        stack.textContent = '';
+        for (const cls of ['mega-shadow', 'mega-outline', 'mega-white']) {
+          const layer = document.createElement('span');
+          layer.className = `mega-layer ${cls}`;
+          layer.textContent = text;
+          layer.setAttribute('aria-hidden', 'true');
+          stack.append(layer);
+        }
+        const fill = document.createElement('span');
+        fill.className = 'mega-layer mega-fill';
+        fill.textContent = text;
+        stack.append(fill);
+      });
+      document.getElementById('appMark').innerHTML = RPDUO.appIcon();
+      document.getElementById('coverNovel').innerHTML = RPDUO.coverSVG('shiri');
+      document.getElementById('coverComic').innerHTML = RPDUO.coverSVG('guimi');
+      document.documentElement.dataset.ready = '1';
+    })();
+  </script>
+</body>
+</html>

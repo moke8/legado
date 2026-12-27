@@ -14,4 +14,5 @@ node scripts/render-screens.cjs
 python3 scripts/compose-device.py
 node scripts/render.cjs
 node scripts/render-media-poster.cjs
+node scripts/render-turbo-poster.cjs
 python3 scripts/make-previews.py

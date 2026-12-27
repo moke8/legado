@@ -285,7 +285,8 @@ body { color: var(--ivory); font-family: 'Noto Sans SC', sans-serif; }
     0 12px 28px rgba(255, 76, 84, .25),
     0 0 0 1px rgba(255, 255, 255, .12);
 }
-.app-mark svg { display: block; width: 100%; height: 100%; }
+.app-mark svg,
+.app-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .brand-copy { display: flex; flex-direction: column; gap: 4px; }
 .brand-copy b {
   font-size: 28px;
