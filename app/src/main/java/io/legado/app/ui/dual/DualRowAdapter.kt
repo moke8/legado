@@ -50,6 +50,13 @@ class DualRowAdapter(
         notifyDataSetChanged()
     }
 
+    var showSelection = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (selectedPosition in items.indices) notifyItemChanged(selectedPosition)
+        }
+
     fun setSelected(position: Int) {
         if (items.isEmpty()) return
         val next = position.coerceIn(0, items.lastIndex)
@@ -87,7 +94,7 @@ class DualRowAdapter(
         androidx.recyclerview.widget.RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: DualRowItem, position: Int) = binding.run {
-            val selected = position == selectedPosition
+            val selected = showSelection && position == selectedPosition
             tvRowTitle.text = item.title
             tvRowSub.text = item.subtitle
             tvRowSub.visibility = if (item.subtitle.isBlank()) View.GONE else View.VISIBLE

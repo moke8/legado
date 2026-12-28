@@ -948,6 +948,7 @@ class DualShelfPresentation(
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (headerFocus >= 0) clearHeaderFocus()
             ImeInputHelper.clearFocusIfTouchOutside(currentInputView(), ev)
         }
         return super.dispatchTouchEvent(ev)
@@ -1541,6 +1542,7 @@ class DualShelfPresentation(
             rssSortsLoading = false
             rssSortResolveToken++
         }
+        if (headerFocus >= 0) clearHeaderFocus()
         page = target
         if (target != Page.CHOOSER) {
             hideModalChooser()
@@ -1915,6 +1917,7 @@ class DualShelfPresentation(
     private fun toggleMulti(force: Boolean? = null) {
         val next = force ?: !multiMode
         if (next == multiMode) return
+        if (page == Page.SHELF && headerFocus >= 0) clearHeaderFocus()
         multiMode = next
         checked.clear()
         if (!multiMode) closeSearch()
@@ -2045,7 +2048,7 @@ class DualShelfPresentation(
 
     fun select(url: String) {
         selectedUrl = url
-        shelfAdapter.setSelected(url)
+        if (page != Page.SHELF || headerFocus < 0) shelfAdapter.setSelected(url)
     }
 
     fun submitBooks(books: List<Book>, selectedUrl: String?, groups: List<BookGroup>) {
@@ -2078,7 +2081,8 @@ class DualShelfPresentation(
             selectedUrl = book.bookUrl
             host.onShelfBookSelected(book)
         }
-        shelfAdapter.submit(displayBooks, selectedUrl, multiMode, checked)
+        val focusedUrl = if (page == Page.SHELF && headerFocus >= 0) null else selectedUrl
+        shelfAdapter.submit(displayBooks, focusedUrl, multiMode, checked)
         shelfPageBinding.tvShelfEmpty.visibility =
             if (displayBooks.isEmpty()) View.VISIBLE else View.GONE
         shelfPageBinding.rvShelf.visibility =
@@ -2092,9 +2096,12 @@ class DualShelfPresentation(
     }
 
     private fun renderGroupChips() = shelfPageBinding.run {
+        val restoreFocus = page == Page.SHELF && !multiMode && headerFocus >= 0
+        val focusedGroup = if (restoreFocus) llGroupChips.getChildAt(headerFocus)?.tag else null
         llGroupChips.removeAllViews()
         fun addChip(label: String, groupId: Long?, selected: Boolean, onClick: () -> Unit) {
             val chip = TextView(context)
+            chip.tag = groupId
             chip.text = label
             chip.textSize = 11f
             chip.includeFontPadding = false
@@ -2126,6 +2133,10 @@ class DualShelfPresentation(
                     refreshShelfBooks()
                 }
             }
+        if (restoreFocus) {
+            val index = visibleHeaderActions().indexOfFirst { it.tag == focusedGroup }
+            setHeaderFocus(index.coerceAtLeast(0))
+        }
     }
 
     private fun dp(value: Int): Int =
@@ -2467,7 +2478,7 @@ class DualShelfPresentation(
     ) = listPageBinding.run {
         pageHeader.visibility = if (showHeader) View.VISIBLE else View.GONE
         btnPageBack.visibility = if (showBack) View.VISIBLE else View.GONE
-        headerFocus = -1
+        if (headerFocus >= 0) clearHeaderFocus()
         if (page != Page.SOURCES) {
             llSourceTypeRow.visibility = View.GONE
             sourceTypeFilterFocused = false
@@ -3856,7 +3867,7 @@ class DualShelfPresentation(
                 )
             }
         }
-        val selectedSource = if (discoverFocusIsKinds) -1 else discoverSourceIndex
+        val selectedSource = if (discoverFocusIsKinds || headerFocus >= 0) -1 else discoverSourceIndex
         val selectedKind = if (discoverFocusIsKinds) discoverKindIndex else -1
         discoverAdapter.submit(rows, selectedSource, selectedKind)
         discoverLetterTargets = buildMap {
@@ -4138,6 +4149,13 @@ class DualShelfPresentation(
     }
 
     private fun handleDiscoverKey(code: Int, event: KeyEvent): Boolean {
+        if (headerFocus >= 0) return handleHeaderFocusKey(code, event)
+        if (code == KeyEvent.KEYCODE_DPAD_UP &&
+            (discoverSources.isEmpty() || (!discoverFocusIsKinds && discoverSourceIndex <= 0))
+        ) {
+            setHeaderFocus(0)
+            return true
+        }
         if (discoverSources.isEmpty()) return true
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP,
@@ -9331,6 +9349,17 @@ class DualShelfPresentation(
     }
 
     private fun handleShelfKey(code: Int, event: KeyEvent): Boolean {
+        if (headerFocus >= 0) return handleHeaderFocusKey(code, event)
+        if (code == KeyEvent.KEYCODE_DPAD_UP) {
+            val span = (shelfPageBinding.rvShelf.layoutManager as? GridLayoutManager)?.spanCount ?: 4
+            if (displayBooks.indexOfFirst { it.bookUrl == selectedUrl } < span) {
+                val buttons = visibleHeaderActions()
+                val index = if (multiMode) buttons.indexOf(shelfPageBinding.btnMultiSelectAll)
+                    else buttons.indexOfFirst { it.tag == activeGroupId }
+                setHeaderFocus(index.coerceAtLeast(0))
+                return true
+            }
+        }
         val confirm = DualKeyBindings.matches(context, DualKeyBindings.CONFIRM, code)
         val detail = DualKeyBindings.matches(context, DualKeyBindings.DETAIL, code)
         val multi = DualKeyBindings.matches(context, DualKeyBindings.MULTI, code)
@@ -9717,7 +9746,15 @@ class DualShelfPresentation(
         return true
     }
 
-    private fun visibleHeaderActions(): List<TextView> {
+    private fun visibleHeaderActions(): List<View> {
+        if (page == Page.SHELF) return shelfPageBinding.run {
+            if (multiMode) {
+                listOf(btnMultiExit, btnMultiSelectAll, btnMultiAssign, btnMultiRemove)
+            } else {
+                List(llGroupChips.childCount) { llGroupChips.getChildAt(it) }
+            }
+        }
+        if (page == Page.DISCOVER) return listOf(discoverPageBinding.btnDiscoverManage)
         if (listPageBinding.pageHeader.visibility != View.VISIBLE) return emptyList()
         val list = mutableListOf<TextView>()
         if (listPageBinding.btnPageAction.visibility == View.VISIBLE) {
@@ -9732,6 +9769,29 @@ class DualShelfPresentation(
     private fun setHeaderFocus(index: Int) {
         val buttons = visibleHeaderActions()
         headerFocus = if (index in buttons.indices) index else -1
+        if (page == Page.SHELF || page == Page.DISCOVER || page == Page.RSS) {
+            buttons.forEachIndexed { i, button ->
+                button.foreground = if (i == headerFocus) {
+                    GradientBorderDrawable(dp(3).toFloat(), dp(12).toFloat())
+                } else null
+            }
+            buttons.getOrNull(headerFocus)?.let { button ->
+                button.post {
+                    if (button.foreground != null) {
+                        button.requestRectangleOnScreen(Rect(0, 0, button.width, button.height))
+                    }
+                }
+            }
+            when (page) {
+                Page.SHELF -> shelfAdapter.setSelected(if (headerFocus < 0) selectedUrl else null)
+                Page.DISCOVER -> discoverAdapter.setSelection(
+                    if (headerFocus < 0) discoverSourceIndex else -1, -1
+                )
+                Page.RSS -> listAdapter.showSelection = headerFocus < 0
+                else -> Unit
+            }
+            return
+        }
         val actionFocused = headerFocus >= 0 &&
             buttons.getOrNull(headerFocus) === listPageBinding.btnPageAction
         val primaryFocused = headerFocus >= 0 &&
@@ -9750,12 +9810,7 @@ class DualShelfPresentation(
     }
 
     private fun clearHeaderFocus() {
-        headerFocus = -1
-        listPageBinding.btnPageAction.setBackgroundResource(
-            if (listActionIconOnly) R.drawable.bg_dual_more_button
-            else R.drawable.bg_dual_action_chip
-        )
-        listPageBinding.btnPagePrimary.setBackgroundResource(R.drawable.bg_dual_primary_button)
+        setHeaderFocus(-1)
     }
 
     private fun handleHeaderFocusKey(code: Int, event: KeyEvent): Boolean {
@@ -9774,6 +9829,9 @@ class DualShelfPresentation(
                 setHeaderFocus((headerFocus + 1) % buttons.size)
                 return true
             }
+
+            code == KeyEvent.KEYCODE_DPAD_UP &&
+                (page == Page.SHELF || page == Page.DISCOVER || page == Page.RSS) -> return true
 
             code == KeyEvent.KEYCODE_DPAD_UP ||
                 code == KeyEvent.KEYCODE_DPAD_DOWN -> {

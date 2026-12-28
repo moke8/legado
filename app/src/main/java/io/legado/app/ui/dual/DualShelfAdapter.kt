@@ -112,12 +112,13 @@ class DualShelfAdapter(
         fun bindSelection(book: Book) = binding.run {
             val context = root.context
             val hasProgress = book.durChapterIndex > 0 || !book.durChapterTitle.isNullOrBlank()
-            val selected = !multiMode && book.bookUrl == selectedUrl
-            tvAction.visibility = if (selected) android.view.View.VISIBLE else android.view.View.GONE
+            val selected = book.bookUrl == selectedUrl
+            val showActions = selected && !multiMode
+            tvAction.visibility = if (showActions) android.view.View.VISIBLE else android.view.View.GONE
             tvAction.text = "A " + context.getString(
                 if (hasProgress) R.string.continue_read else R.string.start_read
             )
-            ivEdit.visibility = if (selected) android.view.View.VISIBLE else android.view.View.GONE
+            ivEdit.visibility = if (showActions) android.view.View.VISIBLE else android.view.View.GONE
             tvCheck.visibility = if (multiMode) android.view.View.VISIBLE else android.view.View.GONE
             val isChecked = multiMode && book.bookUrl in checked
             tvCheck.text = if (isChecked) "✓" else ""
