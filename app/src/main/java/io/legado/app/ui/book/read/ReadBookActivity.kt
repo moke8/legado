@@ -170,6 +170,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import kotlin.math.abs
 
 /**
  * 阅读界面
@@ -272,6 +273,43 @@ class ReadBookActivity : BaseReadBookActivity(),
     override val headerHeight: Int get() = binding.readView.curPage.headerHeight
     private val nextPageDebounce by lazy { Debounce { keyPage(PageDirection.NEXT) } }
     private val prevPageDebounce by lazy { Debounce { keyPage(PageDirection.PREV) } }
+    private var joystickScrollAxis = 0f
+    private var joystickScrollRemainder = 0f
+    private var joystickScrollLastFrameNs = 0L
+    private var joystickScrollLoopRunning = false
+    private val joystickScrollRunnable = object : Runnable {
+        override fun run() {
+            if (!joystickScrollLoopRunning) return
+            if (!isJoystickScrollAvailable()) {
+                stopJoystickScroll()
+                return
+            }
+            val now = System.nanoTime()
+            val dt = if (joystickScrollLastFrameNs == 0L) {
+                0f
+            } else {
+                ((now - joystickScrollLastFrameNs) / 1_000_000_000f)
+                    .coerceIn(0f, 0.05f)
+            }
+            joystickScrollLastFrameNs = now
+            if (dt > 0f) {
+                val speed = joystickScrollSpeed(joystickScrollAxis)
+                if (speed != 0f) {
+                    val delta = speed * dt + joystickScrollRemainder
+                    val offset = delta.toInt()
+                    joystickScrollRemainder = delta - offset
+                    if (offset != 0) {
+                        binding.readView.scrollByDual(offset)
+                    }
+                } else {
+                    joystickScrollRemainder = 0f
+                }
+            }
+            if (joystickScrollLoopRunning) {
+                binding.readView.postOnAnimation(this)
+            }
+        }
+    }
     private var bookChanged = false
     private var dualPortraitMode = false
     private var dualPortraitRestoreOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -1325,8 +1363,11 @@ class ReadBookActivity : BaseReadBookActivity(),
         upSystemUiVisibility()
         if (hasFocus) {
             binding.readMenu.upBrightnessState()
-        } else if (!menuLayoutIsVisible) {
-            ReadBook.cancelPreDownloadTask()
+        } else {
+            stopJoystickScroll()
+            if (!menuLayoutIsVisible) {
+                ReadBook.cancelPreDownloadTask()
+            }
         }
     }
 
@@ -1403,6 +1444,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onPause() {
+        stopJoystickScroll()
         stopDualOrientationSensor()
         cancelDualPortraitOrientationCheck()
         // 恢复临时翻页配置，避免离开界面时把强制值写入书籍配置。
@@ -1972,6 +2014,9 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 鼠标滚轮事件
      */
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (handleJoystickScrollEvent(event)) {
+            return true
+        }
         if (0 != (event.source and InputDevice.SOURCE_CLASS_POINTER)) {
             if (event.action == MotionEvent.ACTION_SCROLL) {
                 val axisValue = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
@@ -1986,6 +2031,97 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
         }
         return super.onGenericMotionEvent(event)
+    }
+
+    private fun handleJoystickScrollEvent(event: MotionEvent): Boolean {
+        if (!isJoystickScrollAvailable()) return false
+        val source = event.source
+        if ((source and InputDevice.SOURCE_JOYSTICK) == 0 &&
+            (source and InputDevice.SOURCE_GAMEPAD) == 0
+        ) {
+            return false
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                val axis = rightStickVerticalValue(event)
+                if (abs(axis) > JOYSTICK_SCROLL_DEADZONE) {
+                    updateJoystickScroll(axis)
+                    return true
+                }
+                if (joystickScrollLoopRunning) {
+                    stopJoystickScroll()
+                    return true
+                }
+            }
+
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> {
+                if (joystickScrollLoopRunning) {
+                    stopJoystickScroll()
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun rightStickVerticalValue(event: MotionEvent): Float {
+        val ry = event.getAxisValue(MotionEvent.AXIS_RY)
+        val rz = event.getAxisValue(MotionEvent.AXIS_RZ)
+        return if (abs(rz) > abs(ry)) rz else ry
+    }
+
+    private fun isJoystickScrollAvailable(): Boolean {
+        if (!binding.readView.isScroll) return false
+        if (ReadBook.pageAnim() != PageAnim.scrollPageAnim) return false
+        if (dualPortraitMode && isDualPortraitDisplayed()) return false
+        if (menuLayoutIsVisible || isShowingSearchResult ||
+            binding.readView.isTextSelected
+        ) {
+            return false
+        }
+        if (dualConfigActive || videoPlayer != null || dualMangaActive) return false
+        if (isLocalScreenshotShowing() ||
+            dualReaderPresentation?.isScreenshotResultShowing() == true
+        ) {
+            return false
+        }
+        return true
+    }
+
+    private fun joystickScrollSpeed(axis: Float): Float {
+        val strength = ((abs(axis) - JOYSTICK_SCROLL_DEADZONE) /
+            (1f - JOYSTICK_SCROLL_DEADZONE)).coerceIn(0f, 1f)
+        if (strength <= 0f) return 0f
+        val speed = strength * JOYSTICK_SCROLL_MAX_SPEED
+        return if (axis < 0f) -speed else speed
+    }
+
+    private fun updateJoystickScroll(axis: Float) {
+        if (abs(axis) <= JOYSTICK_SCROLL_DEADZONE) {
+            stopJoystickScroll()
+            return
+        }
+        val delegate = binding.readView.pageDelegate
+        if (delegate?.isRunning == true) {
+            delegate.abortAnim()
+        }
+        joystickScrollAxis = axis
+        if (!joystickScrollLoopRunning) {
+            joystickScrollLoopRunning = true
+            joystickScrollRemainder = 0f
+            joystickScrollLastFrameNs = System.nanoTime()
+            binding.readView.postOnAnimation(joystickScrollRunnable)
+        }
+    }
+
+    private fun stopJoystickScroll() {
+        if (!joystickScrollLoopRunning && joystickScrollAxis == 0f) return
+        joystickScrollLoopRunning = false
+        joystickScrollAxis = 0f
+        joystickScrollRemainder = 0f
+        joystickScrollLastFrameNs = 0L
+        binding.readView.removeCallbacks(joystickScrollRunnable)
     }
 
     /**
@@ -3244,6 +3380,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onDestroy() {
+        stopJoystickScroll()
         stopDualScreenMonitor()
         stopVideoPlayback()
         DualNovelLayoutState.update(this, false, false)
@@ -3369,6 +3506,8 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     companion object {
         const val RESULT_DELETED = 100
+        private const val JOYSTICK_SCROLL_DEADZONE = 0.15f
+        private const val JOYSTICK_SCROLL_MAX_SPEED = 1200f
     }
 
 }
