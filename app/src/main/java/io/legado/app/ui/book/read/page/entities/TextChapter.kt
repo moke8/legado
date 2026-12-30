@@ -314,6 +314,7 @@ data class TextChapter(
                 content.contains("<img", ignoreCase = true)
             }
         }
+        val landscapeFullPage = DualNovelLayoutState.isLandscapeFullPage()
         dualPairLayout = dualSnapshot != null
         dualPairMainIsFirst = dualSnapshot?.mainIsFirst ?: true
         layout = TextChapterLayout(
@@ -323,7 +324,8 @@ data class TextChapter(
             dualLowerPages,
             book,
             bookContent,
-            dualSnapshot
+            dualSnapshot,
+            landscapeFullPage
         )
     }
 

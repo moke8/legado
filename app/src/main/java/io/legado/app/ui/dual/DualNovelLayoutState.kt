@@ -46,23 +46,35 @@ object DualNovelLayoutState {
     @Volatile
     private var textScale = 1f
 
+    /** 横屏双屏小说的下屏预览需要和上屏连续滚动时，页面高度至少撑满一屏。 */
+    @Volatile
+    private var landscapeFullPage = false
+
     /**
      * 更新双页模式状态。返回 true 表示页面分页条件发生变化，需要重新排版当前章节。
      */
-    fun update(context: Context, enabled: Boolean, mainIsFirst: Boolean): Boolean {
+    fun update(
+        context: Context,
+        enabled: Boolean,
+        mainIsFirst: Boolean,
+        landscapeFullPage: Boolean = false
+    ): Boolean {
         val oldEnabled = this.enabled
         val oldMainIsFirst = this.mainIsFirst
         val oldWidth = lowerPortraitWidth
         val oldHeight = lowerPortraitHeight
         val oldScale = textScale
+        val oldLandscapeFullPage = this.landscapeFullPage
         if (!enabled) {
             this.enabled = false
-            return oldEnabled
+            this.landscapeFullPage = landscapeFullPage
+            return oldEnabled || oldLandscapeFullPage != landscapeFullPage
         }
         val displays = DualScreenHelper.findDisplays(context)
         if (displays == null) {
             this.enabled = false
-            return oldEnabled
+            this.landscapeFullPage = false
+            return oldEnabled || oldLandscapeFullPage
         }
         val lower = displays.bottom
         val mode = lower.mode
@@ -70,7 +82,8 @@ object DualNovelLayoutState {
         val height = max(mode.physicalWidth, mode.physicalHeight)
         if (width <= 0 || height <= 0) {
             this.enabled = false
-            return oldEnabled
+            this.landscapeFullPage = false
+            return oldEnabled || oldLandscapeFullPage
         }
         val lowerPpi = DualScreenHelper.physicalPpi(lower)
         val upperPpi = DualScreenHelper.physicalPpi(displays.top)
@@ -87,6 +100,7 @@ object DualNovelLayoutState {
             (lowerDensity / upperDensity).coerceIn(0.5f, 2.5f)
         }
         this.enabled = true
+        this.landscapeFullPage = false
         this.mainIsFirst = mainIsFirst
         this.lowerPortraitWidth = width
         this.lowerPortraitHeight = height
@@ -95,8 +109,11 @@ object DualNovelLayoutState {
             oldMainIsFirst != mainIsFirst ||
             oldWidth != width ||
             oldHeight != height ||
-            abs(oldScale - scale) > 0.001f
+            abs(oldScale - scale) > 0.001f ||
+            oldLandscapeFullPage
     }
+
+    fun isLandscapeFullPage(): Boolean = landscapeFullPage
 
     fun snapshot(): Snapshot? {
         if (!enabled) return null

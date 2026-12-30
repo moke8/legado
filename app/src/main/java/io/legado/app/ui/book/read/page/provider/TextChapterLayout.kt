@@ -48,6 +48,7 @@ class TextChapterLayout(
     private val book: Book,
     private val bookContent: BookContent,
     private val dualSnapshot: DualNovelLayoutState.Snapshot?,
+    private val fullPageHeight: Boolean = false,
 ) {
 
     @Volatile
@@ -250,6 +251,12 @@ class TextChapterLayout(
         textPage.isCompleted = true
         textPage.textChapter = textChapter
         textPage.upLinesPosition()
+        if (fullPageHeight) {
+            // 横屏双屏滚动时，下屏预览按下一整页同步滚动；
+            // 标题页、图片页等短页也至少占满一屏，避免上屏视口已经露出下一页、
+            // 下屏又重复显示同一页。
+            textPage.height = textPage.height.coerceAtLeast(visibleHeight.toFloat())
+        }
         textPage.upRenderHeight()
         lastCompletedPage = textPage
         if (dualPairMode) {
