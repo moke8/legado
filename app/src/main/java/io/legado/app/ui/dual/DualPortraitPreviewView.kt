@@ -27,7 +27,8 @@ import kotlin.math.abs
 /** 下屏预览里的一个内容块：一段正文，或一张图片。 */
 data class DualPreviewBlock(
     val text: String = "",
-    val imageSrc: String = ""
+    val imageSrc: String = "",
+    val paragraphBreak: Boolean = false
 ) {
     val isImage: Boolean get() = imageSrc.isNotEmpty()
 }
@@ -50,7 +51,8 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         val bitmap: Bitmap? = null,
         val imageLeft: Int = 0,
         val imageWidth: Int = 0,
-        val height: Int = 0
+        val height: Int = 0,
+        val gapAfter: Int = 0
     )
 
     private var previewBlocks: List<DualPreviewBlock> = emptyList()
@@ -172,6 +174,10 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         ) {
             return
         }
+        if (previewBlocks != blocks) {
+            // 切换页面时先清掉上一页的滚动比例，避免新内容沿用旧偏移闪一下。
+            scrollProgress = 0f
+        }
         previewBlocks = blocks
         this.alignBottom = alignBottom
         this.anchorBlockCount = anchorBlockCount
@@ -232,8 +238,13 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             color = ReadBookConfig.durConfig.curTextColor()
             textSize = sourcePaint.textSize * textScale
         }
-        val extraLineSpacing = ChapterProvider.contentPaintTextHeight * textScale *
-            ChapterProvider.lineSpacingExtra
+        val lineSpacingMultiplier = ChapterProvider.lineSpacingExtra
+        val lineSpacingLeading =
+            textPaint.fontMetrics.leading.coerceAtLeast(0f) * lineSpacingMultiplier
+        val paragraphGap = (
+            ChapterProvider.contentPaintTextHeight * textScale *
+                ReadBookConfig.paragraphSpacing / 10f
+            ).toInt().coerceAtLeast(0)
         val laidOut = ArrayList<LaidOutBlock>(previewBlocks.size)
         var totalHeight = 0
         for (block in previewBlocks) {
@@ -244,15 +255,19 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                     runCatching {
                         BitmapUtils.decodeBitmap(
                             file.absolutePath,
-                            availableWidth,
-                            availableHeight
+                            availableWidth
                         )
                     }.getOrNull()
                 } else {
                     null
                 }
                 if (bitmap == null) {
-                    laidOut.add(LaidOutBlock(height = 0))
+                    laidOut.add(
+                        LaidOutBlock(
+                            height = 0,
+                            gapAfter = if (block.paragraphBreak) paragraphGap else 0
+                        )
+                    )
                     continue
                 }
                 val bitmapWidth = bitmap.width.coerceAtLeast(1)
@@ -261,21 +276,16 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 var drawHeight = (bitmapHeight * drawWidth / bitmapWidth.toFloat())
                     .toInt()
                     .coerceAtLeast(1)
-                if (drawHeight > availableHeight) {
-                    drawHeight = availableHeight
-                    drawWidth = (bitmapWidth * drawHeight / bitmapHeight.toFloat())
-                        .toInt()
-                        .coerceAtLeast(1)
-                }
                 laidOut.add(
                     LaidOutBlock(
                         bitmap = bitmap,
                         imageLeft = ((availableWidth - drawWidth) / 2).coerceAtLeast(0),
                         imageWidth = drawWidth,
-                        height = drawHeight
+                        height = drawHeight,
+                        gapAfter = if (block.paragraphBreak) paragraphGap else 0
                     )
                 )
-                totalHeight += drawHeight
+                totalHeight += drawHeight + if (block.paragraphBreak) paragraphGap else 0
             } else {
                 if (block.text.isEmpty()) continue
                 val spanned = buildIndentedText(block.text, textPaint)
@@ -284,17 +294,20 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 )
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setIncludePad(false)
-                    .setLineSpacing(extraLineSpacing, 1f)
+                    // 上屏行距是 textHeight * lineSpacingExtra；StaticLayout 的基础行高
+                    // 不含 leading，这里用缩放倍数并补上 leading 来匹配。
+                    .setLineSpacing(lineSpacingLeading, lineSpacingMultiplier)
                     .build()
                 val lineHeight = layout.height
                 laidOut.add(
                     LaidOutBlock(
                         layout = layout,
                         textPaint = textPaint,
-                        height = lineHeight
+                        height = lineHeight,
+                        gapAfter = if (block.paragraphBreak) paragraphGap else 0
                     )
                 )
-                totalHeight += lineHeight
+                totalHeight += lineHeight + if (block.paragraphBreak) paragraphGap else 0
             }
         }
         laidOutBlocks = laidOut
@@ -302,7 +315,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         anchorHeight = when {
             anchorBlockCount <= 0 -> totalHeight
             anchorBlockCount >= laidOut.size -> totalHeight
-            else -> laidOut.take(anchorBlockCount).sumOf { it.height }
+            else -> laidOut.take(anchorBlockCount).sumOf { it.height + it.gapAfter }
         }.coerceAtLeast(1)
         invalidate()
     }
@@ -351,13 +364,46 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             0f
         }
         canvas.translate(paddingLeftPx.toFloat(), paddingTopPx + offsetY)
+        val availableWidth = (width - paddingLeftPx - paddingRightPx).coerceAtLeast(0)
         var y = 0f
         for (block in laidOutBlocks) {
-            if (block.layout != null) {
-                block.textPaint?.color = ReadBookConfig.durConfig.curTextColor()
+            val textLayout = block.layout
+            val textPaint = block.textPaint
+            if (textLayout != null && textPaint != null) {
+                textPaint.color = ReadBookConfig.durConfig.curTextColor()
+                val baseLetterSpacing = textPaint.letterSpacing
+                val text = textLayout.text
                 canvas.save()
                 canvas.translate(0f, y)
-                block.layout.draw(canvas)
+                for (lineIndex in 0 until textLayout.lineCount) {
+                    val start = textLayout.getLineStart(lineIndex)
+                    val end = textLayout.getLineEnd(lineIndex)
+                    val rawLine = text.subSequence(start, end).toString()
+                    val lineText = rawLine.trimEnd('\n')
+                    if (lineText.isEmpty()) continue
+                    val lineLeft = textLayout.getLineLeft(lineIndex)
+                    val baseline = textLayout.getLineBaseline(lineIndex).toFloat()
+                    val isParagraphEnd = rawLine.endsWith('\n') ||
+                        end >= text.length ||
+                        (end < text.length && text[end] == '\n')
+                    var letterSpacing = baseLetterSpacing
+                    if (ReadBookConfig.textFullJustify && !isParagraphEnd &&
+                        lineText.length > 1
+                    ) {
+                        val extraTotal =
+                            (availableWidth - textLayout.getLineRight(lineIndex))
+                                .coerceAtLeast(0f)
+                        if (extraTotal > 0f) {
+                            val extraPerGap = extraTotal / (lineText.length - 1)
+                            letterSpacing =
+                                baseLetterSpacing + extraPerGap / textPaint.textSize
+                        }
+                    }
+                    textPaint.letterSpacing = letterSpacing
+                    canvas.drawText(lineText, lineLeft, baseline, textPaint)
+                    textPaint.letterSpacing = baseLetterSpacing
+                }
+                textPaint.letterSpacing = baseLetterSpacing
                 canvas.restore()
             } else if (block.bitmap != null) {
                 val dst = RectF(
@@ -368,7 +414,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 )
                 canvas.drawBitmap(block.bitmap, null, dst, imagePaint)
             }
-            y += block.height
+            y += block.height + block.gapAfter
         }
         canvas.restore()
     }

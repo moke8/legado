@@ -2414,6 +2414,10 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun pageChanged() {
         pageChanged = true
         binding.readView.onPageChange()
+        if (dualPortraitMode && isDualPortraitDisplayed() && videoPlayer == null) {
+            // 竖屏双屏翻页时立刻重建下屏，避免上屏已翻页而下屏还停留在旧页造成闪屏。
+            dualReaderPresentation?.updatePortraitPreview()
+        }
         handler.post {
             upSeekBarProgress()
             updateDualReaderPanel()

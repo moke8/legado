@@ -507,18 +507,39 @@ class ReadView(context: Context, attrs: AttributeSet) :
      */
     fun fillPage(direction: PageDirection): Boolean {
         if (direction != PageDirection.PREV && direction != PageDirection.NEXT) return false
-        val steps = if (dualPortraitDoublePage) 2 else 1
-        var moved = false
-        repeat(steps) {
-            val stepMoved = when (direction) {
+        if (dualPortraitDoublePage) {
+            // 双页模式在当前章节内直接跳到两页后的位置，只触发一次页面刷新，
+            // 避免先画一页再跳第二页造成闪屏和漏字。
+            val chapter = ReadBook.curTextChapter
+            val current = ReadBook.durPageIndex
+            if (chapter != null) {
+                val target = if (direction == PageDirection.NEXT) current + 2 else current - 2
+                if (target in 0..chapter.lastIndex) {
+                    ReadBook.setPageIndex(target)
+                    upContent(resetPageOffset = false)
+                    return true
+                }
+            }
+            // 跨章节时仍按原翻页逻辑走两步；中间不反复刷新视图。
+            val firstMoved = when (direction) {
+                PageDirection.PREV -> pageFactory.moveToPrev(false)
+                PageDirection.NEXT -> pageFactory.moveToNext(false)
+                else -> false
+            }
+            if (!firstMoved) return false
+            val secondMoved = when (direction) {
                 PageDirection.PREV -> pageFactory.moveToPrev(true)
                 PageDirection.NEXT -> pageFactory.moveToNext(true)
                 else -> false
             }
-            if (!stepMoved) return moved
-            moved = true
+            if (!secondMoved) upContent(resetPageOffset = false)
+            return true
         }
-        return moved
+        return when (direction) {
+            PageDirection.PREV -> pageFactory.moveToPrev(true)
+            PageDirection.NEXT -> pageFactory.moveToNext(true)
+            else -> false
+        }
     }
 
     /**

@@ -2048,23 +2048,38 @@ class DualReaderPresentation(
 
     private fun appendPagePreviewBlocks(page: TextPage, out: MutableList<DualPreviewBlock>) {
         val text = StringBuilder()
-        fun flushText() {
+        fun flushText(paragraphBreak: Boolean = false) {
             if (text.isNotEmpty()) {
-                out.add(DualPreviewBlock(text = text.toString()))
+                out.add(
+                    DualPreviewBlock(
+                        text = text.toString(),
+                        paragraphBreak = paragraphBreak
+                    )
+                )
                 text.setLength(0)
             }
         }
         for (line in page.lines) {
+            if (line.columns.isEmpty()) {
+                text.append(line.text)
+                if (!line.isImage && line.isParagraphEnd) flushText(true)
+                continue
+            }
             for (column in line.columns) {
                 when (column) {
                     is ImageColumn -> {
                         flushText()
-                        out.add(DualPreviewBlock(imageSrc = column.src))
+                        out.add(
+                            DualPreviewBlock(
+                                imageSrc = column.src,
+                                paragraphBreak = line.isImage
+                            )
+                        )
                     }
                     is TextColumn -> text.append(column.charData)
                 }
             }
-            if (!line.isImage && line.isParagraphEnd) text.append('\n')
+            if (!line.isImage && line.isParagraphEnd) flushText(true)
         }
         flushText()
     }
