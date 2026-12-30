@@ -6,6 +6,8 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.help.book.BookContent
+import io.legado.app.help.book.isImage
+import io.legado.app.ui.dual.DualNovelLayoutState
 import io.legado.app.ui.book.read.page.provider.LayoutProgressListener
 import io.legado.app.ui.book.read.page.provider.TextChapterLayout
 import io.legado.app.utils.fastBinarySearchBy
@@ -32,6 +34,16 @@ data class TextChapter(
 
     private val textPages = arrayListOf<TextPage>()
     val pages: List<TextPage> get() = textPages
+    private val dualLowerPages = arrayListOf<TextPage>()
+    val lowerPages: List<TextPage> get() = dualLowerPages
+
+    /** 当前章节是否使用竖屏双屏的交替双页排版。 */
+    var dualPairLayout: Boolean = false
+        private set
+
+    /** 双页排版中，上屏是否是先读的一页（用于恢复章节文本顺序）。 */
+    var dualPairMainIsFirst: Boolean = true
+        private set
 
     private var layout: TextChapterLayout? = null
 
@@ -39,6 +51,10 @@ data class TextChapter(
 
     fun getPage(index: Int): TextPage? {
         return pages.getOrNull(index)
+    }
+
+    fun getLowerPage(index: Int): TextPage? {
+        return dualLowerPages.getOrNull(index)
     }
 
     fun getPageByReadPos(readPos: Int): TextPage? {
@@ -152,8 +168,21 @@ data class TextChapter(
      */
     fun getContent(): String {
         val stringBuilder = StringBuilder()
-        pages.forEach {
-            stringBuilder.append(it.text)
+        if (!dualPairLayout) {
+            pages.forEach {
+                stringBuilder.append(it.text)
+            }
+            return stringBuilder.toString()
+        }
+        val size = maxOf(pages.size, dualLowerPages.size)
+        for (i in 0 until size) {
+            if (dualPairMainIsFirst) {
+                pages.getOrNull(i)?.let { stringBuilder.append(it.text) }
+                dualLowerPages.getOrNull(i)?.let { stringBuilder.append(it.text) }
+            } else {
+                dualLowerPages.getOrNull(i)?.let { stringBuilder.append(it.text) }
+                pages.getOrNull(i)?.let { stringBuilder.append(it.text) }
+            }
         }
         return stringBuilder.toString()
     }
@@ -224,6 +253,17 @@ data class TextChapter(
      * @return 根据索引位置获取所在页
      */
     fun getPageIndexByCharIndex(charIndex: Int): Int {
+        if (dualPairLayout && dualLowerPages.isNotEmpty()) {
+            for (i in dualLowerPages.indices.reversed()) {
+                val page = dualLowerPages[i]
+                if (page.lines.isEmpty()) continue
+                val start = page.chapterPosition
+                val end = start + page.charSize
+                if (charIndex in start until end) {
+                    return i
+                }
+            }
+        }
         val pageSize = pages.size
         if (pageSize == 0) {
             return -1
@@ -269,12 +309,21 @@ data class TextChapter(
         if (layout != null) {
             throw IllegalStateException("已经排版过了")
         }
+        val dualSnapshot = DualNovelLayoutState.snapshot()?.takeIf {
+            !book.isImage && bookContent.textList.none { content ->
+                content.contains("<img", ignoreCase = true)
+            }
+        }
+        dualPairLayout = dualSnapshot != null
+        dualPairMainIsFirst = dualSnapshot?.mainIsFirst ?: true
         layout = TextChapterLayout(
             scope,
             this,
             textPages,
+            dualLowerPages,
             book,
             bookContent,
+            dualSnapshot
         )
     }
 

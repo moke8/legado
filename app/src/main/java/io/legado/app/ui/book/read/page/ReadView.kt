@@ -508,6 +508,15 @@ class ReadView(context: Context, attrs: AttributeSet) :
     fun fillPage(direction: PageDirection): Boolean {
         if (direction != PageDirection.PREV && direction != PageDirection.NEXT) return false
         if (dualPortraitDoublePage) {
+            if (ReadBook.curTextChapter?.dualPairLayout == true) {
+                // 双页模式已经按“上屏页 + 下屏页”组成一个完整的页对，
+                // 翻页只需进入下一个页对。
+                return when (direction) {
+                    PageDirection.PREV -> pageFactory.moveToPrev(true)
+                    PageDirection.NEXT -> pageFactory.moveToNext(true)
+                    else -> false
+                }
+            }
             // 双页模式在当前章节内直接跳到两页后的位置，只触发一次页面刷新，
             // 避免先画一页再跳第二页造成闪屏和漏字。
             val chapter = ReadBook.curTextChapter

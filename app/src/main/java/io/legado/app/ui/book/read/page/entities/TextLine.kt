@@ -90,8 +90,13 @@ data class TextLine(
         return textColumns.size
     }
 
-    fun upTopBottom(durY: Float, textHeight: Float, fontMetrics: FontMetrics) {
-        lineTop = ChapterProvider.paddingTop + durY
+    fun upTopBottom(
+        durY: Float,
+        textHeight: Float,
+        fontMetrics: FontMetrics,
+        paddingTop: Int = ChapterProvider.paddingTop
+    ) {
+        lineTop = paddingTop + durY
         lineBottom = lineTop + textHeight
         lineBase = lineBottom - fontMetrics.descent
     }

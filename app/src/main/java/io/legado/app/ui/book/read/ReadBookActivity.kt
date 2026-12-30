@@ -121,6 +121,7 @@ import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.dict.DictDialog
 import io.legado.app.ui.dual.DualMangaController
+import io.legado.app.ui.dual.DualNovelLayoutState
 import io.legado.app.ui.dual.DualReaderPresentation
 import io.legado.app.ui.dual.DualScreenshotController
 import io.legado.app.ui.dual.DualShelfPresentation
@@ -809,7 +810,18 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         applyDualPageAnimConfig()
         syncDualNovelLowerScroll()
+        refreshDualNovelLayoutState()
         startDualOrientationSensor()
+    }
+
+    private fun refreshDualNovelLayoutState() {
+        val enabled = dualPortraitMode && isDualPortraitDisplayed() &&
+            getPrefBoolean(PreferKey.dualPortraitDoublePage) &&
+            ReadBook.book?.isImage != true && videoPlayer == null
+        val changed = DualNovelLayoutState.update(this, enabled, dualPortraitReverse)
+        if (changed && ReadBook.book != null) {
+            ReadBook.reloadForLayoutMode()
+        }
     }
 
     private fun syncDualNovelLowerScroll() {
@@ -3182,6 +3194,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         dualPortraitReverse = reverse
         panel?.setPortraitOrientation(reverse)
+        refreshDualNovelLayoutState()
     }
 
     private fun scheduleDualPortraitOrientationCheck() {
@@ -3213,6 +3226,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.readView.dualPortraitDoublePage = dualPortraitMode &&
             isDualPortraitDisplayed() &&
             getPrefBoolean(PreferKey.dualPortraitDoublePage)
+        refreshDualNovelLayoutState()
     }
 
     private fun showDualPortraitForceLandscapeReminder() {
@@ -3232,6 +3246,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun onDestroy() {
         stopDualScreenMonitor()
         stopVideoPlayback()
+        DualNovelLayoutState.update(this, false, false)
         unregisterDualDisplayListener()
         cancelDualPortraitOrientationCheck()
         dualMangaController.release()

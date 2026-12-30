@@ -1942,6 +1942,13 @@ class DualReaderPresentation(
 
     fun updatePortraitPreview() {
         if (!portraitMode || mangaMode) return
+        val currentChapter = ReadBook.curTextChapter
+        if (currentChapter?.dualPairLayout == true) {
+            val page = currentChapter.getLowerPage(ReadBook.durPageIndex.coerceAtLeast(0))
+            portraitPreviewView.setScrollMode(false)
+            portraitPreviewView.setDualPage(page, previewTextScale())
+            return
+        }
         if (!contentPortrait) {
             val (blocks, anchorBlocks) = buildNextPagePreview()
             portraitPreviewView.setPreviewBlocks(
@@ -1965,6 +1972,7 @@ class DualReaderPresentation(
 
     fun updatePortraitScroll(progress: Float) {
         if (!portraitMode || mangaMode || contentPortrait) return
+        if (ReadBook.curTextChapter?.dualPairLayout == true) return
         portraitPreviewView.setScrollProgress(progress)
     }
 

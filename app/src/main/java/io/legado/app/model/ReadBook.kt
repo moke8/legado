@@ -558,6 +558,24 @@ object ReadBook : CoroutineScope by MainScope() {
     }
 
     /**
+     * 双屏竖屏单页/双页模式切换，或设备翻转导致上下屏阅读顺序变化时，
+     * 按新分页规则重新加载当前章节及前后章节。
+     */
+    fun reloadForLayoutMode() {
+        if (book == null) return
+        val index = durChapterIndex
+        clearTextChapter()
+        synchronized(this) {
+            loadingChapters.remove(index)
+            loadingChapters.remove(index + 1)
+            loadingChapters.remove(index - 1)
+        }
+        loadContent(index, upContent = true, resetPageOffset = false)
+        loadContent(index + 1, upContent = false, resetPageOffset = false)
+        loadContent(index - 1, upContent = false, resetPageOffset = false)
+    }
+
+    /**
      * 加载章节内容
      * @param index 章节序号
      * @param upContent 是否更新视图

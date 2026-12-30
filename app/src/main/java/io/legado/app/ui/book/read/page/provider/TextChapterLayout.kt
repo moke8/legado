@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.read.page.provider
 
 import android.graphics.Paint
+import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -17,6 +18,7 @@ import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.model.ImageProvider
 import io.legado.app.model.ReadBook
+import io.legado.app.ui.dual.DualNovelLayoutState
 import io.legado.app.ui.book.read.page.entities.TextChapter
 import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextPage
@@ -26,6 +28,7 @@ import io.legado.app.utils.dpToPx
 import io.legado.app.utils.fastSum
 import io.legado.app.utils.getTextWidthsCompat
 import io.legado.app.utils.splitNotBlank
+import io.legado.app.utils.textHeight
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -41,35 +44,75 @@ class TextChapterLayout(
     scope: CoroutineScope,
     private val textChapter: TextChapter,
     private val textPages: ArrayList<TextPage>,
+    private val lowerPages: ArrayList<TextPage>,
     private val book: Book,
     private val bookContent: BookContent,
+    private val dualSnapshot: DualNovelLayoutState.Snapshot?,
 ) {
 
     @Volatile
     private var listener: LayoutProgressListener? = textChapter
 
-    private val paddingLeft = ChapterProvider.paddingLeft
-    private val paddingTop = ChapterProvider.paddingTop
+    private val dualPairMode = dualSnapshot != null
 
-    private val titlePaint = ChapterProvider.titlePaint
-    private val titlePaintTextHeight = ChapterProvider.titlePaintTextHeight
-    private val titlePaintFontMetrics = ChapterProvider.titlePaintFontMetrics
+    private val upperPaddingLeft = ChapterProvider.paddingLeft
+    private val upperPaddingTop = ChapterProvider.paddingTop
+    private val upperTitlePaint = ChapterProvider.titlePaint
+    private val upperTitlePaintTextHeight = ChapterProvider.titlePaintTextHeight
+    private val upperTitlePaintFontMetrics = ChapterProvider.titlePaintFontMetrics
+    private val upperContentPaint = ChapterProvider.contentPaint
+    private val upperContentPaintTextHeight = ChapterProvider.contentPaintTextHeight
+    private val upperContentPaintFontMetrics = ChapterProvider.contentPaintFontMetrics
+    private val upperTitleTopSpacing = ChapterProvider.titleTopSpacing
+    private val upperTitleBottomSpacing = ChapterProvider.titleBottomSpacing
+    private val upperVisibleHeight = ChapterProvider.visibleHeight
+    private val upperVisibleWidth = (
+        ChapterProvider.viewWidth - ChapterProvider.paddingLeft - ChapterProvider.paddingRight
+        ).coerceAtLeast(0)
+    private val upperViewWidth = ChapterProvider.viewWidth
+    private val upperIndentCharWidth = ChapterProvider.indentCharWidth
 
-    private val contentPaint = ChapterProvider.contentPaint
-    private val contentPaintTextHeight = ChapterProvider.contentPaintTextHeight
-    private val contentPaintFontMetrics = ChapterProvider.contentPaintFontMetrics
+    private val lowerTitlePaint = dualSnapshot?.let { snapshot ->
+        TextPaint(ChapterProvider.titlePaint).apply {
+            textSize *= snapshot.textScale
+        }
+    }
+    private val lowerContentPaint = dualSnapshot?.let { snapshot ->
+        TextPaint(ChapterProvider.contentPaint).apply {
+            textSize *= snapshot.textScale
+        }
+    }
+    private val lowerTitlePaintTextHeight =
+        lowerTitlePaint?.textHeight ?: ChapterProvider.titlePaintTextHeight
+    private val lowerContentPaintTextHeight =
+        lowerContentPaint?.textHeight ?: ChapterProvider.contentPaintTextHeight
+    private val lowerTitlePaintFontMetrics =
+        lowerTitlePaint?.fontMetrics ?: ChapterProvider.titlePaintFontMetrics
+    private val lowerContentPaintFontMetrics =
+        lowerContentPaint?.fontMetrics ?: ChapterProvider.contentPaintFontMetrics
 
-    private val titleTopSpacing = ChapterProvider.titleTopSpacing
-    private val titleBottomSpacing = ChapterProvider.titleBottomSpacing
+    private var paddingLeft = ChapterProvider.paddingLeft
+    private var paddingTop = ChapterProvider.paddingTop
+
+    private var titlePaint = ChapterProvider.titlePaint
+    private var titlePaintTextHeight = ChapterProvider.titlePaintTextHeight
+    private var titlePaintFontMetrics = ChapterProvider.titlePaintFontMetrics
+
+    private var contentPaint = ChapterProvider.contentPaint
+    private var contentPaintTextHeight = ChapterProvider.contentPaintTextHeight
+    private var contentPaintFontMetrics = ChapterProvider.contentPaintFontMetrics
+
+    private var titleTopSpacing = ChapterProvider.titleTopSpacing
+    private var titleBottomSpacing = ChapterProvider.titleBottomSpacing
     private val lineSpacingExtra = ChapterProvider.lineSpacingExtra
     private val paragraphSpacing = ChapterProvider.paragraphSpacing
 
-    private val visibleHeight = ChapterProvider.visibleHeight
-    private val visibleWidth = ChapterProvider.visibleWidth
+    private var visibleHeight = ChapterProvider.visibleHeight
+    private var visibleWidth = ChapterProvider.visibleWidth
 
-    private val viewWidth = ChapterProvider.viewWidth
-    private val doublePage = ChapterProvider.doublePage
-    private val indentCharWidth = ChapterProvider.indentCharWidth
+    private var viewWidth = ChapterProvider.viewWidth
+    private var doublePage = ChapterProvider.doublePage
+    private var indentCharWidth = ChapterProvider.indentCharWidth
     private val stringBuilder = StringBuilder()
 
     private val paragraphIndent = ReadBookConfig.paragraphIndent
@@ -80,6 +123,9 @@ class TextChapterLayout(
     private val pageAnim = book.getPageAnim()
 
     private var pendingTextPage = TextPage()
+    private var currentPageIsMain = dualSnapshot?.mainIsFirst ?: true
+    private var pendingUpperPage: TextPage? = null
+    private var lastCompletedPage: TextPage? = null
 
     private val bookChapter inline get() = textChapter.chapter
     private val displayTitle inline get() = textChapter.title
@@ -119,6 +165,52 @@ class TextChapterLayout(
         job.start()
     }
 
+    private fun calcIndentWidth(paint: TextPaint): Float {
+        if (paragraphIndent.isEmpty()) return 0f
+        var indentWidth = StaticLayout.getDesiredWidth(paragraphIndent, paint)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            indentWidth += paint.letterSpacing * paint.textSize
+        }
+        return indentWidth / paragraphIndent.length
+    }
+
+    private fun applyDualPageSpec(main: Boolean) {
+        val snapshot = dualSnapshot ?: return
+        if (main) {
+            paddingLeft = upperPaddingLeft
+            paddingTop = upperPaddingTop
+            titlePaint = upperTitlePaint
+            titlePaintTextHeight = upperTitlePaintTextHeight
+            titlePaintFontMetrics = upperTitlePaintFontMetrics
+            contentPaint = upperContentPaint
+            contentPaintTextHeight = upperContentPaintTextHeight
+            contentPaintFontMetrics = upperContentPaintFontMetrics
+            visibleWidth = upperVisibleWidth
+            visibleHeight = upperVisibleHeight
+            viewWidth = upperViewWidth
+            doublePage = false
+            indentCharWidth = upperIndentCharWidth
+            titleTopSpacing = upperTitleTopSpacing
+            titleBottomSpacing = upperTitleBottomSpacing
+        } else {
+            paddingLeft = snapshot.lowerPaddingLeft
+            paddingTop = snapshot.lowerPaddingTop
+            titlePaint = lowerTitlePaint ?: upperTitlePaint
+            titlePaintTextHeight = lowerTitlePaintTextHeight
+            titlePaintFontMetrics = lowerTitlePaintFontMetrics
+            contentPaint = lowerContentPaint ?: upperContentPaint
+            contentPaintTextHeight = lowerContentPaintTextHeight
+            contentPaintFontMetrics = lowerContentPaintFontMetrics
+            visibleWidth = snapshot.lowerVisibleWidth
+            visibleHeight = snapshot.lowerVisibleHeight
+            viewWidth = snapshot.lowerViewWidth
+            doublePage = false
+            indentCharWidth = calcIndentWidth(contentPaint)
+            titleTopSpacing = (upperTitleTopSpacing * snapshot.textScale).roundToInt()
+            titleBottomSpacing = (upperTitleBottomSpacing * snapshot.textScale).roundToInt()
+        }
+    }
+
     fun setProgressListener(l: LayoutProgressListener?) {
         try {
             if (isCompleted) {
@@ -141,24 +233,58 @@ class TextChapterLayout(
 
     private fun onPageCompleted() {
         val textPage = pendingTextPage
-        textPage.index = textPages.size
+        textPage.index = if (dualPairMode && !currentPageIsMain) {
+            lowerPages.size
+        } else {
+            textPages.size
+        }
         textPage.chapterIndex = bookChapter.index
         textPage.chapterSize = chaptersSize
         textPage.title = displayTitle
         textPage.doublePage = doublePage
         textPage.paddingTop = paddingTop
+        textPage.pageVisibleHeight = visibleHeight
+        textPage.pageVisibleBottom = (paddingTop + visibleHeight).toFloat()
+        textPage.pageTextHeight = contentPaintTextHeight
+        textPage.pageLineSpacing = lineSpacingExtra
         textPage.isCompleted = true
         textPage.textChapter = textChapter
         textPage.upLinesPosition()
         textPage.upRenderHeight()
-        textPages.add(textPage)
-        channel.trySend(textPage)
+        lastCompletedPage = textPage
+        if (dualPairMode) {
+            if (currentPageIsMain) {
+                textPages.add(textPage)
+                if (dualSnapshot?.mainIsFirst == true) {
+                    pendingUpperPage = textPage
+                } else {
+                    emitPage(textPage)
+                }
+            } else {
+                lowerPages.add(textPage)
+                if (dualSnapshot?.mainIsFirst == true) {
+                    emitPendingUpperPage()
+                }
+            }
+        } else {
+            textPages.add(textPage)
+            emitPage(textPage)
+        }
+    }
+
+    private fun emitPage(page: TextPage) {
+        channel.trySend(page)
         try {
-            listener?.onLayoutPageCompleted(textPages.lastIndex, textPage)
+            listener?.onLayoutPageCompleted(page.index, page)
         } catch (e: Exception) {
             e.printStackTrace()
             AppLog.put("调用布局进度监听回调出错\n${e.localizedMessage}", e)
         }
+    }
+
+    private fun emitPendingUpperPage() {
+        pendingUpperPage?.let { emitPage(it) }
+        pendingUpperPage = null
     }
 
     private fun onCompleted() {
@@ -192,12 +318,104 @@ class TextChapterLayout(
     /**
      * 获取拆分完的章节数据
      */
+    private suspend fun getDualTextChapter(
+        book: Book,
+        bookChapter: BookChapter,
+        displayTitle: String,
+        bookContent: BookContent,
+    ) {
+        val contents = bookContent.textList
+        currentPageIsMain = dualSnapshot?.mainIsFirst ?: true
+        applyDualPageSpec(currentPageIsMain)
+        if (titleMode != 2 || bookChapter.isVolume || contents.isEmpty()) {
+            displayTitle.splitNotBlank("\n").forEach { text ->
+                setTypeTextDual(
+                    book,
+                    if (AppConfig.enableReview) text + ChapterProvider.reviewChar else text,
+                    isTitle = true,
+                    emptyContent = contents.isEmpty(),
+                    isVolumeTitle = bookChapter.isVolume
+                )
+                pendingTextPage.lines.lastOrNull()?.isParagraphEnd = true
+                stringBuilder.append("\n")
+            }
+            durY += titleBottomSpacing
+        }
+        contents.forEach { content ->
+            currentCoroutineContext().ensureActive()
+            setTypeTextDual(
+                book,
+                if (AppConfig.enableReview) content + ChapterProvider.reviewChar else content
+            )
+            pendingTextPage.lines.lastOrNull()?.isParagraphEnd = true
+            stringBuilder.append("\n")
+        }
+        val textPage = pendingTextPage
+        val scale = if (currentPageIsMain) 1f else (dualSnapshot?.textScale ?: 1f)
+        val endPadding = (20.dpToPx() * scale).roundToInt()
+        val durYPadding = durY + endPadding
+        if (textPage.height < durYPadding) {
+            textPage.height = durYPadding
+        } else {
+            textPage.height += endPadding
+        }
+        textPage.text = stringBuilder.toString()
+        currentCoroutineContext().ensureActive()
+        onPageCompleted()
+        if (dualPairMode && dualSnapshot?.mainIsFirst == false &&
+            lowerPages.size > textPages.size
+        ) {
+            appendDummyUpperPage()
+        }
+        emitPendingUpperPage()
+        onCompleted()
+    }
+
+    /**
+     * 上屏在右、下屏在左时，如果最后只剩下一页（只占左屏），补一个空白上屏页，
+     * 否则最后一页下屏内容不会进入上屏页对列表，翻页时就看不到。
+     */
+    private fun appendDummyUpperPage() {
+        applyDualPageSpec(true)
+        val page = TextPage()
+        page.index = textPages.size
+        page.chapterIndex = bookChapter.index
+        page.chapterSize = chaptersSize
+        page.title = displayTitle
+        page.doublePage = false
+        page.paddingTop = paddingTop
+        page.pageVisibleHeight = visibleHeight
+        page.pageVisibleBottom = (paddingTop + visibleHeight).toFloat()
+        page.pageTextHeight = contentPaintTextHeight
+        page.pageLineSpacing = lineSpacingExtra
+        page.isCompleted = true
+        page.textChapter = textChapter
+        val line = TextLine()
+        line.text = " "
+        line.lineTop = paddingTop.toFloat()
+        line.lineBottom = paddingTop + contentPaintTextHeight
+        line.lineBase = line.lineBottom - contentPaintFontMetrics.descent
+        line.chapterPosition = lowerPages.lastOrNull()?.let {
+            it.chapterPosition + it.charSize
+        } ?: 0
+        line.paragraphNum = 1
+        page.addLine(line)
+        page.text = " "
+        page.upRenderHeight()
+        textPages.add(page)
+        emitPage(page)
+    }
+
     private suspend fun getTextChapter(
         book: Book,
         bookChapter: BookChapter,
         displayTitle: String,
         bookContent: BookContent,
     ) {
+        if (dualPairMode) {
+            getDualTextChapter(book, bookChapter, displayTitle, bookContent)
+            return
+        }
         val contents = bookContent.textList
         val imageStyle = book.getImageStyle()
         val isSingleImageStyle = imageStyle.equals(Book.imgStyleSingle, true)
@@ -535,13 +753,130 @@ class TextChapterLayout(
         durY += textHeight * paragraphSpacing / 10f
     }
 
+    /**
+     * 双页模式的文字排版。
+     *
+     * 与普通排版不同：一页排满后，下一页的页宽/页高/字体会切换成另一块屏幕的规格，
+     * 所以段落跨页时必须用新页容重新断行，不能继续沿用上一页的 layout。
+     */
+    @Suppress("DEPRECATION")
+    private suspend fun setTypeTextDual(
+        book: Book,
+        text: String,
+        isTitle: Boolean = false,
+        isFirstLine: Boolean = true,
+        emptyContent: Boolean = false,
+        isVolumeTitle: Boolean = false
+    ) {
+        val textPaint = if (isTitle) titlePaint else contentPaint
+        val textHeight = if (isTitle) titlePaintTextHeight else contentPaintTextHeight
+        val fontMetrics = if (isTitle) titlePaintFontMetrics else contentPaintFontMetrics
+        val widthsArray = allocateFloatArray(text.length)
+        textPaint.getTextWidthsCompat(text, widthsArray)
+        val layout = if (useZhLayout) {
+            val (words, widths) = measureTextSplit(text, widthsArray)
+            val indentSize = if (isFirstLine) paragraphIndent.length else 0
+            ZhLayout(text, textPaint, visibleWidth, words, widths, indentSize)
+        } else {
+            StaticLayout(
+                text, textPaint, visibleWidth,
+                Layout.Alignment.ALIGN_NORMAL, 0f, 0f, true
+            )
+        }
+        if (isTitle && pendingTextPage.lines.isEmpty() &&
+            textPages.isEmpty() && lowerPages.isEmpty()
+        ) {
+            if (emptyContent) {
+                val ty = (visibleHeight - layout.lineCount * textHeight) / 2
+                durY = if (ty > titleTopSpacing) ty else titleTopSpacing.toFloat()
+            } else {
+                durY += titleTopSpacing
+            }
+        }
+        for (lineIndex in 0 until layout.lineCount) {
+            val requestHeight = durY + textHeight
+            if (requestHeight > visibleHeight && pendingTextPage.lines.isNotEmpty()) {
+                val remainingStart = layout.getLineStart(lineIndex)
+                prepareNextPageIfNeed(requestHeight)
+                val remaining = text.substring(remainingStart)
+                if (remaining.isNotEmpty()) {
+                    setTypeTextDual(
+                        book,
+                        remaining,
+                        isTitle,
+                        isFirstLine && lineIndex == 0,
+                        emptyContent,
+                        isVolumeTitle
+                    )
+                }
+                return
+            }
+            val textLine = TextLine(isTitle = isTitle)
+            val lineStart = layout.getLineStart(lineIndex)
+            val lineEnd = layout.getLineEnd(lineIndex)
+            val lineText = text.substring(lineStart, lineEnd)
+            val (words, widths) = measureTextSplit(lineText, widthsArray, lineStart)
+            val desiredWidth = widths.fastSum()
+            textLine.text = lineText
+            when {
+                lineIndex == 0 && layout.lineCount > 1 && !isTitle && isFirstLine -> {
+                    addCharsToLineFirst(
+                        book, absStartX, textLine, words, textPaint,
+                        desiredWidth, widths, null
+                    )
+                }
+
+                lineIndex == layout.lineCount - 1 -> {
+                    val startX = if (
+                        isTitle && (isMiddleTitle || emptyContent || isVolumeTitle)
+                    ) {
+                        (visibleWidth - desiredWidth) / 2
+                    } else {
+                        0f
+                    }
+                    addCharsToLineNatural(
+                        book, absStartX, textLine, words,
+                        startX, !isTitle && isFirstLine && lineIndex == 0, widths, null
+                    )
+                }
+
+                else -> {
+                    if (textFullJustify) {
+                        addCharsToLineMiddle(
+                            book, absStartX, textLine, words, textPaint,
+                            desiredWidth, 0f, widths, null
+                        )
+                    } else {
+                        addCharsToLineNatural(
+                            book, absStartX, textLine, words,
+                            0f, false, widths, null
+                        )
+                    }
+                }
+            }
+            if (doublePage) {
+                textLine.isLeftLine = absStartX < viewWidth / 2
+            }
+            calcTextLinePosition(textPages, textLine, stringBuilder.length)
+            stringBuilder.append(lineText)
+            textLine.upTopBottom(durY, textHeight, fontMetrics, paddingTop)
+            val textPage = pendingTextPage
+            textPage.addLine(textLine)
+            durY += textHeight * lineSpacingExtra
+            if (textPage.height < durY) {
+                textPage.height = durY
+            }
+        }
+        durY += textHeight * paragraphSpacing / 10f
+    }
+
     private fun calcTextLinePosition(
         textPages: ArrayList<TextPage>,
         textLine: TextLine,
         sbLength: Int
     ) {
         val lastLine = pendingTextPage.lines.lastOrNull { it.paragraphNum > 0 }
-            ?: textPages.lastOrNull()?.lines?.lastOrNull { it.paragraphNum > 0 }
+            ?: lastCompletedPage?.lines?.lastOrNull { it.paragraphNum > 0 }
         val paragraphNum = when {
             lastLine == null -> 1
             lastLine.isParagraphEnd -> lastLine.paragraphNum + 1
@@ -549,7 +884,7 @@ class TextChapterLayout(
         }
         textLine.paragraphNum = paragraphNum
         textLine.chapterPosition =
-            (textPages.lastOrNull()?.lines?.lastOrNull()?.run {
+            (lastCompletedPage?.lines?.lastOrNull()?.run {
                 chapterPosition + charSize + if (isParagraphEnd) 1 else 0
             } ?: 0) + sbLength
         textLine.pagePosition = sbLength
@@ -792,6 +1127,13 @@ class TextChapterLayout(
                 absStartX = paddingLeft
             }
             durY = 0f
+            if (dualPairMode) {
+                // 双页模式：一页排完后切换到另一块屏幕的页容继续排。
+                currentPageIsMain = !currentPageIsMain
+                applyDualPageSpec(currentPageIsMain)
+                absStartX = paddingLeft
+                pendingTextPage.paddingTop = paddingTop
+            }
         }
     }
 

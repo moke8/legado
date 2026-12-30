@@ -49,12 +49,16 @@ data class TextPage(
     val lines: List<TextLine> get() = textLines
     val lineSize: Int get() = textLines.size
     val charSize: Int get() = text.length.coerceAtLeast(1)
-    val chapterPosition: Int get() = textLines.first().chapterPosition
+    val chapterPosition: Int get() = textLines.firstOrNull()?.chapterPosition ?: 0
     val searchResult = hashSetOf<TextColumn>()
     var isMsgPage: Boolean = false
     var canvasRecorder = CanvasRecorderFactory.create(true)
     var doublePage = false
     var paddingTop = ChapterProvider.paddingTop
+    var pageVisibleHeight: Int = ChapterProvider.visibleHeight
+    var pageVisibleBottom: Float = ChapterProvider.visibleBottom.toFloat()
+    var pageTextHeight: Float = ChapterProvider.contentPaintTextHeight
+    var pageLineSpacing: Float = ChapterProvider.lineSpacingExtra
     var isCompleted = false
     var hasReadAloudSpan = false
 
@@ -100,13 +104,13 @@ data class TextPage(
         if (leftLineSize == 0) {
             leftLineSize = lineSize
         }
-        ChapterProvider.run {
+        run {
             val lastLine = textLines[leftLineSize - 1]
             if (lastLine.isImage) return@run
             val lastLineHeight = with(lastLine) { lineBottom - lineTop }
-            val pageHeight = lastLine.lineBottom + contentPaintTextHeight * lineSpacingExtra
-            if (visibleHeight - pageHeight >= lastLineHeight) return@run
-            val surplus = (visibleBottom - lastLine.lineBottom)
+            val pageHeight = lastLine.lineBottom + pageTextHeight * pageLineSpacing
+            if (pageVisibleHeight - pageHeight >= lastLineHeight) return@run
+            val surplus = (pageVisibleBottom - lastLine.lineBottom)
             if (surplus == 0f) return@run
             height += surplus
             val tj = surplus / (leftLineSize - 1)
@@ -118,13 +122,13 @@ data class TextPage(
             }
         }
         if (leftLineSize == lineSize) return
-        ChapterProvider.run {
+        run {
             val lastLine = textLines.last()
             if (lastLine.isImage) return@run
             val lastLineHeight = with(lastLine) { lineBottom - lineTop }
-            val pageHeight = lastLine.lineBottom + contentPaintTextHeight * lineSpacingExtra
-            if (visibleHeight - pageHeight >= lastLineHeight) return@run
-            val surplus = (visibleBottom - lastLine.lineBottom)
+            val pageHeight = lastLine.lineBottom + pageTextHeight * pageLineSpacing
+            if (pageVisibleHeight - pageHeight >= lastLineHeight) return@run
+            val surplus = (pageVisibleBottom - lastLine.lineBottom)
             if (surplus == 0f) return@run
             val tj = surplus / (textLines.size - leftLineSize - 1)
             for (i in leftLineSize + 1 until textLines.size) {
@@ -364,6 +368,10 @@ data class TextPage(
     }
 
     fun upRenderHeight() {
+        if (lines.isEmpty()) {
+            renderHeight = 0
+            return
+        }
         renderHeight = ceil(lines.last().lineBottom).toInt()
         if (leftLineSize > 0 && leftLineSize != lines.size) {
             val leftHeight = ceil(lines[leftLineSize - 1].lineBottom).toInt()

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Build
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -20,6 +21,7 @@ import android.widget.Scroller
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.model.ReadBook
+import io.legado.app.ui.book.read.page.entities.TextPage
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.utils.BitmapUtils
 import kotlin.math.abs
@@ -57,6 +59,8 @@ class DualPortraitPreviewView @JvmOverloads constructor(
 
     private var previewBlocks: List<DualPreviewBlock> = emptyList()
     private var laidOutBlocks: List<LaidOutBlock> = emptyList()
+    private var dualPage: TextPage? = null
+    private var dualPageTextScale = 1f
     private var contentHeight = 0
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var paddingLeftPx = 0
@@ -169,6 +173,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         alignBottom: Boolean = false,
         anchorBlockCount: Int = 0
     ) {
+        dualPage = null
         if (previewBlocks == blocks && this.alignBottom == alignBottom &&
             this.anchorBlockCount == anchorBlockCount
         ) {
@@ -182,6 +187,26 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         this.alignBottom = alignBottom
         this.anchorBlockCount = anchorBlockCount
         rebuild()
+    }
+
+    /**
+     * 双页模式下直接显示双页排版生成的下屏完整页面，不再按预览重新断行。
+     */
+    fun setDualPage(page: TextPage?, scale: Float = textScale) {
+        dualPage = page
+        dualPageTextScale = scale.coerceIn(0.5f, 2.5f)
+        if (page == null) {
+            previewBlocks = emptyList()
+            laidOutBlocks = emptyList()
+            contentHeight = 0
+            anchorHeight = 0
+        } else {
+            previewBlocks = emptyList()
+            laidOutBlocks = emptyList()
+            contentHeight = 0
+            anchorHeight = 0
+        }
+        invalidate()
     }
 
     fun setScrollMode(enabled: Boolean) {
@@ -347,6 +372,11 @@ class DualPortraitPreviewView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val dual = dualPage
+        if (dual != null) {
+            drawDualPage(canvas, dual)
+            return
+        }
         if (laidOutBlocks.isEmpty()) return
         canvas.save()
         canvas.clipRect(
@@ -417,5 +447,45 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             y += block.height + block.gapAfter
         }
         canvas.restore()
+    }
+
+    private fun drawDualPage(canvas: Canvas, page: TextPage) {
+        if (page.lines.isEmpty()) return
+        val scale = dualPageTextScale
+        val contentPaint = TextPaint(ChapterProvider.contentPaint).apply {
+            textSize *= scale
+        }
+        val titlePaint = TextPaint(ChapterProvider.titlePaint).apply {
+            textSize *= scale
+        }
+        val textColor = ReadBookConfig.durConfig.curTextColor()
+        for (line in page.lines) {
+            if (line.isImage || line.text.isEmpty()) continue
+            val sourcePencil = if (line.isTitle) titlePaint else contentPaint
+            val paint = Paint(sourcePencil)
+            paint.color = textColor
+            val letterSpacing = paint.letterSpacing * paint.textSize
+            if (line.extraLetterSpacing != 0f) {
+                paint.letterSpacing += line.extraLetterSpacing
+            }
+            if (line.wordSpacing != 0f) {
+                paint.wordSpacing = line.wordSpacing
+            }
+            val offsetX = if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+            ) {
+                letterSpacing * 0.5f
+            } else {
+                line.extraLetterSpacingOffsetX
+            }
+            canvas.drawText(
+                line.text,
+                line.indentSize,
+                line.text.length,
+                line.startX + offsetX,
+                line.lineBase,
+                paint
+            )
+        }
     }
 }
