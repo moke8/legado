@@ -19,6 +19,9 @@ import android.view.Display
  * 目前支持：
  * - Retroid Pocket Duo（下屏通常为 presentation 分类的 displayId=2）
  * - AYN Thor（下屏约为 1240×1080，逻辑 displayId 可能变化）
+ * - AYANEO Pocket DS（上屏 7 英寸 1080p，下屏 5 英寸 1024×768）
+ * - ANBERNIC RG DS（双 4 英寸 640×480）
+ * - ANBERNIC RG DDS（上屏 4.7 英寸 1200×720，下屏 4 英寸 960×720）
  * - 其他双屏 Android 掌机的通用兜底探测
  *
  * 主 Activity 留在上屏，下屏用 [android.app.Presentation] 显示书架或阅读面板。
@@ -34,6 +37,9 @@ object DualScreenHelper {
     enum class DeviceKind {
         RP_DUO,
         THOR,
+        AYANEO_POCKET_DS,
+        ANBERNIC_RG_DS,
+        ANBERNIC_RG_DDS,
         OTHER
     }
 
@@ -53,6 +59,17 @@ object DualScreenHelper {
                 model.contains("Thor", ignoreCase = true))
         ) {
             return DeviceKind.THOR
+        }
+        if (manufacturer.contains("AYANEO", ignoreCase = true) &&
+            model.contains("Pocket DS", ignoreCase = true)
+        ) {
+            return DeviceKind.AYANEO_POCKET_DS
+        }
+        if (manufacturer.contains("ANBERNIC", ignoreCase = true)) {
+            val key = model.replace(" ", "").replace("-", "").replace("_", "")
+                .uppercase()
+            if (key == "RGDS") return DeviceKind.ANBERNIC_RG_DS
+            if (key == "RGDDS") return DeviceKind.ANBERNIC_RG_DDS
         }
         return DeviceKind.OTHER
     }
@@ -177,6 +194,48 @@ object DualScreenHelper {
     private fun area(display: Display): Long {
         val mode = display.mode
         return mode.physicalWidth.toLong() * mode.physicalHeight
+    }
+
+    /**
+     * 已知双屏掌机的面板 PPI。
+     *
+     * 面板 PPI 由「对角线像素数 ÷ 对角线英寸数」得到，不能用系统可调整的
+     * densityDpi/scaledDensity 代替；xdpi/ydpi 在部分掌机上也不可靠。
+     * 这里按机型 + 分辨率内置实测/官方参数，未知设备返回 null，由调用方
+     * 保留原来的逻辑密度比例兜底。
+     */
+    fun physicalPpi(display: Display): Float? {
+        val mode = display.mode
+        val longSide = maxOf(mode.physicalWidth, mode.physicalHeight)
+        val shortSide = minOf(mode.physicalWidth, mode.physicalHeight)
+        return when (deviceKind()) {
+            DeviceKind.RP_DUO -> when {
+                longSide == 1920 && shortSide == 1080 -> 401f
+                longSide == 1280 && shortSide == 960 -> 356f
+                else -> null
+            }
+            DeviceKind.THOR -> when {
+                longSide == 1920 && shortSide == 1080 -> 367.15f
+                longSide == 1240 && shortSide == 1080 -> 419.49f
+                else -> null
+            }
+            DeviceKind.AYANEO_POCKET_DS -> when {
+                longSide == 1920 && shortSide == 1080 -> 315f
+                longSide == 1024 && shortSide == 768 -> 254f
+                else -> null
+            }
+            DeviceKind.ANBERNIC_RG_DS -> when {
+                longSide == 640 && shortSide == 480 -> 200f
+                else -> null
+            }
+            DeviceKind.ANBERNIC_RG_DDS -> when {
+                // 两块屏都是约 300 PPI，大小倍率相同。
+                longSide == 1200 && shortSide == 720 -> 300f
+                longSide == 960 && shortSide == 720 -> 300f
+                else -> null
+            }
+            else -> null
+        }
     }
 
     /**

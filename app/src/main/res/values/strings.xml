@@ -1275,6 +1275,9 @@
     <string name="dual_reader_settings_hints">Tap to toggle</string>
     <string name="dual_new_style">New custom style</string>
     <string name="dual_auto_page">Auto page</string>
+    <string name="dual_portrait_page_mode">Dual portrait page turn</string>
+    <string name="dual_portrait_page_single">Single page · One page per turn</string>
+    <string name="dual_portrait_page_double">Double page · Two pages per turn</string>
     <string name="dual_more_read_settings">More reading settings</string>
     <string name="dual_tts_timer_format">Timer: %1$d min</string>
     <string name="dual_tts_timer_none">Timer off</string>

@@ -5,7 +5,6 @@ import android.animation.ValueAnimator
 import android.app.Presentation
 import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
-import android.content.res.Resources
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -135,6 +134,7 @@ class DualReaderPresentation(
         fun onDualPortraitOrientationBlocked() {}
         fun onLowerNovelScrollProgress(delta: Float) {}
         fun onToggleOrientationLock()
+        fun onDualPortraitPageModeChanged() {}
 
         fun onVideoPlayPause() {}
         fun onVideoSeekTo(positionMs: Long) {}
@@ -529,6 +529,15 @@ class DualReaderPresentation(
                 callback.onAutoPageToggle()
                 binding.root.postDelayed({ if (isShowing) upSettingsState() }, 100)
             }
+        }
+        swDualPortraitDoublePage.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSettings) return@setOnCheckedChangeListener
+            context.putPrefBoolean(PreferKey.dualPortraitDoublePage, isChecked)
+            tvDualPortraitPageMode.setText(
+                if (isChecked) R.string.dual_portrait_page_double
+                else R.string.dual_portrait_page_single
+            )
+            callback.onDualPortraitPageModeChanged()
         }
         swVolumeKeyPage.setOnCheckedChangeListener { _, isChecked ->
             if (updatingSettings) return@setOnCheckedChangeListener
@@ -1248,6 +1257,12 @@ class DualReaderPresentation(
     fun upSettingsState() {
         updatingSettings = true
         settingsBinding.swAutoPage.isChecked = callback.isAutoPageEnabled()
+        val doublePage = context.getPrefBoolean(PreferKey.dualPortraitDoublePage)
+        settingsBinding.swDualPortraitDoublePage.isChecked = doublePage
+        settingsBinding.tvDualPortraitPageMode.setText(
+            if (doublePage) R.string.dual_portrait_page_double
+            else R.string.dual_portrait_page_single
+        )
         settingsBinding.swVolumeKeyPage.isChecked =
             context.getPrefBoolean(PreferKey.volumeKeyPage, true)
         settingsBinding.swHideStatusBar.isChecked =
@@ -1904,12 +1919,17 @@ class DualReaderPresentation(
     }
 
     private fun previewTextScale(): Float {
+        val upperDisplay = DualScreenHelper.findDisplays(context)?.top
+        val lowerPpi = DualScreenHelper.physicalPpi(presentationDisplay)
+        val upperPpi = upperDisplay?.let(DualScreenHelper::physicalPpi)
+        if (lowerPpi != null && upperPpi != null && upperPpi > 0f) {
+            return (lowerPpi / upperPpi).coerceIn(0.5f, 2.5f)
+        }
         val lower = DisplayMetrics()
         presentationDisplay.getMetrics(lower)
-        val upper = Resources.getSystem().displayMetrics
-        // 上屏文字由 app 资源的 scaledDensity 换算成 px；下屏预览使用同一
-        // 字号配置时，必须按实际屏幕的 scaledDensity 比例换算，不能使用
-        // 部分设备上报不准确的 xdpi，否则下屏文字和行距会明显变大。
+        val upper = context.resources.displayMetrics
+        // 未知面板无法由分辨率算出英寸数，保留逻辑密度比例兜底，避免拿
+        // 部分设备不准确的 xdpi 让下屏字号突然变大或变小。
         val lowerDensity = lower.scaledDensity.takeIf { it.isFinite() && it > 0f }
             ?: (lower.densityDpi / 160f)
         val upperDensity = upper.scaledDensity.takeIf { it.isFinite() && it > 0f }

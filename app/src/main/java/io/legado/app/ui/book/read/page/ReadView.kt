@@ -61,6 +61,8 @@ class ReadView(context: Context, attrs: AttributeSet) :
             field = value
             upContent()
         }
+    /** 双屏竖屏阅读时，双页模式每次翻两页；普通阅读和横屏双屏保持一页。 */
+    var dualPortraitDoublePage: Boolean = false
     override var isScroll = false
     val prevPage by lazy { PageView(context) }
     val curPage by lazy { PageView(context) }
@@ -504,17 +506,19 @@ class ReadView(context: Context, attrs: AttributeSet) :
      * @param direction 翻页方向
      */
     fun fillPage(direction: PageDirection): Boolean {
-        return when (direction) {
-            PageDirection.PREV -> {
-                pageFactory.moveToPrev(true)
+        if (direction != PageDirection.PREV && direction != PageDirection.NEXT) return false
+        val steps = if (dualPortraitDoublePage) 2 else 1
+        var moved = false
+        repeat(steps) {
+            val stepMoved = when (direction) {
+                PageDirection.PREV -> pageFactory.moveToPrev(true)
+                PageDirection.NEXT -> pageFactory.moveToNext(true)
+                else -> false
             }
-
-            PageDirection.NEXT -> {
-                pageFactory.moveToNext(true)
-            }
-
-            else -> false
+            if (!stepMoved) return moved
+            moved = true
         }
+        return moved
     }
 
     /**

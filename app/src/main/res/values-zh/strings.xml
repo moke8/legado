@@ -1273,6 +1273,9 @@
     <string name="dual_reader_settings_hints">点按开关切换</string>
     <string name="dual_new_style">新建自定义样式</string>
     <string name="dual_auto_page">自动阅读</string>
+    <string name="dual_portrait_page_mode">双屏竖屏翻页</string>
+    <string name="dual_portrait_page_single">单页 · 每次翻一页</string>
+    <string name="dual_portrait_page_double">双页 · 每次翻两页</string>
     <string name="dual_more_read_settings">更多阅读设置</string>
     <string name="dual_tts_timer_format">定时关闭：%1$d 分钟</string>
     <string name="dual_tts_timer_none">未设置定时</string>

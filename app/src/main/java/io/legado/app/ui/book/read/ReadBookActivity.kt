@@ -490,6 +490,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     private fun showDualReaderPanel() {
+        updateDualPortraitPageStep()
         if (!dualPanelResumed) return
         val targetBookUrl = dualTargetBookUrl
         val liveBook = ReadBook.book?.takeIf {
@@ -694,6 +695,10 @@ class ReadBookActivity : BaseReadBookActivity(),
 
                         override fun onDualPortraitOrientationBlocked() {
                             this@ReadBookActivity.showDualPortraitForceLandscapeReminder()
+                        }
+
+                        override fun onDualPortraitPageModeChanged() {
+                            this@ReadBookActivity.updateDualPortraitPageStep()
                         }
 
                         override fun onToggleOrientationLock() {
@@ -3011,6 +3016,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (!dualPortraitMode) return
         stopDualOrientationSensor()
         dualPortraitMode = false
+        updateDualPortraitPageStep()
         dualPortraitReverse = false
         dualNovelPreviewChapter = Int.MIN_VALUE
         dualNovelPreviewPage = Int.MIN_VALUE
@@ -3197,6 +3203,12 @@ class ReadBookActivity : BaseReadBookActivity(),
     private fun isDualPortraitDisplayed(): Boolean {
         return resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT ||
             window.decorView.height > window.decorView.width
+    }
+
+    private fun updateDualPortraitPageStep() {
+        binding.readView.dualPortraitDoublePage = dualPortraitMode &&
+            isDualPortraitDisplayed() &&
+            getPrefBoolean(PreferKey.dualPortraitDoublePage)
     }
 
     private fun showDualPortraitForceLandscapeReminder() {

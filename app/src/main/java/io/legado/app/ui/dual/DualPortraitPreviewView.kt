@@ -135,7 +135,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         val newScale = scale.coerceIn(0.5f, 2.5f)
         if (textScale == newScale) return
         textScale = newScale
-        rebuild()
+        if (width > 0 && height > 0) refreshStyle() else rebuild()
     }
 
     fun setPreviewText(
@@ -175,7 +175,9 @@ class DualPortraitPreviewView @JvmOverloads constructor(
 
     fun refreshStyle() {
         val config = ReadBookConfig.durConfig
-        val density = resources.displayMetrics.density
+        // 上屏正文的边距是 dp 按上屏密度换算出的 px；下屏要和上屏保持同样的
+        // 物理间距，就需要跟着文字一起按两屏 PPI 比例缩放。
+        val density = resources.displayMetrics.density * textScale
         paddingLeftPx = (ReadBookConfig.paddingLeft * density).toInt()
         paddingTopPx = (ReadBookConfig.paddingTop * density).toInt()
         paddingRightPx = (ReadBookConfig.paddingRight * density).toInt()
