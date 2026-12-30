@@ -207,7 +207,11 @@ class DualShelfPresentation(
     private val host: DualShelfHost,
     display: Display,
     private val embeddedUpper: Boolean = false
-) : Presentation(host.hostContext, display, R.style.DualScreenPresentation) {
+) : Presentation(
+    DualTheme.lightContext(host.hostContext),
+    display,
+    R.style.DualScreenPresentation
+) {
 
     private enum class Page {
         SHELF, MANAGE, SETTINGS,

@@ -12,6 +12,7 @@ import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.LeadingMarginSpan
+import android.text.style.ReplacementSpan
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -26,11 +27,14 @@ import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.utils.BitmapUtils
 import kotlin.math.abs
 
+const val DUAL_INLINE_IMAGE_CHAR = '\uFFFC'
+
 /** 下屏预览里的一个内容块：一段正文，或一张图片。 */
 data class DualPreviewBlock(
     val text: String = "",
     val imageSrc: String = "",
-    val paragraphBreak: Boolean = false
+    val paragraphBreak: Boolean = false,
+    val inlineImages: List<String> = emptyList()
 ) {
     val isImage: Boolean get() = imageSrc.isNotEmpty()
 }
@@ -54,7 +58,8 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         val imageLeft: Int = 0,
         val imageWidth: Int = 0,
         val height: Int = 0,
-        val gapAfter: Int = 0
+        val gapAfter: Int = 0,
+        val hasInlineImages: Boolean = false
     )
 
     private var previewBlocks: List<DualPreviewBlock> = emptyList()
@@ -321,7 +326,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 totalHeight += drawHeight + if (block.paragraphBreak) paragraphGap else 0
             } else {
                 if (block.text.isEmpty()) continue
-                val spanned = buildIndentedText(block.text, textPaint)
+                val (spanned, hasInlineImages) = buildPreviewText(block, textPaint)
                 val layout = StaticLayout.Builder.obtain(
                     spanned, 0, spanned.length, textPaint, availableWidth
                 )
@@ -337,7 +342,8 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                         layout = layout,
                         textPaint = textPaint,
                         height = lineHeight,
-                        gapAfter = if (block.paragraphBreak) paragraphGap else 0
+                        gapAfter = if (block.paragraphBreak) paragraphGap else 0,
+                        hasInlineImages = hasInlineImages
                     )
                 )
                 totalHeight += lineHeight + if (block.paragraphBreak) paragraphGap else 0
@@ -353,8 +359,42 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
-    private fun buildIndentedText(text: String, textPaint: TextPaint): Spanned {
-        val builder = SpannableStringBuilder(text)
+    private fun buildPreviewText(
+        block: DualPreviewBlock,
+        textPaint: TextPaint
+    ): Pair<Spanned, Boolean> {
+        val hasInlineImages = block.inlineImages.isNotEmpty()
+        val builder = SpannableStringBuilder()
+        if (!hasInlineImages) {
+            builder.append(block.text)
+        } else {
+            var start = 0
+            var imageIndex = 0
+            val imageWidth = kotlin.math.ceil(
+                StaticLayout.getDesiredWidth(ChapterProvider.srcReplaceChar, textPaint)
+            ).toInt().coerceAtLeast(1)
+            while (imageIndex < block.inlineImages.size) {
+                val index = block.text.indexOf(DUAL_INLINE_IMAGE_CHAR, start)
+                if (index < 0) break
+                builder.append(block.text, start, index)
+                val imageStart = builder.length
+                val src = block.inlineImages[imageIndex++]
+                val bitmap = loadInlineBitmap(src, imageWidth)
+                if (bitmap != null) {
+                    builder.append(DUAL_INLINE_IMAGE_CHAR)
+                    builder.setSpan(
+                        DualInlineImageSpan(bitmap, imageWidth),
+                        imageStart,
+                        builder.length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                } else {
+                    builder.append(' ')
+                }
+                start = index + 1
+            }
+            builder.append(block.text, start, block.text.length)
+        }
         val indent = ReadBookConfig.paragraphIndent
         if (indent.isNotEmpty()) {
             val indentWidth = kotlin.math.ceil(
@@ -369,13 +409,22 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                         start + 1,
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                     )
-                    val newline = text.indexOf('\n', start)
+                    val newline = builder.indexOf("\n", start)
                     if (newline < 0) break
                     start = newline + 1
                 }
             }
         }
-        return builder
+        return builder to hasInlineImages
+    }
+
+    private fun loadInlineBitmap(src: String, width: Int): Bitmap? {
+        val book = ReadBook.book ?: return null
+        val file = BookHelp.getImage(book, src)
+        if (!file.exists()) return null
+        return runCatching {
+            BitmapUtils.decodeBitmap(file.absolutePath, width)
+        }.getOrNull()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -409,39 +458,43 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             val textPaint = block.textPaint
             if (textLayout != null && textPaint != null) {
                 textPaint.color = ReadBookConfig.durConfig.curTextColor()
-                val baseLetterSpacing = textPaint.letterSpacing
-                val text = textLayout.text
                 canvas.save()
                 canvas.translate(0f, y)
-                for (lineIndex in 0 until textLayout.lineCount) {
-                    val start = textLayout.getLineStart(lineIndex)
-                    val end = textLayout.getLineEnd(lineIndex)
-                    val rawLine = text.subSequence(start, end).toString()
-                    val lineText = rawLine.trimEnd('\n')
-                    if (lineText.isEmpty()) continue
-                    val lineLeft = textLayout.getLineLeft(lineIndex)
-                    val baseline = textLayout.getLineBaseline(lineIndex).toFloat()
-                    val isParagraphEnd = rawLine.endsWith('\n') ||
-                        end >= text.length ||
-                        (end < text.length && text[end] == '\n')
-                    var letterSpacing = baseLetterSpacing
-                    if (ReadBookConfig.textFullJustify && !isParagraphEnd &&
-                        lineText.length > 1
-                    ) {
-                        val extraTotal =
-                            (availableWidth - textLayout.getLineRight(lineIndex))
-                                .coerceAtLeast(0f)
-                        if (extraTotal > 0f) {
-                            val extraPerGap = extraTotal / (lineText.length - 1)
-                            letterSpacing =
-                                baseLetterSpacing + extraPerGap / textPaint.textSize
+                if (block.hasInlineImages) {
+                    textLayout.draw(canvas)
+                } else {
+                    val baseLetterSpacing = textPaint.letterSpacing
+                    val text = textLayout.text
+                    for (lineIndex in 0 until textLayout.lineCount) {
+                        val start = textLayout.getLineStart(lineIndex)
+                        val end = textLayout.getLineEnd(lineIndex)
+                        val rawLine = text.subSequence(start, end).toString()
+                        val lineText = rawLine.trimEnd('\n')
+                        if (lineText.isEmpty()) continue
+                        val lineLeft = textLayout.getLineLeft(lineIndex)
+                        val baseline = textLayout.getLineBaseline(lineIndex).toFloat()
+                        val isParagraphEnd = rawLine.endsWith('\n') ||
+                            end >= text.length ||
+                            (end < text.length && text[end] == '\n')
+                        var letterSpacing = baseLetterSpacing
+                        if (ReadBookConfig.textFullJustify && !isParagraphEnd &&
+                            lineText.length > 1
+                        ) {
+                            val extraTotal =
+                                (availableWidth - textLayout.getLineRight(lineIndex))
+                                    .coerceAtLeast(0f)
+                            if (extraTotal > 0f) {
+                                val extraPerGap = extraTotal / (lineText.length - 1)
+                                letterSpacing =
+                                    baseLetterSpacing + extraPerGap / textPaint.textSize
+                            }
                         }
+                        textPaint.letterSpacing = letterSpacing
+                        canvas.drawText(lineText, lineLeft, baseline, textPaint)
+                        textPaint.letterSpacing = baseLetterSpacing
                     }
-                    textPaint.letterSpacing = letterSpacing
-                    canvas.drawText(lineText, lineLeft, baseline, textPaint)
                     textPaint.letterSpacing = baseLetterSpacing
                 }
-                textPaint.letterSpacing = baseLetterSpacing
                 canvas.restore()
             } else if (block.bitmap != null) {
                 val dst = RectF(
@@ -493,6 +546,42 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 line.startX + offsetX,
                 line.lineBase,
                 paint
+            )
+        }
+    }
+
+    private class DualInlineImageSpan(
+        private val bitmap: Bitmap,
+        private val width: Int
+    ) : ReplacementSpan() {
+        override fun getSize(
+            paint: Paint,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            fm: Paint.FontMetricsInt?
+        ): Int = width
+
+        override fun draw(
+            canvas: Canvas,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            x: Float,
+            top: Int,
+            y: Int,
+            bottom: Int,
+            paint: Paint
+        ) {
+            val height = width * bitmap.height /
+                bitmap.width.coerceAtLeast(1).toFloat()
+            val fm = paint.fontMetrics
+            val centerY = y + (fm.ascent + fm.descent) / 2f
+            canvas.drawBitmap(
+                bitmap,
+                null,
+                RectF(x, centerY - height / 2f, x + width, centerY + height / 2f),
+                null
             )
         }
     }

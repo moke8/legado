@@ -156,7 +156,7 @@
                     android:layout_height="26dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_toc"
-                    android:tint="@color/primaryText" />
+                    android:tint="@color/dual_overlay_button_text" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -164,7 +164,7 @@
                     android:layout_marginTop="2dp"
                     android:includeFontPadding="false"
                     android:text="@string/chapter_list"
-                    android:textColor="@color/primaryText"
+                    android:textColor="@color/dual_overlay_button_text"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -187,7 +187,7 @@
                     android:layout_height="26dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_read_aloud"
-                    android:tint="@color/primaryText" />
+                    android:tint="@color/dual_overlay_button_text" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -195,7 +195,7 @@
                     android:layout_marginTop="2dp"
                     android:includeFontPadding="false"
                     android:text="@string/read_aloud"
-                    android:textColor="@color/primaryText"
+                    android:textColor="@color/dual_overlay_button_text"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -218,7 +218,7 @@
                     android:layout_height="26dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_interface_setting"
-                    android:tint="@color/primaryText" />
+                    android:tint="@color/dual_overlay_button_text" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -226,7 +226,7 @@
                     android:layout_marginTop="2dp"
                     android:includeFontPadding="false"
                     android:text="@string/interface_setting"
-                    android:textColor="@color/primaryText"
+                    android:textColor="@color/dual_overlay_button_text"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -249,7 +249,7 @@
                     android:layout_height="26dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_settings"
-                    android:tint="@color/primaryText" />
+                    android:tint="@color/dual_overlay_button_text" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -257,7 +257,7 @@
                     android:layout_marginTop="2dp"
                     android:includeFontPadding="false"
                     android:text="@string/setting"
-                    android:textColor="@color/primaryText"
+                    android:textColor="@color/dual_overlay_button_text"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>

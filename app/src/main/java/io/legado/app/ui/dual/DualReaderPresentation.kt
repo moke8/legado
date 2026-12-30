@@ -99,7 +99,7 @@ class DualReaderPresentation(
     display: Display,
     private val callback: Callback,
     private val mangaController: DualMangaController? = null
-) : Presentation(host, display, R.style.DualScreenPresentation) {
+) : Presentation(DualTheme.lightContext(host), display, R.style.DualScreenPresentation) {
 
     interface Callback {
         fun onChapterSelected(index: Int)
@@ -2056,15 +2056,18 @@ class DualReaderPresentation(
 
     private fun appendPagePreviewBlocks(page: TextPage, out: MutableList<DualPreviewBlock>) {
         val text = StringBuilder()
+        val inlineImages = ArrayList<String>()
         fun flushText(paragraphBreak: Boolean = false) {
             if (text.isNotEmpty()) {
                 out.add(
                     DualPreviewBlock(
                         text = text.toString(),
-                        paragraphBreak = paragraphBreak
+                        paragraphBreak = paragraphBreak,
+                        inlineImages = inlineImages.toList()
                     )
                 )
                 text.setLength(0)
+                inlineImages.clear()
             }
         }
         for (line in page.lines) {
@@ -2076,13 +2079,18 @@ class DualReaderPresentation(
             for (column in line.columns) {
                 when (column) {
                     is ImageColumn -> {
-                        flushText()
-                        out.add(
-                            DualPreviewBlock(
-                                imageSrc = column.src,
-                                paragraphBreak = line.isImage
+                        if (line.isImage) {
+                            flushText()
+                            out.add(
+                                DualPreviewBlock(
+                                    imageSrc = column.src,
+                                    paragraphBreak = true
+                                )
                             )
-                        )
+                        } else {
+                            text.append(DUAL_INLINE_IMAGE_CHAR)
+                            inlineImages.add(column.src)
+                        }
                     }
                     is TextColumn -> text.append(column.charData)
                 }

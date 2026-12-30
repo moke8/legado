@@ -1,6 +1,8 @@
 package io.legado.app.ui.dual
 
+import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
@@ -17,6 +19,18 @@ import io.legado.app.ui.widget.checkbox.SmoothCheckBox
 object DualTheme {
     val ACCENT: Int = 0xFF5B5BDC.toInt()
     val ACCENT_SOFT: Int = 0x665B5BDC
+
+    /**
+     * 双屏界面暂未适配系统深色模式，先固定使用浅色资源；
+     * 后续再做双屏主题适配时移除这里的覆盖。
+     */
+    fun lightContext(context: Context): Context {
+        val configuration = Configuration(context.resources.configuration)
+        configuration.uiMode =
+            (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                Configuration.UI_MODE_NIGHT_NO
+        return context.createConfigurationContext(configuration)
+    }
 
     fun tintControls(view: View) {
         when (view) {

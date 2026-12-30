@@ -5,6 +5,7 @@ import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.util.Size
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppPattern
 import io.legado.app.constant.PageAnim
@@ -13,6 +14,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.help.book.BookContent
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.getBookSource
+import io.legado.app.help.book.isImage
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.coroutine.Coroutine
@@ -486,51 +488,76 @@ class TextChapterLayout(
                     isSetTypedImage = false
                     prepareNextPageIfNeed()
                 }
+                val inlineText = StringBuilder()
+                val inlineSrcList = LinkedList<String>()
+                var hasBlockImage = false
+                suspend fun flushInlineText(appendReview: Boolean = false) {
+                    if (inlineText.isEmpty()) return
+                    if (isSingleImageStyle && isSetTypedImage) {
+                        isSetTypedImage = false
+                        prepareNextPageIfNeed()
+                    }
+                    var text = inlineText.toString()
+                    if (text.isBlank() && inlineSrcList.isEmpty()) {
+                        inlineText.setLength(0)
+                        return
+                    }
+                    if (appendReview && AppConfig.enableReview) {
+                        text += ChapterProvider.reviewChar
+                    }
+                    val srcList = if (inlineSrcList.isEmpty()) {
+                        null
+                    } else {
+                        LinkedList(inlineSrcList)
+                    }
+                    inlineSrcList.clear()
+                    inlineText.setLength(0)
+                    setTypeText(
+                        book,
+                        text,
+                        contentPaint,
+                        contentPaintTextHeight,
+                        contentPaintFontMetrics,
+                        imageStyle,
+                        isFirstLine = !hasBlockImage,
+                        srcList = srcList
+                    )
+                }
                 var start = 0
                 if (content.contains("<img")) {
                     val matcher = AppPattern.imgPattern.matcher(content)
                     while (matcher.find()) {
                         currentCoroutineContext().ensureActive()
                         val text = content.substring(start, matcher.start())
-                        if (text.isNotBlank()) {
-                            setTypeText(
-                                book,
-                                text,
-                                contentPaint,
-                                contentPaintTextHeight,
-                                contentPaintFontMetrics,
-                                imageStyle,
-                                isFirstLine = start == 0
+                        val src = matcher.group(1)!!
+                        val size = ImageProvider.getImageSize(book, src, ReadBook.bookSource)
+                        val isSmallImage = !book.isImage && (
+                            size.width in 1 until 100 || size.height in 1 until 100
                             )
+                        if (isSmallImage) {
+                            inlineText.append(text)
+                            inlineText.append(ChapterProvider.srcReplaceChar)
+                            inlineSrcList.add(src)
+                        } else {
+                            inlineText.append(text)
+                            flushInlineText()
+                            setTypeImage(
+                                book,
+                                src,
+                                contentPaintTextHeight,
+                                imageStyle,
+                                size
+                            )
+                            isSetTypedImage = true
+                            hasBlockImage = true
                         }
-                        setTypeImage(
-                            book,
-                            matcher.group(1)!!,
-                            contentPaintTextHeight,
-                            imageStyle
-                        )
-                        isSetTypedImage = true
                         start = matcher.end()
                     }
                 }
                 if (start < content.length) {
-                    if (isSingleImageStyle && isSetTypedImage) {
-                        isSetTypedImage = false
-                        prepareNextPageIfNeed()
-                    }
-                    val text = content.substring(start, content.length)
-                    if (text.isNotBlank()) {
-                        setTypeText(
-                            book,
-                            if (AppConfig.enableReview) text + ChapterProvider.reviewChar else text,
-                            contentPaint,
-                            contentPaintTextHeight,
-                            contentPaintFontMetrics,
-                            imageStyle,
-                            isFirstLine = start == 0
-                        )
-                    }
+                    inlineText.append(content.substring(start, content.length))
                 }
+                flushInlineText(appendReview = start < content.length)
             }
             pendingTextPage.lines.last().isParagraphEnd = true
             stringBuilder.append("\n")
@@ -557,8 +584,9 @@ class TextChapterLayout(
         src: String,
         textHeight: Float,
         imageStyle: String?,
+        knownSize: Size? = null,
     ) {
-        val size = ImageProvider.getImageSize(book, src, ReadBook.bookSource)
+        val size = knownSize ?: ImageProvider.getImageSize(book, src, ReadBook.bookSource)
         if (size.width > 0 && size.height > 0) {
             prepareNextPageIfNeed(durY)
             var height = size.height

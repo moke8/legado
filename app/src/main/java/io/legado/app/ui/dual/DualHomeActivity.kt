@@ -20,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -98,6 +99,12 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
 
     override val binding by viewBinding(ActivityDualHomeBinding::inflate)
     private val mainViewModel by viewModels<MainViewModel>()
+
+    override fun initTheme() {
+        // 双屏界面暂未做深色主题适配，先固定使用浅色资源。
+        delegate.localNightMode = AppCompatDelegate.MODE_NIGHT_NO
+        super.initTheme()
+    }
 
     private enum class TopMode { BOOK, EDIT, DASHBOARD, DISCOVER, MODULE, PREVIEW, EXPLORE }
 
