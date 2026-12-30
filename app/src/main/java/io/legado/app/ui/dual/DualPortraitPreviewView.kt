@@ -1,7 +1,10 @@
 package io.legado.app.ui.dual
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -14,9 +17,20 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.Scroller
+import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
+import io.legado.app.utils.BitmapUtils
 import kotlin.math.abs
+
+/** 下屏预览里的一个内容块：一段正文，或一张图片。 */
+data class DualPreviewBlock(
+    val text: String = "",
+    val imageSrc: String = ""
+) {
+    val isImage: Boolean get() = imageSrc.isNotEmpty()
+}
 
 /**
  * 竖屏双屏阅读时下屏的下一页预览。
@@ -30,9 +44,19 @@ class DualPortraitPreviewView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    private var previewText: String = ""
-    private var layout: StaticLayout? = null
-    private var paint: TextPaint? = null
+    private data class LaidOutBlock(
+        val layout: StaticLayout? = null,
+        val textPaint: TextPaint? = null,
+        val bitmap: Bitmap? = null,
+        val imageLeft: Int = 0,
+        val imageWidth: Int = 0,
+        val height: Int = 0
+    )
+
+    private var previewBlocks: List<DualPreviewBlock> = emptyList()
+    private var laidOutBlocks: List<LaidOutBlock> = emptyList()
+    private var contentHeight = 0
+    private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var paddingLeftPx = 0
     private var paddingTopPx = 0
     private var paddingRightPx = 0
@@ -41,7 +65,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
     private var alignBottom = false
     private var scrollMode = false
     private var scrollProgress = 0f
-    private var anchorLength = 0
+    private var anchorBlockCount = 0
     private var anchorHeight = 0
     private val scroller = Scroller(context, LinearInterpolator())
     private var lastFlingY = 0
@@ -138,19 +162,19 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         if (width > 0 && height > 0) refreshStyle() else rebuild()
     }
 
-    fun setPreviewText(
-        text: String,
+    fun setPreviewBlocks(
+        blocks: List<DualPreviewBlock>,
         alignBottom: Boolean = false,
-        anchorLength: Int = 0
+        anchorBlockCount: Int = 0
     ) {
-        if (previewText == text && this.alignBottom == alignBottom &&
-            this.anchorLength == anchorLength
+        if (previewBlocks == blocks && this.alignBottom == alignBottom &&
+            this.anchorBlockCount == anchorBlockCount
         ) {
             return
         }
-        previewText = text
+        previewBlocks = blocks
         this.alignBottom = alignBottom
-        this.anchorLength = anchorLength
+        this.anchorBlockCount = anchorBlockCount
         rebuild()
     }
 
@@ -195,8 +219,10 @@ class DualPortraitPreviewView @JvmOverloads constructor(
 
     private fun rebuild() {
         val availableWidth = width - paddingLeftPx - paddingRightPx
-        if (availableWidth <= 0 || previewText.isEmpty()) {
-            layout = null
+        val availableHeight = height - paddingTopPx - paddingBottomPx
+        if (availableWidth <= 0 || availableHeight <= 0 || previewBlocks.isEmpty()) {
+            laidOutBlocks = emptyList()
+            contentHeight = 0
             anchorHeight = 0
             invalidate()
             return
@@ -206,24 +232,77 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             color = ReadBookConfig.durConfig.curTextColor()
             textSize = sourcePaint.textSize * textScale
         }
-        val spanned = buildIndentedText(previewText, textPaint)
         val extraLineSpacing = ChapterProvider.contentPaintTextHeight * textScale *
             ChapterProvider.lineSpacingExtra
-        layout = StaticLayout.Builder.obtain(
-            spanned, 0, spanned.length, textPaint, availableWidth
-        )
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setIncludePad(false)
-            .setLineSpacing(extraLineSpacing, 1f)
-            .build()
-        paint = textPaint
-        val built = layout ?: return
+        val laidOut = ArrayList<LaidOutBlock>(previewBlocks.size)
+        var totalHeight = 0
+        for (block in previewBlocks) {
+            if (block.isImage) {
+                val book = ReadBook.book ?: continue
+                val file = BookHelp.getImage(book, block.imageSrc)
+                val bitmap = if (file.exists()) {
+                    runCatching {
+                        BitmapUtils.decodeBitmap(
+                            file.absolutePath,
+                            availableWidth,
+                            availableHeight
+                        )
+                    }.getOrNull()
+                } else {
+                    null
+                }
+                if (bitmap == null) {
+                    laidOut.add(LaidOutBlock(height = 0))
+                    continue
+                }
+                val bitmapWidth = bitmap.width.coerceAtLeast(1)
+                val bitmapHeight = bitmap.height.coerceAtLeast(1)
+                var drawWidth = availableWidth
+                var drawHeight = (bitmapHeight * drawWidth / bitmapWidth.toFloat())
+                    .toInt()
+                    .coerceAtLeast(1)
+                if (drawHeight > availableHeight) {
+                    drawHeight = availableHeight
+                    drawWidth = (bitmapWidth * drawHeight / bitmapHeight.toFloat())
+                        .toInt()
+                        .coerceAtLeast(1)
+                }
+                laidOut.add(
+                    LaidOutBlock(
+                        bitmap = bitmap,
+                        imageLeft = ((availableWidth - drawWidth) / 2).coerceAtLeast(0),
+                        imageWidth = drawWidth,
+                        height = drawHeight
+                    )
+                )
+                totalHeight += drawHeight
+            } else {
+                if (block.text.isEmpty()) continue
+                val spanned = buildIndentedText(block.text, textPaint)
+                val layout = StaticLayout.Builder.obtain(
+                    spanned, 0, spanned.length, textPaint, availableWidth
+                )
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setIncludePad(false)
+                    .setLineSpacing(extraLineSpacing, 1f)
+                    .build()
+                val lineHeight = layout.height
+                laidOut.add(
+                    LaidOutBlock(
+                        layout = layout,
+                        textPaint = textPaint,
+                        height = lineHeight
+                    )
+                )
+                totalHeight += lineHeight
+            }
+        }
+        laidOutBlocks = laidOut
+        contentHeight = totalHeight
         anchorHeight = when {
-            anchorLength <= 0 -> built.height
-            anchorLength >= spanned.length -> built.height
-            else -> built.getLineBottom(
-                built.getLineForOffset((anchorLength - 1).coerceAtLeast(0))
-            )
+            anchorBlockCount <= 0 -> totalHeight
+            anchorBlockCount >= laidOut.size -> totalHeight
+            else -> laidOut.take(anchorBlockCount).sumOf { it.height }
         }.coerceAtLeast(1)
         invalidate()
     }
@@ -255,10 +334,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val textLayout = layout ?: return
-        paint?.let { textPaint ->
-            textPaint.color = ReadBookConfig.durConfig.curTextColor()
-        }
+        if (laidOutBlocks.isEmpty()) return
         canvas.save()
         canvas.clipRect(
             paddingLeftPx,
@@ -269,13 +345,31 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         val availableHeight = (height - paddingTopPx - paddingBottomPx).coerceAtLeast(0)
         val offsetY = if (scrollMode) {
             -scrollProgress * anchorHeight
-        } else if (alignBottom && textLayout.height > availableHeight) {
-            (availableHeight - textLayout.height).toFloat()
+        } else if (alignBottom && contentHeight > availableHeight) {
+            (availableHeight - contentHeight).toFloat()
         } else {
             0f
         }
         canvas.translate(paddingLeftPx.toFloat(), paddingTopPx + offsetY)
-        textLayout.draw(canvas)
+        var y = 0f
+        for (block in laidOutBlocks) {
+            if (block.layout != null) {
+                block.textPaint?.color = ReadBookConfig.durConfig.curTextColor()
+                canvas.save()
+                canvas.translate(0f, y)
+                block.layout.draw(canvas)
+                canvas.restore()
+            } else if (block.bitmap != null) {
+                val dst = RectF(
+                    block.imageLeft.toFloat(),
+                    y,
+                    (block.imageLeft + block.imageWidth).toFloat(),
+                    y + block.height
+                )
+                canvas.drawBitmap(block.bitmap, null, dst, imagePaint)
+            }
+            y += block.height
+        }
         canvas.restore()
     }
 }

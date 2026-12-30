@@ -75,6 +75,9 @@ import io.legado.app.model.ReadBook
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.service.DualMusicNotificationListenerService
 import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.ui.book.read.page.entities.TextPage
+import io.legado.app.ui.book.read.page.entities.column.ImageColumn
+import io.legado.app.ui.book.read.page.entities.column.TextColumn
 import io.legado.app.utils.ChineseUtils
 import io.legado.app.utils.getIndexById
 import io.legado.app.utils.getPrefBoolean
@@ -1940,20 +1943,24 @@ class DualReaderPresentation(
     fun updatePortraitPreview() {
         if (!portraitMode || mangaMode) return
         if (!contentPortrait) {
-            val (text, anchor) = buildNextPagePreview()
-            patchPreviewText(text, alignBottom = false, anchorLength = anchor)
+            val (blocks, anchorBlocks) = buildNextPagePreview()
+            portraitPreviewView.setPreviewBlocks(
+                blocks,
+                alignBottom = false,
+                anchorBlockCount = anchorBlocks
+            )
             return
         }
         val previous = !portraitReverse
-        val text = if (portraitReverse) {
+        val blocks = if (portraitReverse) {
             // 设备向左旋转：上屏在左、当前页在上屏，下屏在右显示下一页。
-            buildNextPagePreviewText()
+            buildNextPagePreviewBlocks()
         } else {
             // 设备向右旋转：下屏在左，左侧应显示上一页，上屏在右显示当前页。
             // 下屏比上屏矮，上一页显示不下时应显示页尾，才能和右屏当前页衔接。
-            buildPreviousPagePreviewText()
+            buildPreviousPagePreviewBlocks()
         }
-        portraitPreviewView.setPreviewText(text, alignBottom = previous)
+        portraitPreviewView.setPreviewBlocks(blocks, alignBottom = previous)
     }
 
     fun updatePortraitScroll(progress: Float) {
@@ -1961,74 +1968,105 @@ class DualReaderPresentation(
         portraitPreviewView.setScrollProgress(progress)
     }
 
-    private fun patchPreviewText(
-        text: String,
-        alignBottom: Boolean,
-        anchorLength: Int = 0
-    ) {
-        portraitPreviewView.setPreviewText(
-            text,
-            alignBottom = alignBottom,
-            anchorLength = anchorLength
-        )
+    private fun buildPreviousPagePreviewBlocks(): List<DualPreviewBlock> {
+        val page = previousPreviewPage() ?: return emptyList()
+        return buildPagePreviewBlocks(page)
     }
 
-    private fun buildPreviousPagePreviewText(): String {
-        val builder = StringBuilder()
+    private fun buildNextPagePreviewBlocks(): List<DualPreviewBlock> {
+        val page = nextPreviewPage() ?: return emptyList()
+        return buildPagePreviewBlocks(page)
+    }
+
+    private fun previousPreviewPage(): TextPage? {
         val chapter = ReadBook.curTextChapter
         if (chapter != null) {
-            val current = ReadBook.durPageIndex
+            val current = ReadBook.durPageIndex.coerceAtLeast(0)
             if (current > 0) {
-                chapter.getPage(current - 1)?.text?.let { builder.append(it) }
-            } else {
-                ReadBook.prevTextChapter?.let { prev ->
-                    val last = prev.lastIndex
-                    if (last >= 0) {
-                        prev.getPage(last)?.text?.let { builder.append(it) }
-                    }
-                }
+                return chapter.getPage(current - 1)
             }
         }
-        return builder.toString().trimStart()
+        val prev = ReadBook.prevTextChapter ?: return null
+        if (prev.lastIndex < 0) return null
+        return prev.getPage(prev.lastIndex)
     }
 
-    private fun buildNextPagePreviewText(): String = buildNextPagePreview().first
+    private fun nextPreviewPage(): TextPage? {
+        val chapter = ReadBook.curTextChapter
+        if (chapter != null) {
+            val current = ReadBook.durPageIndex.coerceAtLeast(0)
+            if (current + 1 <= chapter.lastIndex) {
+                chapter.getPage(current + 1)?.let { return it }
+            }
+        }
+        val next = ReadBook.nextTextChapter ?: return null
+        if (next.pageSize <= 0) return null
+        return next.getPage(0)
+    }
 
     /**
-     * 返回下屏预览文本以及其中第一页（即上屏下一页）的字符长度。
+     * 返回下屏预览内容，以及其中第一页（即上屏下一页）的块数量。
      * 横屏上下屏滚动时，下屏以上屏当前页滚动比例为准，在第一页预览中连续滚动；
-     * 跨页时上屏进入下一页，下屏文本会同步重建为新的下一页预览。
+     * 跨页时上屏进入下一页，下屏内容会同步重建为新的下一页预览。
      */
-    private fun buildNextPagePreview(): Pair<String, Int> {
-        val chapter = ReadBook.curTextChapter ?: return "" to 0
+    private fun buildNextPagePreview(): Pair<List<DualPreviewBlock>, Int> {
+        val chapter = ReadBook.curTextChapter ?: return emptyList<DualPreviewBlock>() to 0
         val current = ReadBook.durPageIndex.coerceAtLeast(0)
-        val builder = StringBuilder()
-        var anchorRaw = 0
-        var firstPageAdded = false
-        fun appendPage(text: String) {
-            val before = builder.length
-            builder.append(text)
-            if (!firstPageAdded && builder.length > before) {
-                anchorRaw = builder.length
-                firstPageAdded = true
+        val blocks = ArrayList<DualPreviewBlock>()
+        var anchorBlocks = 0
+        var textLength = 0
+        var pageCount = 0
+        fun appendPage(page: TextPage) {
+            val before = blocks.size
+            appendPagePreviewBlocks(page, blocks)
+            if (blocks.size > before) {
+                textLength += page.text.length
+                pageCount++
+                if (anchorBlocks == 0) anchorBlocks = blocks.size
             }
         }
         for (i in (current + 1)..chapter.lastIndex) {
-            chapter.getPage(i)?.text?.let { appendPage(it) }
-            if (builder.length >= 6000) break
+            if (textLength >= 6000 || pageCount >= 8 || blocks.size >= 24) break
+            chapter.getPage(i)?.let(::appendPage)
         }
-        if (builder.length < 6000) {
+        if (textLength < 6000 && pageCount < 8 && blocks.size < 24) {
             ReadBook.nextTextChapter?.let { next ->
                 for (i in 0 until next.pageSize) {
-                    next.getPage(i)?.text?.let { appendPage(it) }
-                    if (builder.length >= 6000) break
+                    if (textLength >= 6000 || pageCount >= 8 || blocks.size >= 24) break
+                    next.getPage(i)?.let(::appendPage)
                 }
             }
         }
-        val raw = builder.toString()
-        val text = raw.trimStart()
-        val trimmed = raw.length - text.length
-        return text to (anchorRaw - trimmed).coerceAtLeast(0)
+        return blocks to anchorBlocks
+    }
+
+    private fun buildPagePreviewBlocks(page: TextPage): List<DualPreviewBlock> {
+        val blocks = ArrayList<DualPreviewBlock>()
+        appendPagePreviewBlocks(page, blocks)
+        return blocks
+    }
+
+    private fun appendPagePreviewBlocks(page: TextPage, out: MutableList<DualPreviewBlock>) {
+        val text = StringBuilder()
+        fun flushText() {
+            if (text.isNotEmpty()) {
+                out.add(DualPreviewBlock(text = text.toString()))
+                text.setLength(0)
+            }
+        }
+        for (line in page.lines) {
+            for (column in line.columns) {
+                when (column) {
+                    is ImageColumn -> {
+                        flushText()
+                        out.add(DualPreviewBlock(imageSrc = column.src))
+                    }
+                    is TextColumn -> text.append(column.charData)
+                }
+            }
+            if (!line.isImage && line.isParagraphEnd) text.append('\n')
+        }
+        flushText()
     }
 
     val isReadingExitPromptShowing: Boolean
