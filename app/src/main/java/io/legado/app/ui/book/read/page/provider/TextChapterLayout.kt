@@ -327,6 +327,7 @@ class TextChapterLayout(
         val contents = bookContent.textList
         currentPageIsMain = dualSnapshot?.mainIsFirst ?: true
         applyDualPageSpec(currentPageIsMain)
+        absStartX = paddingLeft
         if (titleMode != 2 || bookChapter.isVolume || contents.isEmpty()) {
             displayTitle.splitNotBlank("\n").forEach { text ->
                 setTypeTextDual(
