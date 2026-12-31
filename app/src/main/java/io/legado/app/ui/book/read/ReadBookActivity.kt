@@ -553,7 +553,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             targetBookUrl.isNullOrEmpty() || it.bookUrl == targetBookUrl
         } ?: return
         val display = DualScreenHelper.otherDisplay(this) ?: return
-        if (!dualPortraitMode && !dualOrientationLocked &&
+        if (videoPlayer == null && !dualPortraitMode && !dualOrientationLocked &&
             requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         ) {
             // 双屏阅读默认横屏；竖屏模式由方向传感器（或手动按钮）触发。
