@@ -50,6 +50,10 @@ object DualNovelLayoutState {
     @Volatile
     private var landscapeFullPage = false
 
+    /** 竖屏双屏图文排版：图片按屏幕适配，避免上屏原图尺寸较小而下屏预览铺满屏幕。 */
+    @Volatile
+    private var portraitImageFit = false
+
     /**
      * 更新双页模式状态。返回 true 表示页面分页条件发生变化，需要重新排版当前章节。
      */
@@ -57,7 +61,8 @@ object DualNovelLayoutState {
         context: Context,
         enabled: Boolean,
         mainIsFirst: Boolean,
-        landscapeFullPage: Boolean = false
+        landscapeFullPage: Boolean = false,
+        portraitImageFit: Boolean = false
     ): Boolean {
         val oldEnabled = this.enabled
         val oldMainIsFirst = this.mainIsFirst
@@ -65,16 +70,21 @@ object DualNovelLayoutState {
         val oldHeight = lowerPortraitHeight
         val oldScale = textScale
         val oldLandscapeFullPage = this.landscapeFullPage
+        val oldPortraitImageFit = this.portraitImageFit
         if (!enabled) {
             this.enabled = false
             this.landscapeFullPage = landscapeFullPage
-            return oldEnabled || oldLandscapeFullPage != landscapeFullPage
+            this.portraitImageFit = portraitImageFit
+            return oldEnabled ||
+                oldLandscapeFullPage != landscapeFullPage ||
+                oldPortraitImageFit != portraitImageFit
         }
         val displays = DualScreenHelper.findDisplays(context)
         if (displays == null) {
             this.enabled = false
             this.landscapeFullPage = false
-            return oldEnabled || oldLandscapeFullPage
+            this.portraitImageFit = false
+            return oldEnabled || oldLandscapeFullPage || oldPortraitImageFit
         }
         val lower = displays.bottom
         val mode = lower.mode
@@ -83,7 +93,8 @@ object DualNovelLayoutState {
         if (width <= 0 || height <= 0) {
             this.enabled = false
             this.landscapeFullPage = false
-            return oldEnabled || oldLandscapeFullPage
+            this.portraitImageFit = false
+            return oldEnabled || oldLandscapeFullPage || oldPortraitImageFit
         }
         val lowerPpi = DualScreenHelper.physicalPpi(lower)
         val upperPpi = DualScreenHelper.physicalPpi(displays.top)
@@ -101,6 +112,7 @@ object DualNovelLayoutState {
         }
         this.enabled = true
         this.landscapeFullPage = false
+        this.portraitImageFit = portraitImageFit
         this.mainIsFirst = mainIsFirst
         this.lowerPortraitWidth = width
         this.lowerPortraitHeight = height
@@ -110,10 +122,13 @@ object DualNovelLayoutState {
             oldWidth != width ||
             oldHeight != height ||
             abs(oldScale - scale) > 0.001f ||
-            oldLandscapeFullPage
+            oldLandscapeFullPage ||
+            oldPortraitImageFit != portraitImageFit
     }
 
     fun isLandscapeFullPage(): Boolean = landscapeFullPage
+
+    fun isPortraitImageFit(): Boolean = portraitImageFit
 
     fun snapshot(): Snapshot? {
         if (!enabled) return null

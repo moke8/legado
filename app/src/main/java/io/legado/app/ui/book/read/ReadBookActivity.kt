@@ -859,11 +859,14 @@ class ReadBookActivity : BaseReadBookActivity(),
         val landscapeFullPage = dualPortraitMode && !isDualPortraitDisplayed() &&
             ReadBook.pageAnim() == PageAnim.scrollPageAnim &&
             ReadBook.book?.isImage != true && videoPlayer == null
+        val portraitImageFit = dualPortraitMode && isDualPortraitDisplayed() &&
+            ReadBook.book?.isImage != true && videoPlayer == null
         val changed = DualNovelLayoutState.update(
             this,
             enabled,
             dualPortraitReverse,
-            landscapeFullPage
+            landscapeFullPage,
+            portraitImageFit
         )
         if (changed && ReadBook.book != null) {
             ReadBook.reloadForLayoutMode()

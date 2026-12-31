@@ -51,6 +51,7 @@ class TextChapterLayout(
     private val bookContent: BookContent,
     private val dualSnapshot: DualNovelLayoutState.Snapshot?,
     private val fullPageHeight: Boolean = false,
+    private val portraitImageFit: Boolean = false,
 ) {
 
     @Volatile
@@ -591,8 +592,20 @@ class TextChapterLayout(
             prepareNextPageIfNeed(durY)
             var height = size.height
             var width = size.width
-            when (imageStyle?.uppercase()) {
-                Book.imgStyleFull -> {
+            when {
+                portraitImageFit && !book.isImage -> {
+                    // 竖屏双屏并排时，上下屏的容纳尺寸可能不同；图片按当前页的
+                    // 可用宽高等比缩放，避免上屏保持原图小尺寸而下屏铺满屏幕。
+                    if (durY > 0f) prepareNextPageIfNeed()
+                    width = visibleWidth
+                    height = size.height * visibleWidth / size.width
+                    if (height > visibleHeight) {
+                        width = width * visibleHeight / height
+                        height = visibleHeight
+                    }
+                }
+
+                imageStyle?.uppercase() == Book.imgStyleFull -> {
                     width = visibleWidth
                     height = size.height * visibleWidth / size.width
                     if (pageAnim != PageAnim.scrollPageAnim && height > visibleHeight - durY) {
@@ -604,7 +617,7 @@ class TextChapterLayout(
                     }
                 }
 
-                Book.imgStyleSingle -> {
+                imageStyle?.uppercase() == Book.imgStyleSingle -> {
                     width = visibleWidth
                     height = size.height * visibleWidth / size.width
                     if (height > visibleHeight) {
