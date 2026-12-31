@@ -1380,7 +1380,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (hasFocus) {
             binding.readMenu.upBrightnessState()
         } else {
-            stopJoystickScroll()
+            if (dualReaderPresentation?.isShowing != true) {
+                stopJoystickScroll()
+            }
             if (!menuLayoutIsVisible) {
                 ReadBook.cancelPreDownloadTask()
             }
@@ -2057,7 +2059,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         return super.onGenericMotionEvent(event)
     }
 
-    private fun handleJoystickScrollEvent(event: MotionEvent): Boolean {
+    fun handleJoystickScrollEvent(event: MotionEvent): Boolean {
         if (!isJoystickScrollAvailable()) return false
         val sources = event.source or (event.device?.sources ?: 0)
         if ((sources and InputDevice.SOURCE_CLASS_JOYSTICK) == 0 &&
@@ -2119,7 +2121,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             (1f - JOYSTICK_SCROLL_DEADZONE)).coerceIn(0f, 1f)
         if (strength <= 0f) return 0f
         val speed = strength * JOYSTICK_SCROLL_MAX_SPEED
-        return if (axis < 0f) -speed else speed
+        return if (axis < 0f) speed else -speed
     }
 
     private fun updateJoystickScroll(axis: Float) {

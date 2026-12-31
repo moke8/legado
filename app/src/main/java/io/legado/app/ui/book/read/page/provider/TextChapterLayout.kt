@@ -599,6 +599,9 @@ class TextChapterLayout(
                     if (portraitImageFit && durY > 0f) prepareNextPageIfNeed()
                     width = visibleWidth
                     height = size.height * visibleWidth / size.width
+                    if (portraitImageFit && height < visibleHeight) {
+                        durY = (visibleHeight - height) / 2f
+                    }
                 }
 
                 imageStyle?.uppercase() == Book.imgStyleFull -> {

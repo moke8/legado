@@ -333,6 +333,15 @@ class DualReaderPresentation(
         showPageSilently(Page.HOME)
     }
 
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        // 下屏窗口获得焦点时也把摇杆事件交给阅读器统一处理，
+        // 避免只有点击过上屏后右摇杆才生效。
+        if (host.handleJoystickScrollEvent(event)) {
+            return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     private fun setupHome() = homeBinding.run {
         root.setOnClickListener {
             when {

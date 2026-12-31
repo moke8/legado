@@ -458,7 +458,13 @@ class DualPortraitPreviewView @JvmOverloads constructor(
             -scrollProgress * anchorHeight
         } else {
             val minOffset = (availableHeight - contentHeight).toFloat().coerceAtMost(0f)
-            val baseOffset = if (alignBottom) minOffset else 0f
+            val imageOnly = previewBlocks.isNotEmpty() && previewBlocks.all { it.isImage }
+            val baseOffset = when {
+                imageOnly && contentHeight < availableHeight ->
+                    (availableHeight - contentHeight) / 2f
+                alignBottom -> minOffset
+                else -> 0f
+            }
             (localOffsetY ?: baseOffset).coerceIn(minOffset, 0f)
         }
         canvas.translate(paddingLeftPx.toFloat(), paddingTopPx + offsetY)
