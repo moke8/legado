@@ -147,6 +147,7 @@ class DualReaderPresentation(
         fun onVideoRatioToggle(fill: Boolean) {}
         fun onVideoSpeedCycle() {}
         fun onVideoAutoNextToggle(enabled: Boolean) {}
+        fun onVideoRotate() {}
     }
 
     private enum class Page { HOME, TOC, TTS, STYLE, SETTINGS }
@@ -180,9 +181,18 @@ class DualReaderPresentation(
     private val settingsBinding = ViewDualReaderSettingsBinding.inflate(
         LayoutInflater.from(context), binding.pageContainer, false
     )
-    private val videoBinding = ViewDualReaderVideoBinding.inflate(
+    private val videoLandscapeBinding = ViewDualReaderVideoBinding.inflate(
         LayoutInflater.from(context), binding.pageContainer, false
     )
+    private val videoPortraitBinding = ViewDualReaderVideoBinding.bind(
+        LayoutInflater.from(context).inflate(
+            R.layout.view_dual_reader_video_portrait,
+            binding.pageContainer,
+            false
+        )
+    )
+    private var videoBinding = videoLandscapeBinding
+    private var videoPortrait = false
     private val portraitPreviewView = DualPortraitPreviewView(context).apply {
         setTextScale(previewTextScale())
     }
@@ -296,8 +306,10 @@ class DualReaderPresentation(
         binding.pageContainer.addView(ttsBinding.root)
         binding.pageContainer.addView(styleBinding.root)
         binding.pageContainer.addView(settingsBinding.root)
-        binding.pageContainer.addView(videoBinding.root)
-        videoBinding.root.visibility = View.GONE
+        binding.pageContainer.addView(videoLandscapeBinding.root)
+        videoLandscapeBinding.root.visibility = View.GONE
+        binding.pageContainer.addView(videoPortraitBinding.root)
+        videoPortraitBinding.root.visibility = View.GONE
         binding.pageContainer.addView(
             portraitPreviewView,
             FrameLayout.LayoutParams(
@@ -590,7 +602,13 @@ class DualReaderPresentation(
         }
     }
 
-    private fun setupVideo() = videoBinding.run {
+    private fun setupVideo() {
+        setupVideo(videoLandscapeBinding)
+        setupVideo(videoPortraitBinding)
+        applyVideoLayoutSizes()
+    }
+
+    private fun setupVideo(b: ViewDualReaderVideoBinding) = b.run {
         btnVideoBack.setOnClickListener { callback.onBack() }
         btnVideoAuto.setOnClickListener { callback.onVideoAutoNextToggle(!videoAutoNext) }
         btnVideoEpisodes.setOnClickListener { showPage(Page.TOC) }
@@ -601,12 +619,12 @@ class DualReaderPresentation(
         btnVideoFwd.setOnClickListener { callback.onVideoSeekBy(10_000L) }
         btnVideoRatio.setOnClickListener { callback.onVideoRatioToggle(!videoFill) }
         btnVideoSpeed.setOnClickListener { callback.onVideoSpeedCycle() }
-        applyVideoLayoutSizes()
+        btnVideoRotate.setOnClickListener { callback.onVideoRotate() }
         sbVideoProgress.progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
         sbVideoProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
-                    videoBinding.tvVideoPosition.text = formatVideoTime(progress.toLong())
+                    b.tvVideoPosition.text = formatVideoTime(progress.toLong())
                 }
             }
 
@@ -628,10 +646,19 @@ class DualReaderPresentation(
     private fun applyVideoLayoutSizes() {
         val metrics = context.resources.displayMetrics
         val density = metrics.density.coerceAtLeast(0.01f)
-        val coverHeight = (metrics.heightPixels * 0.40f)
-            .toInt()
-            .coerceIn((120f * density).toInt(), (260f * density).toInt())
-        val coverWidth = coverHeight * 3 / 4
+        val coverWidth: Int
+        val coverHeight: Int
+        if (videoPortrait) {
+            coverWidth = (metrics.widthPixels * 0.42f)
+                .toInt()
+                .coerceIn((96f * density).toInt(), (180f * density).toInt())
+            coverHeight = coverWidth * 4 / 3
+        } else {
+            coverHeight = (metrics.heightPixels * 0.40f)
+                .toInt()
+                .coerceIn((120f * density).toInt(), (260f * density).toInt())
+            coverWidth = coverHeight * 3 / 4
+        }
         val coverParams =
             videoBinding.ivVideoCover.layoutParams as? LinearLayout.LayoutParams
         if (coverParams != null) {
@@ -639,9 +666,15 @@ class DualReaderPresentation(
             coverParams.height = coverHeight
             videoBinding.ivVideoCover.layoutParams = coverParams
         }
-        val playSize = (metrics.widthPixels * 0.105f)
-            .toInt()
-            .coerceIn((40f * density).toInt(), (64f * density).toInt())
+        val playSize = if (videoPortrait) {
+            (metrics.widthPixels * 0.13f)
+                .toInt()
+                .coerceIn((40f * density).toInt(), (56f * density).toInt())
+        } else {
+            (metrics.widthPixels * 0.105f)
+                .toInt()
+                .coerceIn((40f * density).toInt(), (64f * density).toInt())
+        }
         videoBinding.btnVideoPlay.layoutParams =
             FrameLayout.LayoutParams(playSize, playSize, android.view.Gravity.CENTER)
     }
@@ -999,8 +1032,7 @@ class DualReaderPresentation(
         page = target
         if (videoMode) {
             homeBinding.root.visibility = View.GONE
-            videoBinding.root.visibility =
-                if (target == Page.HOME) View.VISIBLE else View.GONE
+            showVideoRoot(target == Page.HOME)
             tocBinding.root.visibility =
                 if (target == Page.TOC) View.VISIBLE else View.GONE
             ttsBinding.root.visibility = View.GONE
@@ -1011,7 +1043,7 @@ class DualReaderPresentation(
             if (target == Page.HOME) updateVideoPage()
             return
         }
-        videoBinding.root.visibility = View.GONE
+        showVideoRoot(false)
         if (mangaMode) {
             tocBinding.root.visibility =
                 if (target == Page.TOC) View.VISIBLE else View.GONE
@@ -1071,6 +1103,7 @@ class DualReaderPresentation(
             if (enabled) {
                 applyVideoLayoutSizes()
                 updateVideoPage()
+                applyVideoWindowOrientation()
             }
             return
         }
@@ -1087,7 +1120,56 @@ class DualReaderPresentation(
         }
         updateVideoModeChrome()
         updateVideoPage()
-        if (enabled) applyVideoLayoutSizes()
+        if (enabled) {
+            applyVideoLayoutSizes()
+            applyVideoWindowOrientation()
+        } else {
+            applyPortraitWindowOrientation(portraitMode && contentPortrait)
+        }
+    }
+
+    /** 切换下屏视频控制器为竖屏/横屏布局，同时让副屏跟随主屏方向。 */
+    fun setVideoPortrait(portrait: Boolean) {
+        if (videoPortrait == portrait) {
+            if (videoMode) {
+                applyVideoLayoutSizes()
+                updateVideoPage()
+            }
+            return
+        }
+        videoPortrait = portrait
+        videoBinding = if (portrait) videoPortraitBinding else videoLandscapeBinding
+        loadedVideoCoverUrl = null
+        if (videoMode) {
+            showVideoRoot(page == Page.HOME)
+            applyVideoLayoutSizes()
+            updateVideoPage()
+            applyVideoWindowOrientation()
+        }
+    }
+
+    private fun showVideoRoot(show: Boolean) {
+        val landscapeVisible = show && !videoPortrait
+        val portraitVisible = show && videoPortrait
+        videoLandscapeBinding.root.visibility =
+            if (landscapeVisible) View.VISIBLE else View.GONE
+        videoPortraitBinding.root.visibility =
+            if (portraitVisible) View.VISIBLE else View.GONE
+        if (show) {
+            (if (videoPortrait) videoPortraitBinding.root else videoLandscapeBinding.root)
+                .bringToFront()
+        }
+    }
+
+    private fun applyVideoWindowOrientation() {
+        val w = window ?: return
+        val attrs = w.attributes
+        attrs.screenOrientation = if (videoPortrait) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        w.attributes = attrs
     }
 
     private fun updateVideoModeChrome() {

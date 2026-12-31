@@ -91,6 +91,26 @@
                 android:text="选集"
                 android:textColor="#FFFFFFFF"
                 android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnVideoRotate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_dual_video_pill"
+                android:clickable="true"
+                android:drawableStart="@drawable/ic_dual_read_rotate"
+                android:drawablePadding="4dp"
+                android:focusable="false"
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
+                android:paddingStart="10dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="6dp"
+                android:text="旋转"
+                android:textColor="#FFFFFFFF"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout

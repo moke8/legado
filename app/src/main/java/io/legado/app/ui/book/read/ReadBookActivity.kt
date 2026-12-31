@@ -401,6 +401,12 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var videoEndedHandled = false
     private var videoBuffering = false
     private var videoErrorText: String? = null
+    private var videoPortraitMode = false
+    private var videoOrientationManual = false
+    private var videoOrientationAutoDone = false
+    private var videoOrientationRestore: Int? = null
+    private var videoPortraitReminderShown = false
+    private var videoPortraitOrientationCheck: Runnable? = null
     private val videoLongPressRunnable = Runnable { startVideoLongPressBoost() }
     private val videoProgressRunnable = object : Runnable {
         override fun run() {
@@ -627,6 +633,10 @@ class ReadBookActivity : BaseReadBookActivity(),
                             if (canControl()) setVideoAutoNext(enabled)
                         }
 
+                        override fun onVideoRotate() {
+                            if (canControl()) toggleVideoOrientation()
+                        }
+
                         override fun onBack() {
                             if (dualPortraitMode) {
                                 exitDualPortraitReading()
@@ -811,6 +821,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         dualMangaController.setLowerScreenEnabled(lowerManga)
         current.setMangaMode(lowerManga)
         current.setVideoMode(videoPlayer != null)
+        if (videoPlayer != null) {
+            current.setVideoPortrait(videoPortraitMode)
+        }
         if (topManga) {
             normalizeMangaCurrentPage()
             dualMangaController.setPages(
@@ -1027,6 +1040,15 @@ class ReadBookActivity : BaseReadBookActivity(),
             exitDualPortraitReading()
         }
         stopVideoPlayback()
+        if (videoOrientationRestore == null) {
+            videoOrientationRestore = requestedOrientation
+        }
+        videoPortraitMode = false
+        videoOrientationManual = false
+        videoOrientationAutoDone = false
+        videoPortraitReminderShown = false
+        cancelVideoPortraitOrientationCheck()
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         binding.videoContainer.visibility = View.VISIBLE
         binding.readView.visibility = View.INVISIBLE
         videoUrl = url
@@ -1090,6 +1112,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     videoAspectRatio = videoSize.width.toFloat() / videoSize.height
                     applyVideoAspectLayout()
+                    maybeAutoVideoOrientation(videoSize)
                 }
                 updateDualVideoState(player)
             }
@@ -1119,6 +1142,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         player.prepare()
         applyVideoAspectLayout()
         dualReaderPresentation?.setVideoMode(true)
+        dualReaderPresentation?.setVideoPortrait(videoPortraitMode)
         updateDualVideoState(player)
         updateDualReaderPanel()
         handler.removeCallbacks(videoProgressRunnable)
@@ -1129,12 +1153,23 @@ class ReadBookActivity : BaseReadBookActivity(),
     private fun stopVideoPlayback() {
         handler.removeCallbacks(videoProgressRunnable)
         binding.videoContainer.removeCallbacks(videoLongPressRunnable)
+        cancelVideoPortraitOrientationCheck()
+        val restoreOrientation = videoOrientationRestore
+        videoOrientationRestore = null
+        if (restoreOrientation != null) {
+            requestedOrientation = restoreOrientation
+        }
+        videoPortraitMode = false
+        videoOrientationManual = false
+        videoOrientationAutoDone = false
+        videoPortraitReminderShown = false
         videoBoostActive = false
         videoBuffering = false
         videoErrorText = null
         videoEndedHandled = false
         videoAspectRatio = 0f
         dualReaderPresentation?.setVideoMode(false)
+        dualReaderPresentation?.setVideoPortrait(false)
         val player = videoPlayer
         videoPlayer = null
         player?.release()
@@ -1152,6 +1187,84 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (!dualMangaActive) {
             binding.readView.visibility = View.VISIBLE
         }
+    }
+
+    private fun maybeAutoVideoOrientation(videoSize: VideoSize) {
+        if (videoPlayer == null || videoOrientationManual || videoOrientationAutoDone) {
+            return
+        }
+        if (videoSize.width <= 0 || videoSize.height <= 0) return
+        videoOrientationAutoDone = true
+        val rotated = videoSize.unappliedRotationDegrees % 180 != 0
+        val width = if (rotated) videoSize.height else videoSize.width
+        val height = if (rotated) videoSize.width else videoSize.height
+        val portrait = height > width
+        if (portrait != videoPortraitMode) {
+            applyVideoOrientation(portrait)
+        }
+    }
+
+    private fun toggleVideoOrientation() {
+        if (videoPlayer == null) return
+        videoOrientationManual = true
+        videoOrientationAutoDone = true
+        applyVideoOrientation(!videoPortraitMode)
+    }
+
+    /**
+     * 视频播放模式使用独立于双屏阅读的方向；竖屏请求被系统强制横屏拦住时
+     * 回退到横屏，并复用双屏阅读已有的强制横屏提示。
+     */
+    private fun applyVideoOrientation(portrait: Boolean) {
+        if (videoPlayer == null) return
+        videoPortraitMode = portrait
+        videoPortraitReminderShown = false
+        cancelVideoPortraitOrientationCheck()
+        requestedOrientation = if (portrait) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        dualReaderPresentation?.setVideoPortrait(portrait)
+        binding.videoContainer.post { applyVideoAspectLayout() }
+        if (portrait) {
+            scheduleVideoPortraitOrientationCheck()
+        }
+    }
+
+    private fun scheduleVideoPortraitOrientationCheck() {
+        cancelVideoPortraitOrientationCheck()
+        val check = Runnable {
+            videoPortraitOrientationCheck = null
+            if (videoPlayer == null || !videoPortraitMode ||
+                isFinishing || isDestroyed
+            ) {
+                return@Runnable
+            }
+            if (!isDualPortraitDisplayed()) {
+                showVideoPortraitForceLandscapeReminder()
+                videoPortraitMode = false
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                dualReaderPresentation?.setVideoPortrait(false)
+                binding.videoContainer.post { applyVideoAspectLayout() }
+            }
+        }
+        videoPortraitOrientationCheck = check
+        window.decorView.postDelayed(check, 900L)
+    }
+
+    private fun cancelVideoPortraitOrientationCheck() {
+        videoPortraitOrientationCheck?.let {
+            window.decorView.removeCallbacks(it)
+        }
+        videoPortraitOrientationCheck = null
+    }
+
+    private fun showVideoPortraitForceLandscapeReminder() {
+        if (videoPlayer == null || isFinishing || isDestroyed) return
+        if (videoPortraitReminderShown) return
+        videoPortraitReminderShown = true
+        longToastOnUi(R.string.dual_portrait_force_landscape_hint)
     }
 
     private fun toggleVideoPlayback() {
@@ -1413,6 +1526,10 @@ class ReadBookActivity : BaseReadBookActivity(),
                 applyDualPageAnimConfig()
             }
         }
+        if (videoPlayer != null) {
+            binding.videoContainer.post { applyVideoAspectLayout() }
+            dualReaderPresentation?.setVideoPortrait(videoPortraitMode)
+        }
     }
 
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
@@ -1465,6 +1582,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         stopJoystickScroll()
         stopDualOrientationSensor()
         cancelDualPortraitOrientationCheck()
+        cancelVideoPortraitOrientationCheck()
         // 恢复临时翻页配置，避免离开界面时把强制值写入书籍配置。
         restoreDualPageAnimConfig()
         stopDualScreenMonitor()
@@ -3264,6 +3382,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private fun onDualOrientationChanged(orientation: Int) {
         if (orientation == OrientationEventListener.ORIENTATION_UNKNOWN) return
+        if (videoPlayer != null) return
         if (dualOrientationLocked || !dualPanelResumed) return
         if (dualReaderPresentation?.isShowing != true) return
         val quadrant = ((orientation + 45) / 90) % 4
