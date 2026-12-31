@@ -407,6 +407,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var videoOrientationRestore: Int? = null
     private var videoPortraitReminderShown = false
     private var videoPortraitOrientationCheck: Runnable? = null
+    private var videoPortraitRequestId = 0
     private val videoLongPressRunnable = Runnable { startVideoLongPressBoost() }
     private val videoProgressRunnable = object : Runnable {
         override fun run() {
@@ -447,6 +448,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         binding.videoContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             applyVideoAspectLayout()
+            if (videoPortraitMode && isDualPortraitDisplayed()) {
+                cancelVideoPortraitOrientationCheck()
+            }
         }
         binding.dualMangaView.apply {
             screenIndex = 0
@@ -1154,6 +1158,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         handler.removeCallbacks(videoProgressRunnable)
         binding.videoContainer.removeCallbacks(videoLongPressRunnable)
         cancelVideoPortraitOrientationCheck()
+        videoPortraitRequestId++
         val restoreOrientation = videoOrientationRestore
         videoOrientationRestore = null
         if (restoreOrientation != null) {
@@ -1217,6 +1222,7 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     private fun applyVideoOrientation(portrait: Boolean) {
         if (videoPlayer == null) return
+        videoPortraitRequestId++
         videoPortraitMode = portrait
         videoPortraitReminderShown = false
         cancelVideoPortraitOrientationCheck()
@@ -1228,20 +1234,29 @@ class ReadBookActivity : BaseReadBookActivity(),
         dualReaderPresentation?.setVideoPortrait(portrait)
         binding.videoContainer.post { applyVideoAspectLayout() }
         if (portrait) {
-            scheduleVideoPortraitOrientationCheck()
+            scheduleVideoPortraitOrientationCheck(videoPortraitRequestId)
         }
     }
 
-    private fun scheduleVideoPortraitOrientationCheck() {
+    private fun scheduleVideoPortraitOrientationCheck(requestId: Int) {
         cancelVideoPortraitOrientationCheck()
-        val check = Runnable {
-            videoPortraitOrientationCheck = null
-            if (videoPlayer == null || !videoPortraitMode ||
-                isFinishing || isDestroyed
-            ) {
-                return@Runnable
-            }
-            if (!isDualPortraitDisplayed()) {
+        var attempts = 0
+        val check = object : Runnable {
+            override fun run() {
+                videoPortraitOrientationCheck = null
+                if (requestId != videoPortraitRequestId) return
+                if (videoPlayer == null || !videoPortraitMode ||
+                    isFinishing || isDestroyed
+                ) {
+                    return
+                }
+                if (isDualPortraitDisplayed()) return
+                attempts++
+                if (attempts < VIDEO_PORTRAIT_CHECK_MAX_ATTEMPTS) {
+                    videoPortraitOrientationCheck = this
+                    window.decorView.postDelayed(this, VIDEO_PORTRAIT_CHECK_INTERVAL_MS)
+                    return
+                }
                 showVideoPortraitForceLandscapeReminder()
                 videoPortraitMode = false
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -1250,7 +1265,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
         }
         videoPortraitOrientationCheck = check
-        window.decorView.postDelayed(check, 900L)
+        window.decorView.postDelayed(check, VIDEO_PORTRAIT_CHECK_DELAY_MS)
     }
 
     private fun cancelVideoPortraitOrientationCheck() {
@@ -1529,6 +1544,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (videoPlayer != null) {
             binding.videoContainer.post { applyVideoAspectLayout() }
             dualReaderPresentation?.setVideoPortrait(videoPortraitMode)
+            if (videoPortraitMode && isDualPortraitDisplayed()) {
+                cancelVideoPortraitOrientationCheck()
+            }
         }
     }
 
@@ -3657,6 +3675,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         const val RESULT_DELETED = 100
         private const val JOYSTICK_SCROLL_DEADZONE = 0.15f
         private const val JOYSTICK_SCROLL_MAX_SPEED = 1200f
+        private const val VIDEO_PORTRAIT_CHECK_DELAY_MS = 600L
+        private const val VIDEO_PORTRAIT_CHECK_INTERVAL_MS = 500L
+        private const val VIDEO_PORTRAIT_CHECK_MAX_ATTEMPTS = 6
     }
 
 }
