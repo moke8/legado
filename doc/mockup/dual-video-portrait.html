@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legado 双屏版 · 视频竖屏播放 H5 设计稿</title>
+<style>
+:root{
+  --ink:#1f222a;
+  --sans:"PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --accent:#5b5bdc;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(circle at 50% -10%,#35425e 0,#1b1f2b 48%,#101218 100%);
+  color:#fff;font-family:var(--sans);
+  padding:22px 16px 42px;
+}
+button{font:inherit}
+.page-head{max-width:960px;margin:0 auto 18px;text-align:center}
+.brand{font-size:13px;font-weight:700;letter-spacing:.04em}
+.brand span{color:#e8507a}
+.head-title{font-size:21px;font-weight:700;margin-top:7px}
+.head-sub{font-size:12px;color:#aeb4c8;line-height:1.7;margin-top:7px;max-width:760px;margin-left:auto;margin-right:auto}
+.stage{display:flex;flex-direction:column;align-items:center}
+.portrait-device{
+  width:min(860px,96vw);
+  display:flex;align-items:stretch;
+  padding:14px;
+  background:linear-gradient(160deg,#2a2e39 0%,#1a1c24 48%,#12141a 100%);
+  border-radius:30px;
+  box-shadow:0 34px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.portrait-screen{
+  position:relative;flex:1;min-width:0;aspect-ratio:9/16;
+  border-radius:14px;overflow:hidden;background:#000;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.hinge-v{width:22px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative}
+.hinge-v::before{content:"";position:absolute;top:10%;bottom:10%;left:50%;width:1px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.14),transparent)}
+.hinge-v i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.22)}
+.screen-chip{
+  position:absolute;left:10px;top:9px;z-index:4;padding:4px 8px;border-radius:999px;
+  background:rgba(5,9,15,.55);border:1px solid rgba(255,255,255,.16);
+  color:rgba(255,255,255,.78);font-size:9px;letter-spacing:.04em;backdrop-filter:blur(6px);
+}
+/* ---------- upper: video ---------- */
+.video-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+.video-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.video-art{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(circle at 72% 24%,rgba(255,228,164,.92) 0 5%,rgba(255,186,110,.35) 5% 13%,transparent 13%),
+    linear-gradient(180deg,#1a2d4c 0%,#335077 35%,#6f6673 56%,#1a202c 56%,#0b0e15 100%);
+  transition:transform .35s ease;
+}
+.video-art::before{
+  content:"";position:absolute;left:-8%;right:-8%;bottom:28%;height:34%;
+  background:
+    linear-gradient(155deg,transparent 46%,#151c2b 47% 100%) 0 0/52% 100% no-repeat,
+    linear-gradient(205deg,transparent 46%,#0f1522 47% 100%) 100% 0/52% 100% no-repeat;
+  opacity:.95;
+}
+.video-art::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:37%;
+  background:linear-gradient(180deg,rgba(4,8,14,0) 0%,rgba(4,8,14,.7) 35%,#05070b 100%);
+}
+.video-view.fill .video-art{transform:scale(1.08)}
+.video-view.boost .video-art{filter:brightness(1.12) saturate(1.08)}
+.video-longpress-hint{
+  position:absolute;left:4%;top:6%;z-index:2;padding:4px 9px;border-radius:999px;
+  background:rgba(6,10,18,.55);border:1px solid rgba(255,255,255,.16);
+  font-size:clamp(9px,1.15vw,11px);color:rgba(255,255,255,.8);
+}
+.video-boost{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
+  padding:10px 18px;border-radius:999px;background:rgba(6,10,18,.8);
+  border:1px solid rgba(255,255,255,.28);font-size:clamp(13px,2vw,20px);font-weight:700;
+  display:none;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.35);
+}
+.video-view.boost .video-boost{display:flex}
+.video-caption{position:absolute;left:4%;bottom:7%;z-index:2;font-size:clamp(11px,1.6vw,17px);font-weight:700;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+.video-caption small{display:block;margin-top:5px;font-size:clamp(9px,1.15vw,12px);font-weight:400;color:rgba(255,255,255,.62)}
+.video-tag{position:absolute;right:4%;top:6%;z-index:2;padding:4px 9px;border-radius:999px;background:rgba(6,10,18,.55);border:1px solid rgba(255,255,255,.18);font-size:10px;color:rgba(255,255,255,.78)}
+/* ---------- lower: portrait controller ---------- */
+.controller{position:absolute;inset:0;overflow:hidden;background:#10141d;color:#fff}
+.ctrl-bg{
+  position:absolute;inset:-30px;
+  background:
+    radial-gradient(circle at 18% 25%,rgba(80,142,185,.55) 0 24%,transparent 48%),
+    radial-gradient(circle at 82% 30%,rgba(142,90,160,.45) 0 20%,transparent 50%),
+    linear-gradient(135deg,#1b3047 0%,#142333 45%,#0b1018 100%);
+  filter:blur(22px) saturate(1.25);transform:scale(1.08);
+}
+.ctrl-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,9,15,.72) 0%,rgba(5,9,15,.38) 30%,rgba(5,9,15,.72) 100%)}
+.p-ctrl{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;padding:14px 16px 12px;gap:8px;overflow:hidden}
+.p-top{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-height:34px}
+.p-back{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:#fff;padding:0;font-weight:700;font-size:15px;cursor:pointer}
+.p-back svg{width:17px;height:17px}
+.p-title{font-size:15px;font-weight:700;letter-spacing:.01em}
+.p-rotate{
+  margin-left:auto;border:1px solid rgba(255,255,255,.28);
+  background:rgba(8,16,25,.48);color:#fff;border-radius:999px;
+  padding:6px 10px;font-size:10px;cursor:pointer;display:flex;align-items:center;gap:4px;
+}
+.p-rotate:hover{background:rgba(8,16,25,.72)}
+.p-rotate svg{width:14px;height:14px}
+.p-info{
+  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;gap:3px;padding:4px 0 2px;
+}
+.p-cover{
+  width:42%;max-width:172px;aspect-ratio:3/4;flex:0 0 auto;border-radius:9px;margin-bottom:5px;
+  background:linear-gradient(155deg,#607fa0 0%,#d4dfe8 36%,#6d8067 73%,#273b2e 100%);
+  box-shadow:0 14px 30px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.16);
+  padding:10px;display:flex;flex-direction:column;justify-content:space-between;
+  font-size:clamp(12px,2.2vw,22px);line-height:1.18;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.55);
+}
+.p-cover small{font-size:clamp(8px,1vw,10px);font-weight:600;opacity:.75;line-height:1.3}
+.p-book{font-size:clamp(15px,2.4vw,21px);font-weight:700;line-height:1.25;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-meta{font-size:10px;color:rgba(255,255,255,.68);margin-top:1px}
+.p-ep{font-size:11px;font-weight:600;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:6px;max-width:100%}
+.p-ep .pill{padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.16);font-size:9px;font-weight:500;color:#fff;flex:0 0 auto}
+.p-ep span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-state{margin-top:4px;font-size:10px;color:#aebcff;display:flex;align-items:center;gap:5px}
+.p-state::before{content:"";width:6px;height:6px;border-radius:50%;background:#a877ff;box-shadow:0 0 8px #a877ff}
+.p-timeline{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;min-height:32px}
+input[type=range]{width:100%;height:12px;accent-color:#8a88ff;cursor:pointer;background:transparent}
+.p-time-row{display:flex;justify-content:space-between;font-size:10px;color:rgba(255,255,255,.76);margin-top:-1px;font-variant-numeric:tabular-nums}
+.p-transport{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;justify-items:center;gap:0;flex:0 0 auto;height:72px}
+.p-transport button{border:0;background:transparent;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;padding:2px 0;opacity:.96;width:100%}
+.p-transport .icon{display:flex;align-items:center;justify-content:center}
+.p-transport .icon svg{width:21px;height:21px}
+.p-transport .play .icon{width:48px;height:48px;border-radius:50%;background:#f5f6fb;color:#151924;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.p-transport .play .icon svg{width:19px;height:19px}
+.p-transport .play span:last-child{color:rgba(255,255,255,.82)}
+.p-aux{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;flex:0 0 auto;padding-top:2px}
+.aux-btn{
+  border:1px solid rgba(255,255,255,.15);background:rgba(10,16,26,.48);color:#fff;
+  border-radius:9px;padding:7px 2px;font-size:9px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+}
+.aux-btn b{font-size:10px;font-weight:600;white-space:nowrap}
+.aux-btn small{font-size:8px;color:rgba(255,255,255,.55);white-space:nowrap}
+.aux-btn.on{border-color:rgba(138,136,255,.85);background:rgba(91,91,220,.28);box-shadow:0 0 0 1px rgba(138,136,255,.18) inset}
+.p-foot{flex:0 0 auto;text-align:center;font-size:8px;color:rgba(255,255,255,.4);padding-top:1px}
+/* ---------- episode sheet ---------- */
+.episode-sheet{
+  position:absolute;z-index:8;left:0;right:0;bottom:0;height:74%;
+  background:rgba(10,14,22,.97);border-radius:16px 16px 0 0;
+  transform:translateY(105%);transition:transform .25s ease;
+  box-shadow:0 -18px 40px rgba(0,0,0,.4);display:flex;flex-direction:column;
+}
+.episode-sheet.open{transform:translateY(0)}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+.sheet-head h3{margin:0;font-size:14px;font-weight:700}
+.sheet-head span{color:rgba(255,255,255,.55);font-size:10px;margin-left:2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sheet-close{margin-left:auto;border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:6px 10px;font-size:10px;cursor:pointer;flex:0 0 auto}
+.episode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:4px 14px 16px;overflow:auto}
+.episode-grid button{border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.06);color:#fff;border-radius:8px;padding:9px 4px;font-size:11px;cursor:pointer}
+.episode-grid button.current{border-color:#8a88ff;background:rgba(91,91,220,.36);color:#fff;font-weight:700}
+.episode-grid button.done{color:rgba(255,255,255,.55)}
+/* ---------- landscape preview via existing mockup ---------- */
+.portrait-stage{display:flex;flex-direction:column;align-items:center}
+.landscape-stage{display:none;width:min(1100px,96vw);position:relative}
+.landscape-stage.show{display:block}
+.portrait-stage.hidden{display:none}
+.landscape-frame-wrap{
+  width:100%;height:calc(100vh - 190px);min-height:560px;
+  border:1px solid rgba(255,255,255,.12);border-radius:16px;overflow:hidden;
+  background:#090b11;box-shadow:0 24px 70px rgba(0,0,0,.45);
+}
+.landscape-frame-wrap iframe{width:100%;height:100%;border:0;display:block}
+.back-portrait{
+  position:absolute;right:14px;top:14px;z-index:5;
+  border:1px solid rgba(255,255,255,.25);background:rgba(10,14,22,.86);color:#fff;
+  border-radius:999px;padding:8px 12px;font-size:11px;cursor:pointer;backdrop-filter:blur(8px);
+}
+.landscape-note{
+  margin:10px auto 0;width:100%;text-align:center;color:#aeb4c8;font-size:11px;line-height:1.7;
+}
+/* ---------- notes ---------- */
+.notes{width:min(960px,94vw);display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.note{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 13px;font-size:11.5px;line-height:1.7;color:#c8ccda}
+.note b{display:block;color:#fff;font-size:12px;margin-bottom:3px}
+.toast{
+  position:fixed;left:50%;bottom:48px;transform:translate(-50%,12px);
+  background:rgba(16,18,26,.94);color:#fff;padding:9px 15px;border-radius:999px;
+  font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;
+  box-shadow:0 12px 30px rgba(0,0,0,.35);white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:620px){
+  body{padding:14px 9px 28px}
+  .portrait-device{padding:8px;border-radius:20px}
+  .hinge-v{width:12px}
+  .notes{grid-template-columns:1fr}
+  .p-ctrl{padding:10px 9px 8px;gap:5px}
+  .p-cover{width:38%}
+  .p-title{font-size:13px}
+  .p-book{font-size:14px}
+  .p-transport{height:58px}
+  .p-transport .play .icon{width:38px;height:38px}
+  .p-transport .icon svg{width:17px;height:17px}
+  .p-aux{gap:4px}
+  .aux-btn{padding:5px 1px}
+}
+@media (max-width:760px){
+  .portrait-device{flex-direction:column;align-items:center;gap:10px}
+  .portrait-screen{width:min(360px,88vw);flex:none}
+  .hinge-v{width:100%;height:12px;flex-direction:row}
+  .hinge-v::before{top:50%;bottom:auto;left:10%;right:10%;width:auto;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent)}
+  .notes{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <div class="brand">Legado <span>双屏版</span> · 视频模式</div>
+  <div class="head-title">视频竖屏播放 · H5 设计稿</div>
+  <div class="head-sub">上屏变为竖屏，视频按比例垂直居中；下屏变为竖屏控制器，封面、信息和播放按键重新纵向排布。点下屏右上角「旋转」可切换到现有横屏控制器设计稿。</div>
+</header>
+
+<main class="stage">
+  <section class="portrait-stage" id="portraitStage">
+    <div class="portrait-device">
+      <div class="portrait-screen upper-screen">
+        <div class="screen-chip">上屏 · 播放画面</div>
+        <div class="video-stage">
+          <div class="video-frame video-view" id="videoView">
+            <div class="video-art"></div>
+            <div class="video-tag">竖屏居中</div>
+            <div class="video-longpress-hint">长按画面 · 2× 倍速</div>
+            <div class="video-boost" id="videoBoost">2.0× 倍速中</div>
+            <div class="video-caption">
+              第 03 集 · 城壁
+              <small>画面按比例居中，上下留黑</small>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="hinge-v"><i></i><i></i><i></i><i></i></div>
+      <div class="portrait-screen lower-screen">
+        <div class="controller" id="controller">
+          <div class="ctrl-bg"></div>
+          <div class="ctrl-scrim"></div>
+
+          <div class="p-ctrl">
+            <header class="p-top">
+              <button class="p-back" id="btnBack" type="button" aria-label="返回">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+              </button>
+              <span class="p-title">正在播放</span>
+              <button class="p-rotate" id="btnRotate" type="button" title="旋转屏幕" aria-label="旋转屏幕">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3.8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.8"/><path d="M20 20v-4h-4"/></svg>
+                <span>旋转</span>
+              </button>
+            </header>
+
+            <section class="p-info">
+              <div class="p-cover">进击的<br>巨人<br>第三季<small>日漫 · 2019</small></div>
+              <div class="p-book">进击的巨人 第三季</div>
+              <div class="p-meta">日漫 · 共 22 集</div>
+              <div class="p-ep"><span class="pill">第 03 集</span><span id="episodeTitle">城壁</span></div>
+              <div class="p-state" id="playState">正在播放</div>
+            </section>
+
+            <section class="p-timeline">
+              <input id="seek" type="range" min="0" max="1450" value="756" step="1" aria-label="播放进度">
+              <div class="p-time-row"><span id="curTime">12:36</span><span id="durTime">24:10</span></div>
+            </section>
+
+            <section class="p-transport" aria-label="播放控制">
+              <button id="prevEp" type="button">
+                <span class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zm4 7 9-6v12z"/></svg></span>
+                <span>上一集</span>
+              </button>
+              <button id="rew" type="button">
+                <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9a8 8 0 1 1 1 8"/><path d="M5 4v5h5"/><text x="9" y="15" font-size="6" fill="currentColor" stroke="none" font-family="sans-serif">10</text></svg></span>
+                <span>回退 10s</span>
+              </button>
+              <button class="play" id="play" type="button" aria-label="播放/暂停">
+                <span class="icon" id="playIcon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+                <span id="playLabel">播放</span>
+              </button>
+              <button id="fwd" type="button">
+                <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9a8 8 0 1 0-1 8"/><path d="M19 4v5h-5"/><text x="9" y="15" font-size="6" fill="currentColor" stroke="none" font-family="sans-serif">10</text></svg></span>
+                <span>前进 10s</span>
+              </button>
+              <button id="nextEp" type="button">
+                <span class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM5 5l9 6-9 6z"/></svg></span>
+                <span>下一集</span>
+              </button>
+            </section>
+
+            <section class="p-aux" aria-label="辅助控制">
+              <button class="aux-btn" id="actionRatio" type="button">
+                <b id="ratioText">原始</b><small>画面比例</small>
+              </button>
+              <button class="aux-btn" id="actionSpeed" type="button">
+                <b id="speedText">1.0×</b><small>固定倍速</small>
+              </button>
+              <button class="aux-btn on" id="actionAuto" type="button">
+                <b id="autoText">连播 开</b><small>自动连播</small>
+              </button>
+              <button class="aux-btn" id="actionEpisodes" type="button">
+                <b>选集</b><small>共 22 集</small>
+              </button>
+            </section>
+
+            <div class="p-foot">下屏控制器 · 竖屏模式</div>
+          </div>
+
+          <div class="episode-sheet" id="episodeSheet">
+            <div class="sheet-head">
+              <h3>选集</h3><span>进击的巨人 第三季</span>
+              <button class="sheet-close" id="closeEpisodes" type="button">关闭</button>
+            </div>
+            <div class="episode-grid" id="episodeGrid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="landscape-stage" id="landscapeStage">
+    <button class="back-portrait" id="backPortrait" type="button">返回竖屏设计</button>
+    <div class="landscape-frame-wrap">
+      <iframe id="landscapeFrame" src="dual-video-controller.html" title="横屏播放控制器设计稿"></iframe>
+    </div>
+    <div class="landscape-note">横屏布局保留现有设计；实际实现中横屏顶部同样增加「旋转」按钮回到竖屏。</div>
+  </section>
+
+  <div class="notes">
+    <div class="note"><b>上屏：竖屏画面</b>视频保持比例放在竖屏中间，上下留黑；长按画面仍可临时 2× 倍速，提示显示在画面中央。</div>
+    <div class="note"><b>下屏：纵向控制器</b>返回/标题/旋转在顶部，封面和节目信息居中，进度条在下，五个主播放键一排，画面比例、倍速、连播、选集放在底部。</div>
+    <div class="note"><b>旋转按钮</b>点下屏右上角「旋转」切换横竖屏；退出播放或离开阅读界面时恢复进入前的方向，不影响双屏阅读的方向设置。</div>
+    <div class="note"><b>主控制</b>上一集、回退 10 秒、播放/暂停、前进 10 秒、下一集保留原功能；封面与书名、当前集、播放状态始终可见。</div>
+    <div class="note"><b>辅助功能</b>画面比例（原始/铺满）、固定倍速、自动连播、选集移到竖屏底部辅助行，避免窄屏挤在一排。</div>
+    <div class="note"><b>竖屏封面</b>封面改为居中纵向展示，宽度随下屏尺寸缩放；信息文字也改为居中，避免横向布局挤压。</div>
+  </div>
+</main>
+
+<div class="toast" id="toast">提示</div>
+<script>
+(function(){
+  const total = 1450;
+  let current = 756;
+  let playing = true;
+  let speedIndex = 1;
+  const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+  let fill = false;
+  let autoNext = true;
+  let longPressActive = false;
+  let pressTimer = null;
+  let ep = 3;
+  const titles = ["致两千年后的你","那一日","城壁","心臟","回家","少女","墙内之王","我回来了","枪声","归还","光","地下室","伊米尔","雷枪","夺回","自由之翼"];
+  const totalEpisodes = 22;
+  const $ = id => document.getElementById(id);
+  const fmt = s => {
+    s = Math.max(0, Math.floor(s));
+    return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  };
+  function render(){
+    $('seek').value = current;
+    $('curTime').textContent = fmt(current);
+    $('durTime').textContent = fmt(total);
+    $('playState').textContent = longPressActive
+      ? '长按倍速 2.0×'
+      : (playing ? '正在播放' : '已暂停');
+    $('videoView').classList.toggle('boost', longPressActive);
+    $('playLabel').textContent = playing ? '暂停' : '播放';
+    $('playIcon').innerHTML = playing
+      ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+    $('episodeTitle').textContent = titles[(ep-1) % titles.length];
+    $('ratioText').textContent = fill ? '铺满' : '原始';
+    $('autoText').textContent = autoNext ? '连播 开' : '连播 关';
+    $('actionAuto').classList.toggle('on', autoNext);
+    $('speedText').textContent = speeds[speedIndex].toFixed(2).replace(/0$/, '') + '×';
+    document.querySelectorAll('#episodeGrid button').forEach(b => {
+      b.classList.toggle('current', Number(b.dataset.ep) === ep);
+      b.classList.toggle('done', Number(b.dataset.ep) < ep);
+    });
+    const caption = document.querySelector('.video-caption');
+    if (caption) {
+      caption.firstChild.textContent = '第 ' + String(ep).padStart(2,'0') + ' 集 · ' + titles[(ep-1) % titles.length];
+    }
+  }
+  function setEpisode(n){
+    ep = Math.max(1, Math.min(totalEpisodes, n));
+    current = 0;
+    render();
+  }
+  for (let i = 1; i <= totalEpisodes; i++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.ep = i; b.textContent = '第' + String(i).padStart(2,'0') + '集';
+    b.onclick = () => { setEpisode(i); closeSheet(); };
+    $('episodeGrid').appendChild(b);
+  }
+  const openSheet = () => $('episodeSheet').classList.add('open');
+  const closeSheet = () => $('episodeSheet').classList.remove('open');
+  $('actionEpisodes').onclick = openSheet;
+  $('closeEpisodes').onclick = closeSheet;
+  $('btnBack').onclick = () => toast('返回');
+  $('play').onclick = () => { playing = !playing; render(); };
+  $('seek').oninput = e => { current = Number(e.target.value); render(); };
+  $('rew').onclick = () => { current = Math.max(0, current - 10); render(); };
+  $('fwd').onclick = () => { current = Math.min(total, current + 10); render(); };
+  $('prevEp').onclick = () => setEpisode(ep - 1);
+  $('nextEp').onclick = () => setEpisode(ep + 1);
+  $('actionRatio').onclick = () => { fill = !fill; $('videoView').classList.toggle('fill', fill); render(); };
+  $('actionSpeed').onclick = () => { speedIndex = (speedIndex + 1) % speeds.length; render(); };
+  $('actionAuto').onclick = () => { autoNext = !autoNext; render(); };
+  $('btnRotate').onclick = () => {
+    $('portraitStage').classList.add('hidden');
+    $('landscapeStage').classList.add('show');
+    toast('切换为横屏播放控制器');
+  };
+  $('backPortrait').onclick = () => {
+    $('landscapeStage').classList.remove('show');
+    $('portraitStage').classList.remove('hidden');
+  };
+  let last = performance.now();
+  function tick(now){
+    const dt = (now - last) / 1000; last = now;
+    if (playing) {
+      current += dt * (longPressActive ? 2.0 : speeds[speedIndex]);
+      if (current >= total) {
+        current = total;
+        if (autoNext && ep < totalEpisodes) { setEpisode(ep + 1); playing = true; }
+        else { playing = false; render(); }
+      } else {
+        $('seek').value = current;
+        $('curTime').textContent = fmt(current);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  function toast(text){
+    const t = $('toast'); t.textContent = text; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1500);
+  }
+  const videoView = $('videoView');
+  function startLongPress(e){
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      longPressActive = true;
+      render();
+      toast('长按倍速 2.0×');
+    }, 450);
+  }
+  function endLongPress(){
+    clearTimeout(pressTimer);
+    pressTimer = null;
+    if (longPressActive) { longPressActive = false; render(); }
+  }
+  videoView.addEventListener('pointerdown', startLongPress);
+  videoView.addEventListener('pointerup', endLongPress);
+  videoView.addEventListener('pointercancel', endLongPress);
+  videoView.addEventListener('pointerleave', endLongPress);
+  videoView.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('keydown', e => {
+    if (e.key === 'q' || e.key === 'Q') { current = Math.max(0, current - 10); render(); }
+    if (e.key === 'e' || e.key === 'E') { current = Math.min(total, current + 10); render(); }
+    if (e.key === ' ') { playing = !playing; render(); e.preventDefault(); }
+  });
+  render();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
