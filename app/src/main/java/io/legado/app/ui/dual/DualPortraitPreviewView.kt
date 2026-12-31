@@ -306,9 +306,9 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 var drawHeight = (bitmapHeight * drawWidth / bitmapWidth.toFloat())
                     .toInt()
                     .coerceAtLeast(1)
-                if (drawHeight > availableHeight) {
-                    // 图片按当前屏高度适配，避免竖屏下屏预览裁掉长图底部，
-                    // 横屏上下屏共享滚动时也才能和上屏连续衔接。
+                if (scrollMode && drawHeight > availableHeight) {
+                    // 横屏上下屏共享滚动时，图片和上屏一样按整屏高度适配，
+                    // 两屏在同一滚动进度下才能连续衔接。
                     drawHeight = availableHeight
                     drawWidth = (bitmapWidth * drawHeight / bitmapHeight.toFloat())
                         .toInt()

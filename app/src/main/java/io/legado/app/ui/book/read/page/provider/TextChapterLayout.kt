@@ -595,14 +595,10 @@ class TextChapterLayout(
             when {
                 portraitImageFit && !book.isImage -> {
                     // 竖屏双屏并排时，上下屏的容纳尺寸可能不同；图片按当前页的
-                    // 可用宽高等比缩放，避免上屏保持原图小尺寸而下屏铺满屏幕。
+                    // 可用宽度铺满，保持原图比例，超过屏幕的高度由用户上下滑动查看。
                     if (durY > 0f) prepareNextPageIfNeed()
                     width = visibleWidth
                     height = size.height * visibleWidth / size.width
-                    if (height > visibleHeight) {
-                        width = width * visibleHeight / height
-                        height = visibleHeight
-                    }
                 }
 
                 imageStyle?.uppercase() == Book.imgStyleFull -> {

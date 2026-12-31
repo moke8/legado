@@ -2520,7 +2520,14 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         val original = dualTempPageAnimOriginalEffective ?: ReadBookConfig.pageAnim
         val target = if (isDualPortraitDisplayed()) {
-            if (original == PageAnim.scrollPageAnim) {
+            val hasImagePages = ReadBook.book?.isImage != true &&
+                ReadBook.curTextChapter?.pages?.any { page ->
+                    page.lines.any { it.isImage }
+                } == true
+            if (hasImagePages) {
+                // 图文页铺满当前屏宽，高度超出时保留滚动模式，由用户上下滑动。
+                PageAnim.scrollPageAnim
+            } else if (original == PageAnim.scrollPageAnim) {
                 PageAnim.coverPageAnim
             } else {
                 original
