@@ -349,6 +349,14 @@ class PageView(context: Context) : FrameLayout(context) {
         binding.contentTextView.resetPageOffset()
     }
 
+    fun canScrollWithinPage(): Boolean {
+        return binding.contentTextView.canScrollWithinPage()
+    }
+
+    fun scrollWithinPage(offset: Int) {
+        binding.contentTextView.scrollWithinPage(offset)
+    }
+
     /**
      * 设置进度
      */

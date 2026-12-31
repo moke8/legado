@@ -872,6 +872,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             landscapeFullPage,
             portraitImageFit
         )
+        binding.readView.dualPortraitPageScroll = portraitImageFit
         if (changed && ReadBook.book != null) {
             ReadBook.reloadForLayoutMode()
         }
@@ -2533,14 +2534,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         val original = dualTempPageAnimOriginalEffective ?: ReadBookConfig.pageAnim
         val target = if (isDualPortraitDisplayed()) {
-            val hasImagePages = ReadBook.book?.isImage != true &&
-                ReadBook.curTextChapter?.pages?.any { page ->
-                    page.lines.any { it.isImage }
-                } == true
-            if (hasImagePages) {
-                // 图文页铺满当前屏宽，高度超出时保留滚动模式，由用户上下滑动。
-                PageAnim.scrollPageAnim
-            } else if (original == PageAnim.scrollPageAnim) {
+            if (original == PageAnim.scrollPageAnim) {
                 PageAnim.coverPageAnim
             } else {
                 original
@@ -2593,6 +2587,9 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun pageChanged() {
         pageChanged = true
         binding.readView.onPageChange()
+        if (dualPortraitMode && isDualPortraitDisplayed() && !binding.readView.isScroll) {
+            binding.readView.curPage.resetPageOffset()
+        }
         if (dualPortraitMode && isDualPortraitDisplayed() && videoPlayer == null) {
             // 竖屏双屏翻页时立刻重建下屏，避免上屏已翻页而下屏还停留在旧页造成闪屏。
             dualReaderPresentation?.updatePortraitPreview()

@@ -76,6 +76,8 @@ class DualPortraitPreviewView @JvmOverloads constructor(
     private var alignBottom = false
     private var scrollMode = false
     private var scrollProgress = 0f
+    /** 竖屏双屏单页图片超出屏幕时的页内偏移，和横屏同步滚动分开保存。 */
+    private var localOffsetY: Float? = null
     private var anchorBlockCount = 0
     private var anchorHeight = 0
     private val scroller = Scroller(context, LinearInterpolator())
@@ -112,11 +114,21 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 distanceX: Float,
                 distanceY: Float
             ): Boolean {
-                if (!scrollMode) return false
-                if (distanceY != 0f) {
-                    onScrollProgress?.invoke(distanceY / anchorHeight.coerceAtLeast(1))
+                if (scrollMode) {
+                    if (distanceY != 0f) {
+                        onScrollProgress?.invoke(distanceY / anchorHeight.coerceAtLeast(1))
+                    }
+                    return true
                 }
-                return true
+                if (abs(distanceY) > abs(distanceX) && contentHeight > availableHeight()) {
+                    val minOffset = (availableHeight() - contentHeight).toFloat().coerceAtMost(0f)
+                    val baseOffset = if (alignBottom) minOffset else 0f
+                    val current = localOffsetY ?: baseOffset
+                    localOffsetY = (current - distanceY).coerceIn(minOffset, 0f)
+                    invalidate()
+                    return true
+                }
+                return false
             }
 
             override fun onFling(
@@ -184,9 +196,10 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         ) {
             return
         }
-        if (previewBlocks != blocks) {
+        if (previewBlocks != blocks || this.alignBottom != alignBottom) {
             // 切换页面时先清掉上一页的滚动比例，避免新内容沿用旧偏移闪一下。
             scrollProgress = 0f
+            localOffsetY = null
         }
         previewBlocks = blocks
         this.alignBottom = alignBottom
@@ -200,6 +213,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
     fun setDualPage(page: TextPage?, scale: Float = textScale) {
         dualPage = page
         dualPageTextScale = scale.coerceIn(0.5f, 2.5f)
+        localOffsetY = null
         if (page == null) {
             previewBlocks = emptyList()
             laidOutBlocks = emptyList()
@@ -219,6 +233,7 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         scrollMode = enabled
         if (!enabled) {
             scrollProgress = 0f
+            localOffsetY = null
             scroller.forceFinished(true)
             removeCallbacks(flingRunnable)
         }
@@ -231,6 +246,10 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         if (scrollProgress == value) return
         scrollProgress = value
         invalidate()
+    }
+
+    private fun availableHeight(): Int {
+        return (height - paddingTopPx - paddingBottomPx).coerceAtLeast(0)
     }
 
     fun refreshStyle() {
@@ -306,14 +325,6 @@ class DualPortraitPreviewView @JvmOverloads constructor(
                 var drawHeight = (bitmapHeight * drawWidth / bitmapWidth.toFloat())
                     .toInt()
                     .coerceAtLeast(1)
-                if (scrollMode && drawHeight > availableHeight) {
-                    // 横屏上下屏共享滚动时，图片和上屏一样按整屏高度适配，
-                    // 两屏在同一滚动进度下才能连续衔接。
-                    drawHeight = availableHeight
-                    drawWidth = (bitmapWidth * drawHeight / bitmapHeight.toFloat())
-                        .toInt()
-                        .coerceAtLeast(1)
-                }
                 laidOut.add(
                     LaidOutBlock(
                         bitmap = bitmap,
@@ -445,10 +456,10 @@ class DualPortraitPreviewView @JvmOverloads constructor(
         val availableHeight = (height - paddingTopPx - paddingBottomPx).coerceAtLeast(0)
         val offsetY = if (scrollMode) {
             -scrollProgress * anchorHeight
-        } else if (alignBottom && contentHeight > availableHeight) {
-            (availableHeight - contentHeight).toFloat()
         } else {
-            0f
+            val minOffset = (availableHeight - contentHeight).toFloat().coerceAtMost(0f)
+            val baseOffset = if (alignBottom) minOffset else 0f
+            (localOffsetY ?: baseOffset).coerceIn(minOffset, 0f)
         }
         canvas.translate(paddingLeftPx.toFloat(), paddingTopPx + offsetY)
         val availableWidth = (width - paddingLeftPx - paddingRightPx).coerceAtLeast(0)

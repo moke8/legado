@@ -44,6 +44,7 @@ import io.legado.app.utils.throttle
 import java.text.BreakIterator
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * 阅读视图
@@ -63,6 +64,8 @@ class ReadView(context: Context, attrs: AttributeSet) :
         }
     /** 双屏竖屏阅读时，双页模式每次翻两页；普通阅读和横屏双屏保持一页。 */
     var dualPortraitDoublePage: Boolean = false
+    /** 竖屏双屏图文页：翻页模式下允许当前页图片内容上下滑动。 */
+    var dualPortraitPageScroll: Boolean = false
     override var isScroll = false
     val prevPage by lazy { PageView(context) }
     val curPage by lazy { PageView(context) }
@@ -70,6 +73,9 @@ class ReadView(context: Context, attrs: AttributeSet) :
     val defaultAnimationSpeed = 300
     private var pressDown = false
     private var isMove = false
+    private var dualPageScrolling = false
+    private var dualPageScrollBlocked = false
+    private var dualPageLastY = 0f
 
     //起始点
     var startX: Float = 0f
@@ -194,6 +200,9 @@ class ReadView(context: Context, attrs: AttributeSet) :
         }
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
+                dualPageScrolling = false
+                dualPageScrollBlocked = false
+                dualPageLastY = event.y
                 callBack.screenOffTimerStart()
                 if (isTextSelected) {
                     curPage.cancelSelect()
@@ -223,6 +232,8 @@ class ReadView(context: Context, attrs: AttributeSet) :
                     removeCallbacks(longPressRunnable)
                     if (isTextSelected) {
                         selectText(event.x, event.y)
+                    } else if (dualPortraitPageScroll && handleDualPortraitPageScroll(event)) {
+                        // 当前页内容超出屏幕时，垂直拖动只滚动页内内容，不触发翻页。
                     } else {
                         pageDelegate?.onTouch(event)
                     }
@@ -234,6 +245,12 @@ class ReadView(context: Context, attrs: AttributeSet) :
                 removeCallbacks(longPressRunnable)
                 if (!pressDown) return true
                 pressDown = false
+                if (dualPageScrolling) {
+                    dualPageScrolling = false
+                    dualPageScrollBlocked = false
+                    pressOnTextSelected = false
+                    return true
+                }
                 if (!pageDelegate!!.isMoved && !isMove) {
                     if (!longPressed && !pressOnTextSelected) {
                         if (!curPage.onClick(startX, startY)) {
@@ -254,6 +271,13 @@ class ReadView(context: Context, attrs: AttributeSet) :
                 removeCallbacks(longPressRunnable)
                 if (!pressDown) return true
                 pressDown = false
+                if (dualPageScrolling) {
+                    dualPageScrolling = false
+                    dualPageScrollBlocked = false
+                    pressOnTextSelected = false
+                    autoPager.resume()
+                    return true
+                }
                 if (isTextSelected) {
                     callBack.showTextActionMenu()
                 } else if (pageDelegate!!.isMoved) {
@@ -271,6 +295,30 @@ class ReadView(context: Context, attrs: AttributeSet) :
             curPage.cancelSelect(clearSearchResult)
             isTextSelected = false
         }
+    }
+
+    private fun handleDualPortraitPageScroll(event: MotionEvent): Boolean {
+        if (isTextSelected || !dualPortraitPageScroll) return false
+        if (dualPageScrolling) {
+            val dy = event.y - dualPageLastY
+            dualPageLastY = event.y
+            if (dy != 0f) {
+                curPage.scrollWithinPage(dy.roundToInt())
+            }
+            return true
+        }
+        if (dualPageScrollBlocked) return false
+        if (abs(event.y - startY) > abs(event.x - startX) && curPage.canScrollWithinPage()) {
+            dualPageScrolling = true
+            val dy = event.y - dualPageLastY
+            dualPageLastY = event.y
+            if (dy != 0f) {
+                curPage.scrollWithinPage(dy.roundToInt())
+            }
+            return true
+        }
+        dualPageScrollBlocked = true
+        return false
     }
 
     /**

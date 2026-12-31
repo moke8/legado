@@ -593,10 +593,10 @@ class TextChapterLayout(
             var height = size.height
             var width = size.width
             when {
-                portraitImageFit && !book.isImage -> {
-                    // 竖屏双屏并排时，上下屏的容纳尺寸可能不同；图片按当前页的
-                    // 可用宽度铺满，保持原图比例，超过屏幕的高度由用户上下滑动查看。
-                    if (durY > 0f) prepareNextPageIfNeed()
+                (portraitImageFit || fullPageHeight) && !book.isImage -> {
+                    // 双屏图文页按屏宽铺满，高度保持原始比例；
+                    // 竖屏单页超出屏幕时由页内上下滑动查看，横屏则保持连续滚动。
+                    if (portraitImageFit && durY > 0f) prepareNextPageIfNeed()
                     width = visibleWidth
                     height = size.height * visibleWidth / size.width
                 }

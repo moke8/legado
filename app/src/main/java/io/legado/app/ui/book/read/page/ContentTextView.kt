@@ -213,6 +213,33 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     }
 
     /**
+     * 翻页模式下当前页内容是否超出屏幕。
+     */
+    fun canScrollWithinPage(): Boolean {
+        return textPage.renderHeight > ChapterProvider.visibleBottom
+    }
+
+    /**
+     * 翻页模式下只滚动当前页内容，不触发翻页。
+     */
+    fun scrollWithinPage(offset: Int) {
+        if (!canScrollWithinPage()) {
+            if (pageOffset != 0) {
+                pageOffset = 0
+                postInvalidate()
+            }
+            return
+        }
+        val minOffset = (ChapterProvider.visibleBottom - textPage.renderHeight)
+            .coerceAtMost(0)
+        val newOffset = (pageOffset + offset).coerceIn(minOffset, 0)
+        if (newOffset != pageOffset) {
+            pageOffset = newOffset
+            postInvalidate()
+        }
+    }
+
+    /**
      * 长按
      */
     fun longPress(
