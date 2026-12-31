@@ -2095,6 +2095,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     private fun isJoystickScrollAvailable(): Boolean {
+        if (dualPortraitMode && isDualPortraitDisplayed()) return false
         val readScroll = binding.readView.isScroll &&
             ReadBook.pageAnim() == PageAnim.scrollPageAnim
         if (!readScroll && !dualMangaActive) return false
