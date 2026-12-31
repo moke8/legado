@@ -300,7 +300,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                     joystickScrollRemainder = delta - offset
                     if (offset != 0) {
                         if (dualMangaActive) {
-                            dualMangaController.scrollBy(-offset)
+                            dualMangaController.scrollBy(-offset.toFloat())
                         } else {
                             binding.readView.scrollByDual(offset)
                         }
