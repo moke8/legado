@@ -299,7 +299,11 @@ class ReadBookActivity : BaseReadBookActivity(),
                     val offset = delta.toInt()
                     joystickScrollRemainder = delta - offset
                     if (offset != 0) {
-                        binding.readView.scrollByDual(offset)
+                        if (dualMangaActive) {
+                            dualMangaController.scrollBy(-offset)
+                        } else {
+                            binding.readView.scrollByDual(offset)
+                        }
                     }
                 } else {
                     joystickScrollRemainder = 0f
@@ -2024,6 +2028,14 @@ class ReadBookActivity : BaseReadBookActivity(),
     /**
      * 鼠标滚轮事件
      */
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        // 手柄/摇杆事件优先在 Activity 层处理，避免被阅读视图或菜单子视图拦截。
+        if (handleJoystickScrollEvent(ev)) {
+            return true
+        }
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (handleJoystickScrollEvent(event)) {
             return true
@@ -2046,9 +2058,9 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private fun handleJoystickScrollEvent(event: MotionEvent): Boolean {
         if (!isJoystickScrollAvailable()) return false
-        val source = event.source
-        if ((source and InputDevice.SOURCE_JOYSTICK) == 0 &&
-            (source and InputDevice.SOURCE_GAMEPAD) == 0
+        val sources = event.source or (event.device?.sources ?: 0)
+        if ((sources and InputDevice.SOURCE_CLASS_JOYSTICK) == 0 &&
+            (sources and InputDevice.SOURCE_GAMEPAD) == 0
         ) {
             return false
         }
@@ -2083,15 +2095,15 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     private fun isJoystickScrollAvailable(): Boolean {
-        if (!binding.readView.isScroll) return false
-        if (ReadBook.pageAnim() != PageAnim.scrollPageAnim) return false
-        if (dualPortraitMode && isDualPortraitDisplayed()) return false
+        val readScroll = binding.readView.isScroll &&
+            ReadBook.pageAnim() == PageAnim.scrollPageAnim
+        if (!readScroll && !dualMangaActive) return false
         if (menuLayoutIsVisible || isShowingSearchResult ||
             binding.readView.isTextSelected
         ) {
             return false
         }
-        if (dualConfigActive || videoPlayer != null || dualMangaActive) return false
+        if (dualConfigActive || videoPlayer != null) return false
         if (isLocalScreenshotShowing() ||
             dualReaderPresentation?.isScreenshotResultShowing() == true
         ) {

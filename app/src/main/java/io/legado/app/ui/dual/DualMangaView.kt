@@ -410,8 +410,15 @@ class DualMangaController(private val context: Context) {
         return maxOf(upper, lower, 1f) * 0.6f
     }
 
-    fun scrollBy(delta: Float) {
-        if (!isActive || isPortraitMode()) return
+    fun scrollBy(delta: Float, screenIndex: Int = 0) {
+        if (!isActive) return
+        if (isPortraitMode()) {
+            val index = screenIndex.coerceIn(0, 1)
+            val maxY = portraitMaxPanY(index)
+            portraitPanY[index] = (portraitPanY[index] + delta).coerceIn(0f, maxY)
+            invalidateViews()
+            return
+        }
         panY += delta
         clampTransform()
         maybeAppendNextPage()
