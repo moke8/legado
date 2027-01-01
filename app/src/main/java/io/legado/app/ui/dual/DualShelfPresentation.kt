@@ -4213,6 +4213,10 @@ class DualShelfPresentation(
             syncDiscoverSources()
             return
         }
+        loadDiscoverSourceKinds(part)
+    }
+
+    private fun loadDiscoverSourceKinds(part: BookSourcePart) {
         discoverExpandedUrl = null
         discoverExpandedPart = null
         discoverExpandedSource = null
@@ -9629,7 +9633,11 @@ class DualShelfPresentation(
                     part.clearExploreKindsCache()
                 }, {
                     context.toastOnUi(R.string.dual_source_refreshed)
-                    renderDiscover()
+                    if (discoverExpandedUrl == part.bookSourceUrl) {
+                        loadDiscoverSourceKinds(part)
+                    } else {
+                        renderDiscover()
+                    }
                 })
 
                 "delete" -> confirmDeleteSource(part)
