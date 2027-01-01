@@ -3,6 +3,8 @@ package io.legado.app.help.exoplayer
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.FileDataSource
@@ -62,8 +64,14 @@ object ExoPlayerHelper {
         val mediaSourceFactory = DefaultMediaSourceFactory(context)
             .setDataSourceFactory(dataSourceFactory)
             .setLiveTargetOffsetMs(5000)
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
         return ExoPlayer.Builder(context)
             .setMediaSourceFactory(mediaSourceFactory)
+            // 视频播放主动获取音频焦点，开始播放时暂停后台其他音乐，停止/释放时归还焦点。
+            .setAudioAttributes(audioAttributes, true)
             .build()
     }
 
