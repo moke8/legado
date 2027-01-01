@@ -349,7 +349,7 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
         }
         val returningFromRead = keepShelfOnPause
         keepShelfOnPause = false
-        if (!returningFromRead) {
+        if (!returningFromRead && !upperSecondaryActive) {
             ensureSelection()
             topMode = TopMode.BOOK
             binding.flContext.visibility = View.GONE
@@ -375,7 +375,11 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
 
     override fun onPause() {
         stopDisplayMonitor()
-        closeUpperSecondary()
+        // 普通切到后台/桌面时保留下上屏二级页面，返回后继续原来的浏览状态；
+        // 进入阅读时仍按原逻辑关闭，避免遮挡阅读界面。
+        if (keepShelfOnPause) {
+            closeUpperSecondary()
+        }
         // 保存下屏发现页状态，宿主暂停后 Presentation 被回收也能恢复。
         val navigation = shelf?.captureNavigationState()
         if (navigation != null) pendingShelfNavigation = navigation
@@ -390,7 +394,9 @@ class DualHomeActivity : BaseActivity<ActivityDualHomeBinding>(),
 
     override fun onStop() {
         // 阅读面板已在 ReadBookActivity.onResume 中显示，此时再撤掉旧书架。
-        closeUpperSecondary()
+        if (keepShelfOnPause) {
+            closeUpperSecondary()
+        }
         dismissShelf()
         super.onStop()
     }

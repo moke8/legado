@@ -173,7 +173,15 @@ data class DualShelfNavigationState(
     val exploreFirstVisibleOffset: Int = 0,
     val discoverSources: List<BookSourcePart> = emptyList(),
     val discoverFirstVisiblePosition: Int = 0,
-    val discoverFirstVisibleOffset: Int = 0
+    val discoverFirstVisibleOffset: Int = 0,
+    val rssPageNames: List<String> = emptyList(),
+    val rssSource: RssSource? = null,
+    val rssSortName: String = "",
+    val rssSortUrl: String = "",
+    val rssSortList: List<Pair<String, String>> = emptyList(),
+    val rssArticles: List<RssArticle> = emptyList(),
+    val rssArticle: RssArticle? = null,
+    val rssSortsLoading: Boolean = false
 )
 
 data class DualShelfSearchState(
@@ -4625,7 +4633,11 @@ class DualShelfPresentation(
         } else {
             null
         }
-        if (page != Page.DISCOVER && page != Page.EXPLORE_BOOKS && searchState == null) {
+        val isRssPage = page == Page.RSS || page == Page.RSS_SORTS ||
+            page == Page.RSS_ARTICLES || page == Page.RSS_READ
+        if (page != Page.DISCOVER && page != Page.EXPLORE_BOOKS &&
+            searchState == null && !isRssPage
+        ) {
             return null
         }
         if (page == Page.DISCOVER) {
@@ -4663,7 +4675,15 @@ class DualShelfPresentation(
             exploreFirstVisibleOffset = exploreFirstVisibleOffset,
             discoverSources = discoverSources.toList(),
             discoverFirstVisiblePosition = discoverCachedFirstVisible,
-            discoverFirstVisibleOffset = discoverCachedFirstVisibleOffset
+            discoverFirstVisibleOffset = discoverCachedFirstVisibleOffset,
+            rssPageNames = if (isRssPage) stack.map { it.name } else emptyList(),
+            rssSource = if (isRssPage) currentRssSource else null,
+            rssSortName = if (isRssPage) currentRssSortName else "",
+            rssSortUrl = if (isRssPage) currentRssSortUrl else "",
+            rssSortList = if (isRssPage) rssSortList.toList() else emptyList(),
+            rssArticles = if (isRssPage) rssArticles.toList() else emptyList(),
+            rssArticle = if (isRssPage) currentRssArticle else null,
+            rssSortsLoading = if (isRssPage) rssSortsLoading else false
         )
     }
 
@@ -4725,7 +4745,36 @@ class DualShelfPresentation(
                 }
             }
         }
+        if (state.rssPageNames.isNotEmpty() && page.name != state.pageName) {
+            restoreRssNavigationState(state)
+        }
         state.searchState?.let(::restoreSearchState)
+    }
+
+    private fun restoreRssNavigationState(state: DualShelfNavigationState) {
+        currentRssSource = state.rssSource
+        currentRssSortName = state.rssSortName
+        currentRssSortUrl = state.rssSortUrl
+        rssSortList = state.rssSortList
+        rssArticles = state.rssArticles
+        currentRssArticle = state.rssArticle
+        rssSortsLoading = state.rssSortsLoading
+        rssArticlesKey = if (state.rssSource != null && state.rssArticles.isNotEmpty()) {
+            "${state.rssSource.sourceUrl}|${state.rssSortName}|${state.rssSortUrl}"
+        } else {
+            null
+        }
+        val pages = state.rssPageNames.mapNotNull { name ->
+            runCatching { Page.valueOf(name) }.getOrNull()
+        }.filter {
+            it == Page.RSS || it == Page.RSS_SORTS ||
+                it == Page.RSS_ARTICLES || it == Page.RSS_READ
+        }
+        if (pages.isEmpty()) return
+        stack.clear()
+        pages.forEach { stack.addLast(it) }
+        selectedTab = Page.RSS
+        renderPage(pages.last())
     }
 
     private fun restoreSearchState(state: DualShelfSearchState) {
